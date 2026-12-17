@@ -80,8 +80,10 @@ function syncWidget(s){
  db.doc(col+'/widget').set({...d,at:new Date().toISOString()}).catch(()=>{lastWidget=''})
 }
 // the A/B switch of a superset card: each exercise with its muscles, the pick sliding between them
+// how a superset runs, drawn as a flow: A, straight into B, then the rest
+const ssFlow=pg=>`<div class="ssFlow" role="img" aria-label="A then B with no rest, then ${timeLabel(pageRest(pg))} rest"><em>${icon('link',13)}Superset</em><b>A</b><i><span>No rest</span></i><b>B</b><i></i><strong>${icon('clock',14)}${timeLabel(pageRest(pg))}<small>rest</small></strong></div>`;
 const ssPicker=(pg,on,meta,side='')=>`<div class="ssPick" role="group" aria-label="Superset exercises">${pg.map((x,n)=>{const e=EX[x.ex];
- return `${n?`<span class="ssGap" aria-hidden="true">${icon('down',13)}No rest</span>`:''}<button class="ssEx" data-pick="${n}" aria-pressed="${n===on}"><span class="ssMus">${muscle(e.g,e.delt)}<b>${'AB'[n]}</b></span><span class="ssTxt">${esc(e.n)}<small>${meta(x)}</small></span>${side&&side(x)}</button>`}).join('')}</div>`;
+ return `${n?'<span class="ssGap" aria-hidden="true"></span>':''}<button class="ssEx" data-pick="${n}" aria-pressed="${n===on}"><span class="ssMus">${muscle(e.g,e.delt)}<b>${'AB'[n]}</b></span><span class="ssTxt">${esc(e.n)}<small>${meta(x)}</small></span>${side&&side(x)}</button>`}).join('')}</div>`;
 function slotDetail(s,i){
  const sl=slotAt(s,i),ex=exAt(s,i),key=ex+'@'+s.gym;
  return `${Array.from({length:sl.sets},(_,k)=>{
@@ -100,7 +102,7 @@ function bindRows(el,s){
    sheet(e.n,`<p class="note">${e.m} · ${gymName(s.gym)} · ${timeLabel(slotAt(s,i).rest)} rest</p>${slotDetail(s,i)}`);return bind(i)
   }
   // a superset opens as one sheet; A and B switch in place
-  sheet('Superset',`<p class="note">${gymName(s.gym)} · no rest between · ${timeLabel(pageRest(pg))} rest after both</p>
+  sheet('Superset',`<p class="note ssGym">${icon('pin',15)}${gymName(s.gym)}</p>${ssFlow(pg)}
   ${ssPicker(pg,on,x=>`${x.sl.sets} set${x.sl.sets===1?'':'s'} · ${x.sl.range.join('–')} reps`)}<div id="ssDetail">${slotDetail(s,pg[on].i)}</div>`);
   bind(pg[on].i);
   panel.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{

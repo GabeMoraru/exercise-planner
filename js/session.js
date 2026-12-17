@@ -8,7 +8,7 @@ function timeline(){
 const focusName=f=>{const n=f.map(g=>MUSC[g]);return (n.length>1?n.slice(0,-1).join(', ')+' & '+n.at(-1):n[0])+' Focus'};
 function timelineHTML(tl){
  const cur=curBlock(),m=microNo(),range=(a,z)=>a&&z?shortDate(a)+' – '+shortDate(z):'';
- return `<div class="surface timeline">${tl.map(({b,a,z,dead})=>`<div class="row tl ${b===cur?'current':''}"><i class="dot"></i><span class="name">${b.name} · ${b.gen?focusName(b.f1):'Overall'}<small>${range(a,z)}</small>${b===cur?`<span class="bar"><i style="width:${Math.round((m-b.startMicro+.5)/(b.len-b.startMicro+1)*100)}%"></i></span>`:''}</span>${b===cur?`<small>Week ${m} of ${b.len}</small>`:''}</div>${dead?`<div class="row tl dead"><i class="dot"></i><span class="name">Dead week<small>${range(dead[0],dead[1])} · no training</small></span></div>`:''}`).join('')}</div>`}
+ return `<div class="surface timeline">${tl.map(({b,a,z,dead})=>`<div class="row tl ${b===cur?'current':''}" data-blk="${b.id}"><i class="dot"></i><span class="name">${b.name} · ${b.gen?focusName(b.f1):'Overall'}<small>${range(a,z)}</small>${b===cur?`<span class="bar"><i style="width:${Math.round((m-b.startMicro+.5)/(b.len-b.startMicro+1)*100)}%"></i></span>`:''}</span>${b===cur?`<small>Week ${m} of ${b.len}</small>`:''}</div>${dead?`<div class="row tl dead" data-dead="${b.id}"><i class="dot"></i><span class="name">Dead week<small>${range(dead[0],dead[1])} · no training</small></span></div>`:''}`).join('')}</div>`}
 function startSess(nx){
  let s=Object.values(st.sess).find(x=>!x.done&&x.started&&x.tpl===nx.tpl);
  if(!s){
@@ -51,7 +51,7 @@ function renderSess(){
  v.className='session';
  v.innerHTML=`<header class="sbar"><button class="round" id="back" aria-label="Back to Today">${icon('left')}</button>
  <button id="jump">${TT(s)[s.tpl].name} ${icon('down',16)}</button><button class="text" id="finish">Finish</button></header>
- <div class="track">${pages.map((q,n)=>{const a=q.reduce((t,x)=>t+logged(s,x.i),0),z=q.reduce((t,x)=>t+x.sl.sets,0);return `<i class="${n===sx.i?'on':''} ${a>=z?'ok':''}"><span style="width:${100*a/z}%"></span></i>`}).join('')}</div>
+ <div class="track">${pages.map((q,n)=>{const a=q.reduce((t,x)=>t+logged(s,x.i),0),z=q.reduce((t,x)=>t+x.sl.sets,0);return `<i data-page="${n}" class="${n===sx.i?'on':''} ${a>=z?'ok':''}"><span style="width:${100*a/z}%"></span></i>`}).join('')}</div>
  <article id="exercise">
  ${pair?`<div class="ssHead" id="exHead" data-ex="${ex}">${ssFlow(pg)}
  ${ssPicker(pg,ei,x=>esc(EX[x.ex].m),x=>`<span class="ssCount${logged(s,x.i)>=x.sl.sets?' ok':''}">${logged(s,x.i)>=x.sl.sets?icon('check',14):''}${logged(s,x.i)}/${x.sl.sets}</span>`)}</div>`

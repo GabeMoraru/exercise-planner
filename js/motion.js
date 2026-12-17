@@ -33,10 +33,9 @@ function mSig(el){
 }
 function mLook(el){const c=getComputedStyle(el);return {bg:c.backgroundColor,img:c.backgroundImage,r:c.borderRadius,sh:c.boxShadow,color:c.color}}
 let mSnap=null,mObs=null;
+const mEnds=new Set();
 function mRoot(t){return t?.closest?.('dialog[open],main')}
-function mTake(e){
- if(reduce.matches)return;
- const root=mRoot(e.target);if(!root)return;
+function mShot(root){
  const els=mScan(root),items=new Map(),base=root.getBoundingClientRect();
  els.forEach((el,k)=>{
   const r=el.getBoundingClientRect();
@@ -46,9 +45,20 @@ function mTake(e){
    Object.assign(it,mLook(el),{px:r.left-el.parentElement.getBoundingClientRect().left-el.parentElement.clientLeft,py:r.top-el.parentElement.getBoundingClientRect().top-el.parentElement.clientTop});
   items.set(k,it)
  });
+ return {root,items,els}
+}
+function mTake(e){
+ if(reduce.matches)return;
+ // a slide still running would be measured mid-way and restore the wrong styles: finish it first
+ mEnds.forEach(end=>end());
+ const root=mRoot(e.target);if(!root)return;
+ // a sheet's handler often redraws the page behind it too (pick a gym, save settings)
+ const shots=[mShot(root)];
+ if(root.tagName==='DIALOG')shots.push(mShot(document.querySelector('main')));
  const hit=e.target.closest?.('button,[data-day],.row,label,select,input');
- mSnap={root,items,hit:hit&&[...els].find(([,el])=>el===hit)?.[0],at:performance.now()};
- mObs.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-pressed','aria-current','aria-selected','class','disabled','hidden']});
+ mSnap={shots,hit:hit&&[...shots[0].els].find(([,el])=>el===hit)?.[0],at:performance.now()};
+ mObs.disconnect();
+ for(const x of shots)mObs.observe(x.root,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-pressed','aria-current','aria-selected','class','disabled','hidden','open']});
  setTimeout(()=>{if(mSnap&&performance.now()-mSnap.at>=590){mSnap=null;mObs.disconnect()}},600)
 }
 function mBusy(root){
@@ -57,8 +67,11 @@ function mBusy(root){
 }
 function mDiff(){
  const s=mSnap;mSnap=null;mObs.disconnect();
- if(!s||!s.root.isConnected||reduce.matches)return;
- const {root,items}=s,now=mScan(root);
+ if(!s||reduce.matches)return;
+ s.shots.forEach((x,i)=>{if(x.root.isConnected)mDiffRoot(x,i?null:s.hit)})
+}
+function mDiffRoot({root,items},hit){
+ const now=mScan(root);
  let fresh=0;now.forEach((_,k)=>{if(!items.has(k))fresh++});
  // a whole new screen (tab change, next sheet) has its own entrance
  if(now.size&&fresh/now.size>.6)return;
@@ -98,8 +111,8 @@ function mDiff(){
  });
  moved.forEach(el=>delete el._d);
  // 5. the control that was tapped, if the view redrew it
- const tapped=s.hit&&now.get(s.hit);
- if(tapped&&tapped!==items.get(s.hit)?.el&&!done.has(tapped)&&!moved.has(tapped)&&!born.includes(tapped)&&!inBusy(tapped))
+ const tapped=hit&&now.get(hit);
+ if(tapped&&tapped!==items.get(hit)?.el&&!done.has(tapped)&&!moved.has(tapped)&&!born.includes(tapped)&&!inBusy(tapped))
   tapped.animate([{scale:.95},{scale:1}],{duration:260,easing:MOVE.spring})
 }
 function mKeyIn(map,el){for(const [k,v] of map)if(v===el)return k}
@@ -129,8 +142,8 @@ function slide(group,el,from,was){
  const dx=from.px-el.offsetLeft,dy=from.py-el.offsetTop,sx=from.w/el.offsetWidth,sy=from.h/el.offsetHeight;
  const a=pill.animate([{transform:`translate(${dx}px,${dy}px) scale(${sx},${sy})`,transformOrigin:'0 0'},{transform:'none',transformOrigin:'0 0'}],{duration:320,easing:MOVE.ease});
  el.animate([{color:was.color},{color:pick.color}],{duration:260,easing:'ease-out'});
- const end=()=>{layers.forEach(d=>d.remove());restore.forEach(([c,b,sh])=>{c.style.background=b;c.style.boxShadow=sh;getComputedStyle(c).backgroundColor});restore.forEach(([c,,,t])=>c.style.transition=t);Object.assign(group.style,keep)};
- a.onfinish=a.oncancel=end;
+ const end=()=>{if(!mEnds.delete(end))return;a.cancel();layers.forEach(d=>d.remove());restore.forEach(([c,b,sh])=>{c.style.background=b;c.style.boxShadow=sh;getComputedStyle(c).backgroundColor});restore.forEach(([c,,,t])=>c.style.transition=t);Object.assign(group.style,keep)};
+ mEnds.add(end);a.onfinish=a.oncancel=end;
  return true
 }
 mObs=new MutationObserver(()=>{if(mSnap)mDiff()});

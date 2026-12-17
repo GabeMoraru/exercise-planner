@@ -20,12 +20,12 @@ const shots=process.env.SHOTS;
    const tap=s=>p.locator(s).first().tap();
    await tap('#go');await tap('[data-gid]');await tap('#gymForm .primary');await tap('#setupDone');
    // count WAAPI animations started by a tap (CSS ones excluded)
-   const moving=async(selector,name)=>{
+   const moving=async(selector,name,within='body')=>{
     await p.evaluate(()=>window.__a=new Set(document.getAnimations()));
     await tap(selector);
     // count only animations still attached after the save has synced back
     await p.waitForTimeout(40);
-    const n=await p.evaluate(()=>document.getAnimations().filter(a=>!window.__a.has(a)&&!(a instanceof CSSTransition)&&a.effect.target.isConnected&&a.playState==='running').length);
+    const n=await p.evaluate(within=>document.getAnimations().filter(a=>!window.__a.has(a)&&!(a instanceof CSSTransition)&&document.querySelector(within).contains(a.effect.target)&&a.playState==='running').length,within);
     if(shots){await p.waitForTimeout(90);await p.screenshot({path:shots+'/'+name+'.png'})}
     await p.waitForTimeout(450);
     return n
@@ -42,10 +42,22 @@ const shots=process.env.SHOTS;
     usualBack:await moving(`[data-wd="${other}"][data-mode=${mode==='rest'?'pref':'rest'}]`,'usual-back'),
     calendar:await moving('.cd[data-day]:not([disabled]):not(.now)','calendar')
    };
+   // a sheet that redraws the page behind it: pick a second gym for today
+   await tap('#gd');await p.waitForTimeout(500);await tap('#addGym');await p.waitForTimeout(400);await tap('#gymForm .primary');await p.waitForTimeout(500);
    await tap('[data-view=today]');await p.waitForTimeout(500);
+   // past the Today entrance, so only the redraw itself can animate
+   await tap('#place');await p.waitForTimeout(1300);
+   results.gymPick=await moving('#panel .sheetBody>[data-gym]:nth-of-type(2)','gym-pick','main');
    await tap('#start');await p.waitForTimeout(500);
    results.rir=await moving('[data-rir]','rir');
    await p.fill('#L','20');await p.fill('#R','5');
+   // quick re-taps: every slide finishes cleanly and the pick keeps its fill
+   for(const n of [0,3,1])await p.locator('[data-rir]').nth(n).tap();
+   await p.waitForTimeout(500);
+   if(reducedMotion!=='reduce'){
+    assert.equal(await p.locator('[data-rir][style*=background]').count(),0,'RIR buttons keep inline styles after quick re-taps');
+    assert.notEqual(await p.locator('[data-rir][aria-pressed=true]').evaluate(b=>getComputedStyle(b).backgroundColor),'rgba(0, 0, 0, 0)','RIR pick lost its fill')
+   }
    results.log=await moving('#log','log');
    results.next=await moving('#next','next');
    for(const [k,n] of Object.entries(results))

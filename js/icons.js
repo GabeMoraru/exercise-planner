@@ -41,7 +41,8 @@ function revealRows(root){
 // Also cover keyboard activation and taps too quick to paint :active.
 document.addEventListener('click',event=>{
  const b=event.target.closest('button');
- if(!b||b.disabled||reduce.matches)return;
+ // tabs pop their icon in CSS when they become current
+ if(!b||b.disabled||reduce.matches||b.closest('#tabs'))return;
  const target=b.querySelector('svg:not(.contours)')||b;
  motion(target,[{scale:target===b?'.96':'.82'},{scale:'1'}],210)
 },true);
@@ -124,7 +125,7 @@ function weight(canvas){
   }frame=requestAnimationFrame(move)
  }
  draw(.62,-.62);
- motion(canvas,[{transform:'translate3d(15%, -16%,0) rotate(19deg)',opacity:.25},{transform:'none',opacity:1}],630);
+ if(canvas.closest('.enter'))motion(canvas,[{transform:'translate3d(15%, -16%,0) rotate(19deg)',opacity:.25},{transform:'none',opacity:1}],630);
  const btn=canvas.parentElement;
  btn.onclick=e=>{if(!e.detail||Math.abs(offset)<5)spin();offset=0};
  let x;

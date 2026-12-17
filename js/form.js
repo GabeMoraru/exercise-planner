@@ -576,7 +576,7 @@ const formView=(()=>{
     <canvas width="800" height="680" tabindex="0" role="img" aria-label="${esc(EX[key].n)}. ${d.stop}.${d.cable?' '+d.cable+' pulley.':''} Drag or use arrow keys to rotate. Home resets."></canvas>
    </div>
    <div class="repCycle" aria-hidden="true"><i></i></div>
-   <div class="dmOrbit"><button class="playback"></button>${icon('orbit',18)}<span>Drag to rotate</span></div>
+   <div class="dmOrbit"><button class="playback" data-k="playback"></button>${icon('orbit',18)}<span>Drag to rotate</span></div>
    <div class="dmKey"><span class="dmTarget">${target}</span>${other?`<span class="dmTarget dmOther">${other}</span>`:''}<span class="dmAxis">${names[d.axis]} axis</span><span class="dmPath">${names[d.path]} path</span></div>
   </section>`
  }
@@ -715,7 +715,14 @@ const formView=(()=>{
  function thumbnail(key,live=false){
   return `<canvas class="repPreview" width="168" height="150" data-rep="${key}" ${live?'data-live':''} aria-hidden="true"></canvas>`
  }
+ // the last thumbnail drawn per exercise, copied into a redrawn row's new canvas so it never shows blank
+ const lastThumb=new Map();
  function previews(root){
+  root.querySelectorAll('canvas[data-rep]').forEach(c=>{
+   const old=lastThumb.get(c.dataset.rep);
+   if(old&&old!==c&&old.width===c.width&&old.height===c.height)c.getContext('2d').drawImage(old,0,0);
+   lastThumb.set(c.dataset.rep,c)
+  });
   const io=new IntersectionObserver(entries=>{
    for(const {target:canvas,isIntersecting} of entries){
     canvas.seen=isIntersecting;

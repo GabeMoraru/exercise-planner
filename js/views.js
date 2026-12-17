@@ -195,8 +195,7 @@ function calHTML(p,dead){
 function vWeek(){
  const t=today();if(!calM||calM<t.slice(0,8)+'01')calM=t.slice(0,8)+'01';
  const p=plan(70),tl=timeline(),dead=d=>tl.some(x=>x.dead&&d>=x.dead[0]&&d<=x.dead[1]);
- v.innerHTML=`<div class="heading"><h1>Schedule</h1></div>
- <div class="heading"><p class="note">Tap a date to change it.</p><button class="text" id="gd">${icon('gear',16)}Gyms</button></div>
+ v.innerHTML=`<div class="heading"><h1>Schedule</h1><button class="text" id="gd">${icon('gear',16)}Gyms</button></div>
  <div class="calendarLayout">${calHTML(p,dead)}
  ${daysHTML()}</div>
  <button class="primary" id="viewPlan">View workout ${icon('arrow')}</button>

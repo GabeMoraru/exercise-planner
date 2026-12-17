@@ -428,6 +428,7 @@ const EX={
  uniPecFly:{g:'chest',n:'Seated unilateral pec fly machine',eq:'stack',m:'Chest',tempo:'3100',uni:1},
  shoulderPress:{c:1,g:'delts',n:'Seated machine shoulder press',eq:'stack',m:'Front delts',tempo:'3000'},
  elbowDB:{g:'biceps',n:'Seated elbow-supported DB curl',eq:'db',m:'Biceps',tempo:'3000'},
+ inclineCurl:{g:'biceps',n:'Incline DB curl',eq:'db',m:'Biceps (long head)',tempo:'3000'},
  preacherU:{g:'biceps',n:'Unilateral machine preacher curl',eq:'stack',m:'Biceps',tempo:'3000',uni:1},
  // fill-ins for gyms without the preferred machines
  hack:{c:1,g:'quads',n:'Hack squat',eq:'plate',m:'Quads',tempo:'3000'},
@@ -446,7 +447,7 @@ const EX={
 const LP=['legpress','lpPlate'];
 Object.entries({pecfly:['pecdeck'],uniPecFly:['pecdeck'],revFly:['pecdeck'],incline:['inclinePress'],rowH:['tbar'],kelsoH:['tbar'],rowW:['csrow'],kelsoW:['csrow'],
  pushdown:['cable'],ohext:['cable'],latC:['cable'],revcurl:['cable'],crunchC:['cable'],wrist:['cable'],cableFly:['cable'],uniPull:['cable'],cableRear:['cable'],crossExt:['cable'],cableCurl:['cable'],cableChest:['cable'],
- preacher:['preacher'],preacherU:['preacher'],latM:['latRaise'],crunchM:['crunch'],dbcurl:['db'],frontraise:['db','bench'],latDB:['db','bench'],elbowDB:['db','bench'],dbBench:['db','bench'],inclineDB:['db','bench'],
+ preacher:['preacher'],preacherU:['preacher'],latM:['latRaise'],crunchM:['crunch'],dbcurl:['db'],frontraise:['db','bench'],latDB:['db','bench'],elbowDB:['db','bench'],inclineCurl:['db','bench'],dbBench:['db','bench'],inclineDB:['db','bench'],
  pulldown:['pulldown'],pulldownN:['pulldown'],toepress:[LP],toepressB:[LP],legext:['legext'],legextU:['legext'],curlS:['curlSeated'],curlL:['curlLying'],legpress:['legpress'],legpressM:['legpress'],plateLP:['lpPlate'],hack:['hack'],
  adduct:['adduct'],neck:['bench'],convpress:['convpress'],smithInc:['smith','bench'],smithShrug:['smith'],smithSquat:['smith'],shoulderPress:['shoulder'],cableRow:['cableRow'],uniRow:[['cableRow','cable']],bbBench:['bbBench'],inclineBB:['bbIncline'],row90:[['csrow','tbar']],row90C:['cable','bench'],pushEZs:['cable','bench'],pushEZ:['cable']
 }).forEach(([k,q])=>EX[k].q=q);
@@ -686,14 +687,14 @@ const POOL={
  side:['lat','latC','latDB'],
  delt2:['revFly','shoulderPress','cableRear','frontraise'],
  tri:['ohext','pushdown','crossExt','ezPush'],
- bi:['preach','cableCurl','preachU','elbowDB','dbcurl'],
+ bi:['preach','cableCurl','inclineCurl','preachU','elbowDB','dbcurl'],
  fore:['revcurl'],calves:['toepress','toepressB'],quadI:['legext','legextU'],hams:['curlSL','curlL'],
  quadC:['legpressM','legpress','smithSquat'],add:['adduct'],abs:['crunch','crunchC'],wrist:['wrist'],neck:['neck']};
 const REG={incline:'upper',smithInc:'upper',cableFly:'upper',convpress:'mid',pecfly:'mid',uniPecFly:'mid',
  rowTW:'mid back',cableRow:'mid back',row90:'upper back',uniRow:'lats',pulldown:'wide',pulldownN:'neutral',uniPull:'neutral',
  revFly:'rear',cableRear:'rear',shoulderPress:'front',frontraise:'front',
  ohext:'long head',crossExt:'lateral head',pushdown:'lateral head',ezPush:'lateral head',
- preach:'short head',preachU:'short head',elbowDB:'short head',cableCurl:'long head',dbcurl:'both heads',
+ preach:'short head',preachU:'short head',elbowDB:'short head',cableCurl:'long head',inclineCurl:'long head',dbcurl:'both heads',
  curlSL:'lengthened',curlL:'shortened'};
 const SIDES=new Set(['toepress','legextU']);
 // role of each exercise, for fill-ins when a gym lacks every listed option
@@ -896,6 +897,7 @@ const HOW={
  uniPecFly:{w:'Chest · front delts',s:['Handle level with mid chest'],d:['One arm; sweep to the middle','Slow stretch back']},
  shoulderPress:{w:'Front delts · triceps',s:['Back flat on the pad'],d:['Lower to about chin level','Press up, no hard lockout']},
  elbowDB:{w:'Biceps',s:['Elbow braced on a pad or thigh'],d:['Full stretch at the bottom','Curl to the top']},
+ inclineCurl:{w:'Biceps long head',s:['Back on a 45–60° bench, arms hanging straight down'],d:['Keep elbows behind your body','Full stretch at the bottom, curl to the top']},
  preacherU:{w:'Biceps · brachialis',s:['One arm; armpit tight to the pad'],d:['Full stretch at the bottom','Curl up without lifting off the pad']},
  hack:{w:'Quads · glutes, adductors',s:['Back and shoulders flat on the pads','Feet where you get the deepest knee bend'],d:['Sink deep, knees travel forward','Drive up, no hard lockout']},
  plateLP:{w:'Quads · glutes, adductors',s:['Feet low on the sled for more knee bend'],d:['Lower back stays on the pad','Go deep, don’t lock out hard']},
@@ -1036,7 +1038,8 @@ Object.assign(DEMO,{
  uniPecFly:D({v:'t',uaL:150,faL:200},{ua:96,fa:84},{ua:-4,fa:-30},{hand:'h',hl:['up'],gear:()=>`<rect x="64" y="82" width="72" height="12" rx="5"/>`}),
  shoulderPress:D(FSEAT,{ua:-118,fa:-6},{ua:-14,fa:-8},{hand:'h',hl:['dl'],gear:FPAD}),
  elbowDB:{...DEMO.preacher,hand:'db'},
- preacherU:{...DEMO.preacher}
+ preacherU:{...DEMO.preacher},
+ inclineCurl:D(SEAT,{ua:192,fa:192},{ua:192,fa:62},{p:{t:-35},hand:'db',hl:['ua'],gear:()=>seat(80,104)+back(80,104,-35)})
 });
 /* Fill-in exercises for gyms without the preferred machines. */
 const R90={...DEMO.rowW,inset:{...ROWTOP,guide:90,b:{...ROWTOP.b,ua:92}}};

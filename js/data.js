@@ -86,17 +86,18 @@ Object.entries({pecfly:['pecdeck'],uniPecFly:['pecdeck'],revFly:['pecdeck'],incl
  pulldown:['pulldown'],pulldownN:['pulldown'],toepress:[LP],toepressB:[LP],legext:['legext'],legextU:['legext'],curlS:['curlSeated'],curlL:['curlLying'],legpress:['legpress'],legpressM:['legpress'],plateLP:['lpPlate'],hack:['hack'],
  adduct:['adduct'],neck:['bench'],convpress:['convpress'],smithInc:['smith','bench'],smithShrug:['smith'],smithSquat:['smith'],shoulderPress:['shoulder'],cableRow:['cableRow'],uniRow:[['cableRow',...CBL]],bbBench:['bbBench'],inclineBB:['bbIncline'],row90:[['csrow','tbar']],row90C:[CBL,'bench'],pushEZs:[CBL,'bench'],pushEZ:[CBL]
 }).forEach(([k,q])=>EX[k].q=q);
-// slot: ex (string or {home,work}), sets, rir targets per set, range, rest(s), sides (sets are L/R), ask (keep/drop pending)
-const S=(ex,sets,rir,o={})=>({ex,sets,rir,range:o.range||[5,10],rest:o.rest||150,sides:o.sides,ask:o.ask});
+// slot: ex (string or {home,work}), sets, rir targets per set, range, rest(s), sides (sets are L/R), ask (keep/drop pending), sup (superset with the slot before)
+// sup: superset, done straight after the slot before it with no rest between
+const S=(ex,sets,rir,o={})=>({ex,sets,rir,range:o.range||[5,10],rest:o.rest||150,sides:o.sides,ask:o.ask,sup:o.sup});
 const TPL={
  UA:{name:'Upper A',type:'U',slots:[
-  S('pecfly',1,[1]),S('incline',2,[1,.5]),S({home:'rowH',work:'rowW'},2,[1,1],{range:[4,8],rest:180}),S({home:'kelsoH',work:'kelsoW'},2,[1,.5]),
+  S('pecfly',1,[1]),S('incline',2,[1,.5]),S({home:'rowH',work:'rowW'},2,[1,1],{range:[4,8],rest:180}),S({home:'kelsoH',work:'kelsoW'},2,[1,.5],{sup:1}),
   S('pushdown',1,[0]),S('ohext',1,[1]),S({home:'preacher',work:'dbcurl'},2,[1,.5]),S({home:'latM',work:'latC'},2,[1,1]),S('pulldown',1,[.5]),S('revcurl',1,[.5])]},
  LA:{name:'Lower A',type:'L',slots:[
   S('toepress',2,[1,.5],{sides:1,rest:90}),S('legext',2,[1,.5]),S({home:'curlS',work:'curlL'},1,[.5]),S('legpress',1,[1.5],{rest:180}),S('adduct',1,[1]),
   S({home:'crunchM',work:'crunchC'},2,[1,.5]),S('wrist',2,[1,0]),S('neck',2,[1,1],{range:[6,10],rest:90})]},
  UB:{name:'Upper B',type:'U',slots:[
-  S({home:'rowH',work:'rowW'},2,[1,1],{range:[4,8],rest:180}),S({home:'kelsoH',work:'kelsoW'},2,[1,.5]),S('latC',2,[1,1]),S('pushdown',1,[0]),S('ohext',1,[1]),
+  S({home:'rowH',work:'rowW'},2,[1,1],{range:[4,8],rest:180}),S({home:'kelsoH',work:'kelsoW'},2,[1,.5],{sup:1}),S('latC',2,[1,1]),S('pushdown',1,[0]),S('ohext',1,[1]),
   S('pecfly',1,[1]),S('frontraise',1,[.5]),S('dbcurl',2,[.5,.5]),S('revcurl',1,[.5]),S('pulldown',1,[.5])]},
  LB:{name:'Lower B',type:'L',slots:[
   S('toepress',2,[1,.5],{sides:1,rest:90}),S('legextU',2,[1,.5],{sides:1,rest:90}),S({home:'curlS',work:'curlL'},1,[.5]),S('adduct',1,[1]),S('legpressM',1,[1],{range:[5,8],rest:180}),

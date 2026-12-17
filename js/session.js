@@ -23,34 +23,42 @@ function startSess(nx){
   if(st.cfg.skip[today()]){delete st.cfg.skip[today()];saveCfg()}
   saveSess(id)
  }
- const first=slotsOf(s).findIndex(({sl,i})=>logged(s,i)<sl.sets);
+ const first=pagesOf(s).findIndex(pg=>pg.some(({sl,i})=>logged(s,i)<sl.sets));
  if(sx.id!==s.id){sx={id:s.id,i:first<0?0:first};draft={}}
  goTo('sess')}
 const setName=(sl,k)=>sl.sides?(k%2?'Right':'Left')+(sl.sets>2?' '+(1+(k>>1)):''):'Set '+(k+1);
+const pageLeft=(s,pg)=>pg.some(({sl,i})=>logged(s,i)<sl.sets);
+const pageRest=pg=>Math.max(...pg.map(x=>x.sl.rest||0));
 function renderSess(){
  const s=st.sess[sx.id];if(!s||s.done)return goTo('today');
- const slots=slotsOf(s);
- if(!slots.length){toast('Check gym equipment to resume');return goTo('today')}
- sx.i=Math.min(sx.i,slots.length-1);
- const {sl,i,ex}=slots[sx.i],e=EX[ex],key=ex+'@'+s.gym;
+ const pages=pagesOf(s);
+ if(!pages.length){toast('Check gym equipment to resume');return goTo('today')}
+ sx.i=Math.min(sx.i,pages.length-1);
+ // a screen is one exercise or a superset pair; its sets run A1, B1, A2, B2…
+ const pg=pages[sx.i],pair=pg.length>1,seq=setSeq(pg),isLogged=({e,k})=>!!(s.log[s.tpl+':'+pg[e].i]||[])[k];
+ const next=seq.findIndex(x=>!isLogged(x));
+ const pos=Math.min(sx.k??(next<0?seq.length-1:next),seq.length-1),{e:ei,k}=seq[pos];
+ const {sl,i,ex}=pg[ei],e=EX[ex],key=ex+'@'+s.gym;
  const lg=s.log[s.tpl+':'+i]||[];
- const next=Array.from({length:sl.sets},(_,n)=>n).find(n=>!lg[n]);
- const k=Math.min(sx.k??next??sl.sets-1,sl.sets-1),id=i+'_'+k,done=lg[k],p=prescribe(s,i,k);
+ const id=i+'_'+k,done=lg[k],p=prescribe(s,i,k);
  const L=draft[id+'L']??done?.load??p.load??'',R=draft[id+'R']??done?.reps??p.reps,rv=draft[id+'I']??done?.rir;
  const stepper=(field,label,value)=>`<div class="step">
   <button data-t="${field}" data-add="-1" aria-label="Decrease ${label}">${icon('minus')}</button>
   <label><span>${label}</span><input name="${field}" id="${field}" inputmode="${field==='L'?'decimal':'numeric'}" autocomplete="off" value="${esc(value)}" placeholder="—"></label>
   <button data-t="${field}" data-add="1" aria-label="Increase ${label}">${icon('plus')}</button></div>`;
- const count=totalLogged(s),total=countSets(s),last=sx.i===slots.length-1,all=count===total;
+ const count=totalLogged(s),total=countSets(s),last=sx.i===pages.length-1,all=count===total;
+ const tabName=({e:x,k:j})=>pair?'AB'[x]+(j+1):setName(sl,j);
  v.className='session';
  v.innerHTML=`<header class="sbar"><button class="round" id="back" aria-label="Back to Today">${icon('left')}</button>
  <button id="jump">${TT(s)[s.tpl].name} ${icon('down',16)}</button><button class="text" id="finish">Finish</button></header>
- <div class="track">${slots.map(({sl:x,i:j},n)=>`<i class="${n===sx.i?'on':''} ${logged(s,j)>=x.sets?'ok':''}"><span style="width:${100*logged(s,j)/x.sets}%"></span></i>`).join('')}</div>
+ <div class="track">${pages.map((q,n)=>{const a=q.reduce((t,x)=>t+logged(s,x.i),0),z=q.reduce((t,x)=>t+x.sl.sets,0);return `<i class="${n===sx.i?'on':''} ${a>=z?'ok':''}"><span style="width:${100*a/z}%"></span></i>`}).join('')}</div>
  <article id="exercise">
- <div class="exerciseHead">${muscle(e.g,e.delt)}<div><h1>${e.n}</h1><div class="meta">${e.m} · ${gymName(s.gym)} · ${timeLabel(sl.rest)} rest</div></div></div>
+ ${pair?`<div class="ssHead"><div class="hint">${icon('link',15)}Superset · no rest between · ${timeLabel(pageRest(pg))} rest after both</div>
+ ${pg.map((x,n)=>`<button class="ssEx" data-pick="${n}" aria-pressed="${n===ei}"><b>${'AB'[n]}</b><span>${esc(names[x.ex]||EX[x.ex].n)}<small>${logged(s,x.i)}/${x.sl.sets} sets</small></span></button>`).join('')}</div>`:''}
+ <div class="exerciseHead" id="exHead" data-ex="${ex}">${muscle(e.g,e.delt)}<div><h1>${pair?`<span class="ssLetter">${'AB'[ei]}</span>`:''}${e.n}</h1><div class="meta">${e.m} · ${gymName(s.gym)}${pair?'':` · ${timeLabel(sl.rest)} rest`}</div></div></div>
  ${e.uni&&!sl.sides?'<p class="note">Train both sides. Log the weaker side.</p>':''}
  <div class="surface logger">
- <div class="pair setTabs">${Array.from({length:sl.sets},(_,j)=>`<button data-set="${j}" aria-pressed="${j===k}">${lg[j]?icon('check',16):''}${setName(sl,j)}</button>`).join('')}</div>
+ <div class="pair setTabs${pair?' ss':''}">${seq.map((x,j)=>`<button data-set="${j}" data-e="${x.e}" aria-pressed="${j===pos}">${isLogged(x)?icon('check',16):''}${tabName(x)}</button>`).join('')}</div>
  <div id="entry">
  <div class="steps">${stepper('L','Weight (lb)',L)}${stepper('R','Reps',R)}</div>
  <div class="hint">Reps in reserve</div>
@@ -65,19 +73,19 @@ function renderSess(){
  </article>`;
  formView.previews(v);
  function move(n,j){
-  if(n<0||n>=slots.length)return;
-  const dir=n-sx.i;sx.i=n;sx.k=j;renderSess();buzz(5);
+  if(n<0||n>=pages.length)return;
+  const dir=n-sx.i,swap=!dir&&j!=null&&seq[j]?.e!==ei;sx.i=n;sx.k=j;renderSess();buzz(5);
   if(dir){v.scrollTop=0;scrollTo(0,0)}
-  motion($(dir?'exercise':'entry'),[{opacity:.25,transform:dir?`translateX(${Math.sign(dir)*38}px) rotateY(${-7*Math.sign(dir)}deg)`:'translateY(8px)'},{opacity:1,transform:'none'}])
+  motion($(dir?'exercise':swap?'exHead':'entry'),[{opacity:.25,transform:dir?`translateX(${Math.sign(dir)*38}px) rotateY(${-7*Math.sign(dir)}deg)`:'translateY(8px)'},{opacity:1,transform:'none'}])
  }
  $('back').onclick=()=>goTo('today');
  $('exSetup').onclick=()=>setupSheet(key);if($('form'))$('form').onclick=()=>demoSheet(ex);
  $('jump').onclick=$('list').onclick=()=>{
-  sheet(TT(s)[s.tpl].name,slots.map(({sl:x,i:j},n)=>`<button class="row" data-jump="${n}" aria-current="${n===sx.i}"><span class="name">${EX[exAt(s,j)].n}</span><small>${logged(s,j)}/${x.sets}</small>${icon('right',16)}</button>`).join(''));
+  sheet(TT(s)[s.tpl].name,pages.map((q,n)=>`<button class="row${q.length>1?' ssRow':''}" data-jump="${n}" aria-current="${n===sx.i}"><span class="name">${q.map((x,m)=>(q.length>1?'AB'[m]+' · ':'')+esc(names[x.ex]||EX[x.ex].n)).join('<br>')}${q.length>1?'<small>Superset</small>':''}</span><small>${q.reduce((t,x)=>t+logged(s,x.i),0)}/${q.reduce((t,x)=>t+x.sl.sets,0)}</small>${icon('right',16)}</button>`).join(''));
   panel.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{closeSheet();move(+b.dataset.jump)})
  };
  $('prev').onclick=()=>move(sx.i-1);
- $('next').onclick=()=>all?finish(s):move(last?slots.findIndex(x=>logged(s,x.i)<x.sl.sets):sx.i+1);
+ $('next').onclick=()=>all?finish(s):move(last?pages.findIndex(q=>pageLeft(s,q)):sx.i+1);
  $('finish').onclick=()=>{
   if(!count)return toast('Log a set before finishing');
   if(all)return finish(s);
@@ -85,6 +93,8 @@ function renderSess(){
   $('confirmFinish').onclick=()=>finish(s)
  };
  v.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>move(sx.i,+b.dataset.set));
+ // tapping A or B jumps to that exercise's next set
+ v.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{const n=+b.dataset.pick,j=seq.findIndex(x=>x.e===n&&!isLogged(x));move(sx.i,j<0?seq.findLastIndex(x=>x.e===n):j)});
  for(const t of ['L','R']){
   $(t).oninput=()=>{draft[id+t]=$(t).value};
   $(t).onfocus=()=>$(t).select();
@@ -105,10 +115,12 @@ function renderSess(){
   s.log[s.tpl+':'+i]=lg;lg[k]={load,reps,rir,ts:Date.now()};s.ex={...s.ex,[i]:ex};
   for(const t of ['L','R','I'])delete draft[id+t];
   saveSess(s.id);buzz([10,40,18]);
-  const completed=sx.i,remaining=slots.findIndex(({sl:x,i:j})=>logged(s,j)<x.sets);
+  const completed=sx.i,remaining=pages.findIndex(q=>pageLeft(s,q));
   if(!done&&remaining>=0){
-   const following=slots.findIndex(({sl:x,i:j},n)=>n>sx.i&&logged(s,j)<x.sets);
-   move(logged(s,i)<sl.sets?sx.i:following<0?remaining:following)
+   // next set on this screen (wrapping, so a skipped set isn't lost), else the next screen with sets left
+   const here=[...seq.slice(pos+1),...seq.slice(0,pos)].find(x=>!isLogged(x)),following=pages.findIndex((q,n)=>n>sx.i&&pageLeft(s,q));
+   move(here?sx.i:following<0?remaining:following,here?seq.indexOf(here):undefined);
+   if(pair&&here)toast(here.e!==ei&&ei===0?'Straight to B, no rest':'Rest '+timeLabel(pageRest(pg)))
   }else{renderSess();toast(done?'Set updated':'All sets logged')}
   if(!done){
    motion(v.querySelectorAll('.track i span')[completed],[{transform:'scaleX(.1)'},{transform:'none'}],420);

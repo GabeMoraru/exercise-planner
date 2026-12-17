@@ -52,17 +52,18 @@ const names={
  toepress:'Single-leg toe press',curlS:'Seated leg curl',neck:'Lying neck curl'
 };
 function exerciseRows(s){
- return slotsOf(s).map(({sl,i,ex})=>{
+ const row=({sl,i,ex},tag='')=>{
   const e=EX[ex],n=logged(s,i),done=n>=sl.sets;
   const p=prescribe(s,i,Math.min(n,sl.sets-1));
-  return `<button class="row" data-ex="${i}">${formView.thumbnail(ex)}<span class="name">${esc(names[ex]||e.n)}<small>${sl.sets} set${sl.sets===1?'':'s'} <span>·</span> ${sl.range.join('–')} reps</small></span><b class="load">${done?icon('check'):p.load==null?'Set load':fmtL(p.load)+' <small>lb</small>'}</b>${icon('right',17)}</button>`
- }).join('')
+  return `<button class="row" data-ex="${i}">${formView.thumbnail(ex)}<span class="name">${tag}${esc(names[ex]||e.n)}<small>${sl.sets} set${sl.sets===1?'':'s'} <span>·</span> ${sl.range.join('–')} reps</small></span><b class="load">${done?icon('check'):p.load==null?'Set load':fmtL(p.load)+' <small>lb</small>'}</b>${icon('right',17)}</button>`};
+ // a superset pair sits in one bracket, A then B, with no rest between
+ return pagesOf(s).map(pg=>pg.length>1?`<div class="superset" data-ss="${pg[0].i}"><div class="ssTag">${icon('link',14)}Superset · no rest between</div>${pg.map((x,n)=>row(x,`<b class="ssLetter">${'AB'[n]}</b>`)).join('')}</div>`:row(pg[0])).join('')
 }
 // The iPhone widget reads this doc (copied nightly): the schedule as the app plans it, and the next session's first-set targets.
 let lastWidget='';
 function syncWidget(s){
  if(!col)return;
- const ex=slotsOf(s).map(({sl,i,ex:k})=>{const p=prescribe(s,i,0);return{n:names[k]||EX[k].n,sets:sl.sets,reps:sl.range.join('–'),load:p.load,rir:rirLabel(p.rir)}});
+ const ex=pagesOf(s).flatMap(pg=>pg.map(({sl,i,ex:k},n)=>{const p=prescribe(s,i,0);return{n:names[k]||EX[k].n,sets:sl.sets,reps:sl.range.join('–'),load:p.load,rir:rirLabel(p.rir),...(pg.length>1?{ss:'AB'[n]}:{})}}));
  const b=curBlock(),t=today(),dw=timeline().find(x=>x.dead&&x.dead[1]>=t)?.dead,live=liveSession();
  const d={tpl:s.tpl,date:s.date,gym:s.gym,ex,
   plan:plan(8).map(x=>x.date+':'+x.tpl+':'+x.gym),live:live?1:0,
@@ -76,7 +77,8 @@ function bindRows(el,s){
  formView.previews(el);
  el.querySelectorAll('[data-ex]').forEach(btn=>btn.onclick=function show(){
   const i=+btn.dataset.ex,sl=slotAt(s,i),ex=exAt(s,i),e=EX[ex],key=ex+'@'+s.gym;
-  sheet(e.n,`<p class="note">${e.m} · ${gymName(s.gym)} · ${timeLabel(sl.rest)} rest</p>
+  const pg=pagesOf(s).find(q=>q.some(x=>x.i===i)),mate=pg?.length>1&&pg.find(x=>x.i!==i);
+  sheet(e.n,`<p class="note">${e.m} · ${gymName(s.gym)} · ${mate?`Superset ${pg[0].i===i?'before':'after'} ${esc(names[mate.ex]||EX[mate.ex].n)}, ${timeLabel(pageRest(pg))} rest after both`:timeLabel(sl.rest)+' rest'}</p>
   ${Array.from({length:sl.sets},(_,k)=>{
    const entry=s.log[s.tpl+':'+i]?.[k],p=entry||prescribe(s,i,k);
    return `<div class="target"><strong>${setName(sl,k)}${entry?' ✓':''}</strong><b>${p.load==null?'Choose load':fmtL(p.load)+' lb'} × ${p.reps} · ${rirLabel(p.rir)} RIR</b></div>`

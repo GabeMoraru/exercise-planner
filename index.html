@@ -356,9 +356,9 @@ const STEP={stack:5,cable:2.5,plate:10,db:5,plateHand:5,smith:10};
 // exercise catalog. eq: equipment type; per-gym names where machines differ
 const EX={
  pecfly:{g:'chest',n:'Seated pec fly machine',eq:'stack',m:'Chest',tempo:'3100'},
- incline:{g:'chest',n:'Seated incline chest press',eq:'plate',m:'Upper chest',tempo:'3100'},
- rowH:{g:'back',n:'Chest-supported T-bar row (45° abduction)',eq:'plate',m:'Upper back',tempo:'2000',gym:'home'},
- rowW:{g:'back',n:'Chest-supported row machine',eq:'plate',m:'Upper back',tempo:'2000',gym:'work'},
+ incline:{c:1,g:'chest',n:'Seated incline chest press',eq:'plate',m:'Upper chest',tempo:'3100'},
+ rowH:{c:1,g:'back',n:'Chest-supported T-bar row (45° abduction)',eq:'plate',m:'Upper back',tempo:'2000',gym:'home'},
+ rowW:{c:1,g:'back',n:'Chest-supported row machine',eq:'plate',m:'Upper back',tempo:'2000',gym:'work'},
  kelsoH:{g:'traps',n:'T-bar Kelso shrug',eq:'plate',m:'Traps',tempo:'2000',gym:'home'},
  kelsoW:{g:'traps',n:'Chest-supported row Kelso shrug',eq:'plate',m:'Traps',tempo:'2000',gym:'work'},
  pushdown:{g:'triceps',n:'Standing unilateral cable pushdown',eq:'cable',m:'Triceps',tempo:'2000',uni:1},
@@ -367,21 +367,44 @@ const EX={
  dbcurl:{g:'biceps',n:'Standing alternating DB curl',eq:'db',m:'Biceps',tempo:'2000'},
  latM:{g:'delts',n:'Seated machine lateral raise',eq:'stack',m:'Side delts',tempo:'2000',gym:'home'},
  latC:{g:'delts',n:'Standing cable unilateral lateral raise (lengthened)',eq:'cable',m:'Side delts',tempo:'2000',uni:1},
- pulldown:{g:'back',n:'Seated wide-grip lat pulldown',eq:'stack',m:'Lats',tempo:'2000'},
+ pulldown:{c:1,g:'back',n:'Seated wide-grip lat pulldown',eq:'stack',m:'Lats',tempo:'2000'},
  frontraise:{g:'delts',n:'Incline DB front raise',eq:'db',m:'Front delts',tempo:'2000'},
  revcurl:{g:'forearms',n:'Standing EZ-bar reverse curl',eq:'cable',m:'Forearms',tempo:'2000'},
  toepress:{g:'calves',n:'Unilateral toe press (leg press, straight leg)',eq:'plate',m:'Calves',tempo:'4100',uni:1},
  legext:{g:'quads',n:'Bilateral leg extension',eq:'stack',m:'Quads',tempo:'3000'},
  legextU:{g:'quads',n:'Unilateral leg extension',eq:'stack',m:'Quads',tempo:'3000',uni:1},
  curlS:{g:'hams',n:'Seated leg curl (leaned back)',eq:'stack',m:'Hamstrings',tempo:'3000',gym:'home'},
- curlL:{g:'hams',n:'Lying leg curl',eq:'stack',m:'Hamstrings',tempo:'3000',gym:'work'},
- legpress:{g:'quads',n:'Decline leg press',eq:'plate',m:'Quads, glutes',tempo:'3000'},
+ curlL:{g:'hams',n:'Lying leg curl',eq:'stack',m:'Hamstrings',tempo:'3000'},
+ legpress:{c:1,g:'quads',n:'Decline leg press',eq:'plate',m:'Quads, glutes',tempo:'3000'},
  adduct:{g:'adductors',n:'Seated adduction machine',eq:'stack',m:'Adductors',tempo:'3000'},
- legpressM:{g:'quads',n:'Machine leg press',eq:'plate',m:'Quads',tempo:'3000'},
+ legpressM:{c:1,g:'quads',n:'Machine leg press',eq:'plate',m:'Quads',tempo:'3000'},
  crunchM:{g:'abs',n:'Machine crunch',eq:'stack',m:'Abs',tempo:'2000',gym:'home'},
- crunchC:{g:'abs',n:'Cable crunch',eq:'cable',m:'Abs',tempo:'2000',gym:'work'},
+ crunchC:{g:'abs',n:'Cable crunch',eq:'cable',m:'Abs',tempo:'2000'},
  wrist:{g:'forearms',n:'Seated wrist curl',eq:'cable',m:'Forearms',tempo:'2000'},
- neck:{g:'neck',n:'Lying neck curl (plate on forehead)',eq:'plateHand',m:'Neck flexors',tempo:'2000'}
+ neck:{g:'neck',n:'Lying neck curl (plate on forehead)',eq:'plateHand',m:'Neck flexors',tempo:'2000'},
+ // added for later blocks (all available at both gyms)
+ convpress:{c:1,g:'chest',n:'Converging seated chest press',eq:'stack',m:'Mid chest',tempo:'3100'},
+ smithInc:{c:1,g:'chest',n:'Incline Smith press',eq:'smith',m:'Upper chest',tempo:'3100'},
+ cableFly:{g:'chest',n:'Low-to-high cable fly',eq:'cable',m:'Upper chest',tempo:'3100'},
+ cableRow:{c:1,g:'back',n:'Seated wide cable row',eq:'cable',m:'Upper back',tempo:'2000'},
+ uniRow:{c:1,g:'back',n:'Single-arm seated cable row',eq:'cable',m:'Lats',tempo:'2000',uni:1},
+ pulldownN:{c:1,g:'back',n:'Close neutral-grip lat pulldown',eq:'stack',m:'Lats',tempo:'2000'},
+ uniPull:{c:1,g:'back',n:'Single-arm cable lat pulldown',eq:'cable',m:'Lats (lengthened)',tempo:'2000',uni:1},
+ pullover:{g:'back',n:'Cable lat pullover (rope)',eq:'cable',m:'Lats',tempo:'3000'},
+ smithShrug:{g:'traps',n:'Smith machine shrug',eq:'smith',m:'Traps',tempo:'2000'},
+ latDB:{g:'delts',n:'Chest-supported incline DB lateral raise',eq:'db',m:'Side delts',tempo:'2000'},
+ revFly:{g:'delts',n:'Reverse pec deck',eq:'stack',m:'Rear delts',tempo:'2000'},
+ cableRear:{g:'delts',n:'Cable rear delt fly',eq:'cable',m:'Rear delts',tempo:'2000'},
+ crossExt:{g:'triceps',n:'Cable cross-body extension',eq:'cable',m:'Triceps',tempo:'2000',uni:1},
+ cableCurl:{g:'biceps',n:'Cable EZ-bar curl',eq:'cable',m:'Biceps',tempo:'2000'},
+ bayes:{g:'biceps',n:'Bayesian cable curl',eq:'cable',m:'Biceps (lengthened)',tempo:'3000',uni:1},
+ toepressB:{g:'calves',n:'Bilateral toe press (leg press, straight leg)',eq:'plate',m:'Calves',tempo:'4100'},
+ smithSquat:{c:1,g:'quads',n:'Smith machine squat (feet forward)',eq:'smith',m:'Quads',tempo:'3000'},
+ uniPecFly:{g:'chest',n:'Seated unilateral pec fly machine',eq:'stack',m:'Chest',tempo:'3100',uni:1},
+ shoulderPress:{c:1,g:'delts',n:'Seated machine shoulder press',eq:'stack',m:'Front delts',tempo:'3000'},
+ cableY:{g:'delts',n:'Lying cable Y-raise',eq:'cable',m:'Side delts',tempo:'2000'},
+ elbowDB:{g:'biceps',n:'Seated elbow-supported DB curl',eq:'db',m:'Biceps',tempo:'3000'},
+ preacherU:{g:'biceps',n:'Unilateral machine preacher curl',eq:'stack',m:'Biceps',tempo:'3000',gym:'home',uni:1}
 };
 // slot: ex (string or {home,work}), sets, rir targets per set, range, rest(s), sides (sets are L/R), ask (keep/drop pending)
 const S=(ex,sets,rir,o={})=>({ex,sets,rir,range:o.range||[5,10],rest:o.rest||150,sides:o.sides,ask:o.ask});
@@ -453,7 +476,7 @@ function blocks(){if(_bc)return _bc;queueMicrotask(()=>_bc=null);return _bc=bloc
 function blocks0(){
  M4.len=st.cfg.m4len||10;const out=[M4];let start=(M4.len-M4.startMicro+1)*4;const d=doneList().length;
  for(let k=0;k<40;k++){const r=ROT[k%ROT.length],id='a'+(k+1);
-  const tpl=st.cfg.frozen?.[id]||autoTpl(r.f1,r.f2);
+  const tpl=st.cfg.frozen?.[id]||autoTpl(k,r.f1,r.f2);
   out.push({id,name:'Mesocycle '+(5+k),gen:1,len:LEN,deload:true,f1:r.f1,f2:r.f2,start,startMicro:1,tpl});
   if(start>d&&out.filter(b=>b.start>d).length>=AHEAD)break;start+=LEN*4}
  return out}
@@ -563,8 +586,33 @@ function sparkPts(h,w=90,hh=34){const ys=h.map(e=>{const x=e.sets[0];return stre
 const gOf=sl=>EX[exOf(sl,'home')].g;
 function orderSlots(slots,f1,f2){
  const pri=sl=>f1.includes(gOf(sl))?1:f2.includes(gOf(sl))?2:0,rank=p=>p===1?0:p===2?1:2;
- return slots.map((sl,i)=>({...sl,pri:pri(sl),i})).sort((a,b)=>(gOf(a)==='neck')-(gOf(b)==='neck')||rank(a.pri)-rank(b.pri)||a.i-b.i).map(({i,...x})=>x)}
-function autoTpl(f1,f2){const tpl={};ORDER.forEach(k=>{tpl[k]={name:TPL[k].name,type:TPL[k].type,slots:orderSlots(TPL[k].slots.map(({ask,rir,sets,...x})=>x),f1,f2)}});return tpl}
+ return slots.map((sl,i)=>({...sl,pri:pri(sl),i})).sort((a,b)=>(gOf(a)==='neck')-(gOf(b)==='neck')||rank(a.pri)-rank(b.pri)||!!EX[exOf(b,'home')].c-!!EX[exOf(a,'home')].c||a.i-b.i).map(({i,...x})=>x)}
+/* Exercise selection for auto blocks.
+ Each role gets a pair [A day, B day] per block: the two days hit different regions of the muscle (no redundancy),
+ and the pair rotates every block so movements change between mesocycles (avoids normalization).
+ Picks are machine/cable/supported first (stability). Gym-specific options resolve via VAR. */
+const VAR={rowTW:{home:'rowH',work:'rowW'},kelso:{home:'kelsoH',work:'kelsoW'},lat:{home:'latM',work:'latC'},preach:{home:'preacher',work:'bayes'},curlSL:{home:'curlS',work:'curlL'},preachU:{home:'preacherU',work:'cableCurl'},crunch:{home:'crunchM',work:'crunchC'}};
+const ROLES={U:['chest','rowH','vert','traps','side','delt2','tri','bi','fore'],L:['calves','quadI','hams','quadC','add','abs','wrist','neck']};
+const PAIRS={
+ chest:[['incline','pecfly'],['convpress','cableFly'],['smithInc','uniPecFly']],
+ rowH:[['rowTW','uniRow'],['cableRow','rowTW']],
+ vert:[['pulldown','pullover'],['pulldownN','uniPull']],
+ traps:[['kelso','kelso'],['smithShrug','smithShrug']],
+ side:[['lat','latDB'],['latC','cableY']],
+ delt2:[['revFly','shoulderPress'],['cableRear','frontraise']],
+ tri:[['ohext','pushdown'],['crossExt','ohext'],['pushdown','crossExt']],
+ bi:[['preach','cableCurl'],['bayes','elbowDB'],['preachU','dbcurl']],
+ fore:[['revcurl','revcurl']],
+ calves:[['toepress','toepressB'],['toepressB','toepress']],
+ quadI:[['legext','legextU'],['legextU','legext']],
+ hams:[['curlSL','curlL'],['curlL','curlSL']],
+ quadC:[['legpressM','legpress'],['smithSquat','legpressM'],['legpress','smithSquat']],
+ add:[['adduct','adduct']],abs:[['crunch','crunchC'],['crunchC','crunch']],wrist:[['wrist','wrist']],neck:[['neck','neck']]};
+const SIDES=new Set(['toepress','legextU']);
+function autoTpl(k,f1,f2){const tpl={};ORDER.forEach(d=>{const t=TPL[d].type,ab=d[1]==='A'?0:1;
+ const slots=ROLES[t].map(r=>{const ps=PAIRS[r],v=ps[k%ps.length][ab],ex=VAR[v]||v,e=EX[exOf({ex},'home')],sd=SIDES.has(v);
+  return{ex,range:r==='neck'?[6,10]:e.c?[5,8]:[5,10],rest:sd||r==='neck'?90:e.c?180:150,sides:sd?1:undefined}});
+ tpl[d]={name:TPL[d].name,type:t,slots:orderSlots(slots,f1,f2)}});return tpl}
 /* Inline artwork keeps the planner usable without a network connection. */
 const paths={
  week:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 14h1m3 0h1m3 0h1M8 17h1m3 0h1',
@@ -911,6 +959,15 @@ function exerciseRows(s){
   return `<button class="row" data-ex="${i}">${muscle(e.g)}<span class="name">${esc(names[ex]||e.n)}<small>${sl.sets} set${sl.sets===1?'':'s'} <span>·</span> ${sl.range.join('–')} reps</small></span><b class="load">${done?icon('check'):p.load==null?'Set load':fmtL(p.load)+' <small>lb</small>'}</b>${icon('right',17)}</button>`
  }).join('')
 }
+// The iPhone widget reads this doc (copied nightly): the next session and its first-set targets.
+let lastWidget='';
+function syncWidget(s){
+ if(!col)return;
+ const ex=slotsOf(s).map(({sl,i})=>{const k=exOf(sl,s.gym),p=prescribe(s,i,0);return{n:names[k]||EX[k].n,sets:sl.sets,reps:sl.range.join('–'),load:p.load,rir:rirLabel(p.rir)}});
+ const d={tpl:s.tpl,date:s.date,gym:s.gym,ex},j=JSON.stringify(d);
+ if(j===lastWidget)return;lastWidget=j;
+ db.doc(col+'/widget').set({...d,at:new Date().toISOString()}).catch(()=>{lastWidget=''})
+}
 function bindRows(el,s){
  el.querySelectorAll('[data-ex]').forEach(btn=>btn.onclick=()=>{
   const i=+btn.dataset.ex,sl=slotAt(s,i),ex=exOf(sl,s.gym),e=EX[ex],key=ex+'@'+s.gym;
@@ -950,7 +1007,7 @@ function vToday(){
  <div class="surface">${upcoming.map((x,i)=>`<button class="row" data-next="${i}"><span class="datebox">${DAYS[dow(x.date)]}<b>${pd(x.date).getDate()}</b></span><span class="name">${TPL[x.tpl].name}<small>${gymName(x.gym)}</small></span><span class="tag ${x.tpl[0]}">${countSets(preview(x,i+1))} sets</span>${icon('right',17)}</button>`).join('')||'<p class="empty">No later sessions planned</p>'}</div></section></div>
  <section class="plan">${heading('Session plan',`<button class="text" id="micro">Micro ${s.micro} of ${blkOf(s).len} ${icon('down',15)}</button>`)}
  <div class="surface">${exerciseRows(s)}</div></section>`;
- weight(v.querySelector('canvas'));bindRows(v,s);
+ weight(v.querySelector('canvas'));bindRows(v,s);syncWidget(s);
  $('date').onclick=$('openWeek').onclick=()=>goTo('week');
  $('micro').onclick=()=>blockDetail(blkOf(s));
  $('place').onclick=()=>chooseGym(s,live);
@@ -1279,7 +1336,7 @@ window.claude?.hot?.ready?window.claude.hot.ready(resume):0;
  if(!db||!user)return;uid=await user.id();col='data/users/'+uid;
  const timer=setTimeout(()=>toast('Working from this device for now'),10000);
  db.collection(col).onSnapshot(q=>{clearTimeout(timer);if(q.metadata?.fromCache&&!q.docs.length)return;
-  q.docs.forEach(d=>{const v=d.data();if(d.id==='cfg')st.cfg=Object.assign({fri:{},skip:{},gym:{},keep:{},steps:{},setup:{}},JSON.parse(JSON.stringify(v)));else if(!(view==='sess'&&d.id===sx.id))st.sess[d.id]=JSON.parse(JSON.stringify(v))});
+  q.docs.forEach(d=>{const v=d.data();if(d.id==='widget')return;if(d.id==='cfg')st.cfg=Object.assign({fri:{},skip:{},gym:{},keep:{},steps:{},setup:{}},JSON.parse(JSON.stringify(v)));else if(!(view==='sess'&&d.id===sx.id))st.sess[d.id]=JSON.parse(JSON.stringify(v))});
   saveLocal();if(view!=='sess'&&!panel.open)render()},e=>{clearTimeout(timer);toast('Sync paused; saving on this device')});
 }catch(e){}})();
 }

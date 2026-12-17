@@ -8,6 +8,14 @@ const shots=process.env.SHOTS;
   for(const reducedMotion of ['no-preference','reduce']){
    const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion});
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
+   // a synced store that echoes each save back, like the live app's database
+   await p.addInitScript(()=>{
+    const docs=new Map(),subs=[];
+    const snap=()=>({metadata:{},docs:[...docs].map(([k,v])=>({id:k.split('/').pop(),data:()=>JSON.parse(v)}))});
+    const db={collection:()=>({onSnapshot:cb=>{subs.push(cb);setTimeout(()=>cb(snap()),0)}}),
+     doc:path=>({set:async v=>{docs.set(path,JSON.stringify(v));await new Promise(r=>setTimeout(r,15));subs.forEach(cb=>cb(snap()))}})};
+    window.claude={use:async n=>n==='db'?db:n==='user'?{id:async()=>'u1'}:null}
+   });
    await open(p,'today,dow');
    const tap=s=>p.locator(s).first().tap();
    await tap('#go');await tap('[data-gid]');await tap('#gymForm .primary');await tap('#setupDone');
@@ -15,7 +23,9 @@ const shots=process.env.SHOTS;
    const moving=async(selector,name)=>{
     await p.evaluate(()=>window.__a=new Set(document.getAnimations()));
     await tap(selector);
-    const n=await p.evaluate(()=>document.getAnimations().filter(a=>!window.__a.has(a)&&!(a instanceof CSSTransition)).length);
+    // count only animations still attached after the save has synced back
+    await p.waitForTimeout(40);
+    const n=await p.evaluate(()=>document.getAnimations().filter(a=>!window.__a.has(a)&&!(a instanceof CSSTransition)&&a.effect.target.isConnected&&a.playState==='running').length);
     if(shots){await p.waitForTimeout(90);await p.screenshot({path:shots+'/'+name+'.png'})}
     await p.waitForTimeout(450);
     return n
@@ -23,6 +33,10 @@ const shots=process.env.SHOTS;
    const day=await p.evaluate(()=>T.dow(T.today())),other=(day+1)%7;
    const lift=await p.locator(`[data-wd="${other}"][data-mode=pref]`).getAttribute('aria-pressed');
    const mode=lift==='true'?'rest':'pref';
+   const pill=async()=>{await tap(`[data-wd="${other}"][aria-pressed=false]`);await p.waitForTimeout(60);const n=await p.locator('.mGhost').count();await p.waitForTimeout(450);return n};
+   const ghosts=await pill();
+   reducedMotion==='reduce'?assert.equal(ghosts,0):assert(ghosts>0,'Lift/No lift pill is cut off once the save syncs');
+   await pill();
    const results={
     usualWeek:await moving(`[data-wd="${other}"][data-mode=${mode}]`,'usual-week'),
     usualBack:await moving(`[data-wd="${other}"][data-mode=${mode==='rest'?'pref':'rest'}]`,'usual-back'),

@@ -10,7 +10,7 @@
 - Gyms: `cfg.gyms` (≤3, each `eq` = ids from `EQ`, `db` = heaviest dumbbell). `EX[k].q` lists needed equipment (inner array = any of; `CBL` = either cable tower, `cable2` = dual tower only, for flys and the cable press). `dayEx()` resolves a day's slots per gym: first available preference (`VAR` lists), else a same-role fill-in (`ROLEX`) never repeated that day, else the slot is dropped. Logging pins the exercise in `s.ex`.
 - New users get a setup screen and start at Mesocycle 1. A saved cfg without `gyms` is migrated by `norm()` to the original two gyms with `legacy:1` (Meso 4, `SEED`, `BASE`).
 - Schedule: queue UA→LA→UB→LB; `cfg.days[dow]` = {g, s: pref (Lift: day permitted for lifting, with its gym) | rest/off (Recovery/Cardio)}; set in Schedule's Usual week grid. Sessions only land on permitted days (plus `cfg.on` dates), at most 2 days in a row and 4 per calendar week; a missed day just shifts the queue. 7-day dead week before each generated block. Schedule's month calendar sets per-date overrides: `cfg.skip` (off, red) and `cfg.on` (a recovery date made a lift day).
-- Check: extract the `<script>` and run `node --check`.
+- Check: extract the `<script>` and run `node --check`. Scheduler regressions: `node test/schedule.js` (Playwright); add a case when fixing a scheduling bug.
 - PRs opened by GabeMoraru auto-merge (`.github/workflows/auto-merge.yml`) once that check passes. Republishing the artifact is still a manual step.
 - Publish: republish `index.html` to artifact slug `82db8d23-80ff-4cab-a019-1c035e03d23f` (capabilities db, user, ui).
 - Keep UI text short.

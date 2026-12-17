@@ -359,13 +359,13 @@ main.setup section{margin-bottom:26px}
 .cd.done{background:var(--mint);color:#0d2a22}
 .cd.off{background:#ff6b6b;color:#2b0b0b}
 .cd.rest{background:#ff6b6b;color:#2b0b0b}
-.cd.dead{background:transparent;color:var(--muted)}
-.cd.dead{opacity:.6}
+.cd.dead{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1.5px var(--line)}
+
 .cd.now{box-shadow:inset 0 0 0 2px var(--violet)}
 .cd:disabled{cursor:default;opacity:.45}.cd.done:disabled,.cd.now:disabled{opacity:1}
 .legend{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:12px 0 0}
 .legend .k{width:10px;height:10px;border-radius:3px;margin-left:6px;background:var(--raised)}
-.legend .k.lift{background:var(--mint)}.legend .k.off{background:#ff6b6b}.legend .k.rest{background:transparent;box-shadow:inset 0 0 0 1px var(--muted)}
+.legend .k.lift{background:var(--mint)}.legend .k.off{background:#ff6b6b}.legend .k.dead{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}.legend .k.rest{background:transparent;box-shadow:inset 0 0 0 1px var(--muted)}
 .exGym{margin:6px 0 4px}.setupRow{background:var(--raised);border-radius:18px!important;margin:10px 0 4px}.setupRow:before{display:none}
 #exHow{margin:4px 0 6px}
 </style>
@@ -1585,7 +1585,9 @@ const v=$('v'),panel=$('panel');
 const logged=(s,i)=>(s.log[s.tpl+':'+i]||[]).filter(Boolean).length;
 const totalLogged=s=>Object.values(s.log).flat().filter(Boolean).length;
 const countSets=s=>slotsOf(s).reduce((sum,x)=>sum+x.sl.sets,0);
-const liveSession=()=>Object.values(st.sess).find(s=>!s.done&&s.started&&s.date<=today());
+// a started session is live if it is today's or has sets logged; one opened on an earlier day and never logged is ignored
+const logged0=s=>Object.values(s.log||{}).some(x=>Array.isArray(x)&&x.some(Boolean));
+const liveSession=()=>Object.values(st.sess).find(s=>!s.done&&s.started&&(s.date===today()||s.date<today()&&logged0(s)));
 const gymName=g=>esc(gymById(g)?.name||'Removed gym');
 const gymIcon=g=>gymById(g)?.ic||'pin';
 const shortDate=d=>pd(d).toLocaleDateString('en-US',{month:'short',day:'numeric'});
@@ -1752,11 +1754,11 @@ function calHTML(p,dead){
  for(let k=0;k<n;k++){const d=add(m,k),done=doneList().find(x=>x.date===d),active=live?.date===d,it=done||(active?live:p.find(x=>x.date===d));
   const st2=it?(done?'done':'lift'):st.cfg.skip[d]?'off':dead(d)?'dead':dayMode(d)==='pref'||st.cfg.on[d]?'free':'rest';
   const fixed=d<t||done||active;
-  cells.push(`<button class="cd ${st2}${d===t?' now':''}" ${fixed?'disabled':''} data-day="${d}" data-w="${it?1:''}" aria-label="${nice(d)}${it?', '+TPL[it.tpl].name:''}"><b>${k+1}</b><small>${it?it.tpl:st2==='off'?'Off':''}</small></button>`)}
+  cells.push(`<button class="cd ${st2}${d===t?' now':''}" ${fixed?'disabled':''} data-day="${d}" data-w="${it?1:''}" aria-label="${nice(d)}${it?', '+TPL[it.tpl].name:''}"><b>${k+1}</b><small>${it?it.tpl:st2==='off'?'Off':st2==='dead'?'Rest':''}</small></button>`)}
  const label=first.toLocaleDateString('en-US',{month:'long',year:'numeric'}),m1=t.slice(0,8)+'01';
  return `<section class="cal">${heading(label,`<span class="calNav"><button class="round" id="calPrev" ${m<=m1?'disabled':''} aria-label="Previous month">${icon('left',18)}</button><button class="round" id="calNext" aria-label="Next month">${icon('right',18)}</button></span>`)}
  <div class="surface"><div class="calHead">${['M','T','W','T','F','S','S'].map(x=>`<span>${x}</span>`).join('')}</div><div class="calGrid">${cells.join('')}</div>
- <p class="legend"><span class="k lift"></span>Workout<span class="k off"></span>No lift</p></div></section>`}
+ <p class="legend"><span class="k lift"></span>Workout<span class="k off"></span>No lift<span class="k dead"></span>Dead week</p></div></section>`}
 function vWeek(){
  const t=today();if(!calM||calM<t.slice(0,8)+'01')calM=t.slice(0,8)+'01';
  const p=plan(70),tl=timeline(),dead=d=>tl.some(x=>x.dead&&d>=x.dead[0]&&d<=x.dead[1]);

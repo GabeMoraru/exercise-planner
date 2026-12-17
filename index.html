@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Forma · Workout planner</title>
 <meta name="theme-color" content="#101016">
-<meta name="claude:search" content="Personal upper/lower workout planner. Schedule sessions, track sets, reps in reserve and machine settings across two gyms, and follow progressive load targets.">
+<meta name="claude:search" content="Personal upper/lower workout planner. Schedule sessions, track sets, reps in reserve and machine settings across up to three gyms, and follow progressive load targets.">
 <style>
 :root{
  color-scheme:dark;
@@ -374,7 +374,7 @@ const EQ=[
  ['Upper body machines',{convpress:'Chest press',inclinePress:'Incline chest press (plates)',pecdeck:'Pec fly / rear delt',shoulder:'Shoulder press',pulldown:'Lat pulldown',csrow:'Chest-supported row',tbar:'Chest-supported T-bar row',latRaise:'Lateral raise',preacher:'Preacher curl',crunch:'Ab crunch'}],
  ['Lower body machines',{legpress:'Leg press',lpPlate:'45° leg press (plates)',hack:'Hack squat',legext:'Leg extension',curlLying:'Lying leg curl',curlSeated:'Seated leg curl',adduct:'Adductor'}]];
 const EQALL=EQ.flatMap(([,o])=>Object.keys(o));
-// Gabe's two gyms (also the migration for data saved before gyms were editable)
+// the first user's two gyms (also the migration for data saved before gyms were editable)
 const WORK=['db','bench','smith','cable','cableRow','convpress','inclinePress','pecdeck','shoulder','pulldown','csrow','legpress','legext','curlLying','adduct'];
 const MYGYMS=[{id:'home',name:'Personal gym',ic:'home',db:100,eq:[...WORK.filter(x=>x!=='csrow'),'tbar','latRaise','preacher','crunch','curlSeated']},{id:'work',name:'Work gym',ic:'work',db:50,eq:WORK}];
 const MYDAYS=[['home','alt'],['home','pref'],['work','pref'],['work','alt'],['work','pref'],['home','ask'],['home','pref']];
@@ -417,19 +417,16 @@ const EX={
  uniRow:{c:1,g:'back',n:'Single-arm seated cable row',eq:'cable',m:'Lats',tempo:'2000',uni:1},
  pulldownN:{c:1,g:'back',n:'Close neutral-grip lat pulldown',eq:'stack',m:'Lats',tempo:'2000'},
  uniPull:{c:1,g:'back',n:'Single-arm cable lat pulldown',eq:'cable',m:'Lats (lengthened)',tempo:'2000',uni:1},
- pullover:{g:'back',n:'Cable lat pullover (rope)',eq:'cable',m:'Lats',tempo:'3000'},
  smithShrug:{g:'traps',n:'Smith machine shrug',eq:'smith',m:'Traps',tempo:'2000'},
  latDB:{g:'delts',n:'Chest-supported incline DB lateral raise',eq:'db',m:'Side delts',tempo:'2000'},
  revFly:{g:'delts',n:'Reverse pec deck',eq:'stack',m:'Rear delts',tempo:'2000'},
  cableRear:{g:'delts',n:'Cable rear delt fly',eq:'cable',m:'Rear delts',tempo:'2000'},
  crossExt:{g:'triceps',n:'Cable cross-body extension',eq:'cable',m:'Triceps',tempo:'2000',uni:1},
  cableCurl:{g:'biceps',n:'Cable EZ-bar curl',eq:'cable',m:'Biceps',tempo:'2000'},
- bayes:{g:'biceps',n:'Bayesian cable curl',eq:'cable',m:'Biceps (lengthened)',tempo:'3000',uni:1},
  toepressB:{g:'calves',n:'Bilateral toe press (leg press, straight leg)',eq:'plate',m:'Calves',tempo:'4100'},
  smithSquat:{c:1,g:'quads',n:'Smith machine squat (feet forward)',eq:'smith',m:'Quads',tempo:'3000'},
  uniPecFly:{g:'chest',n:'Seated unilateral pec fly machine',eq:'stack',m:'Chest',tempo:'3100',uni:1},
  shoulderPress:{c:1,g:'delts',n:'Seated machine shoulder press',eq:'stack',m:'Front delts',tempo:'3000'},
- cableY:{g:'delts',n:'Lying cable Y-raise',eq:'cable',m:'Side delts',tempo:'2000'},
  elbowDB:{g:'biceps',n:'Seated elbow-supported DB curl',eq:'db',m:'Biceps',tempo:'3000'},
  preacherU:{g:'biceps',n:'Unilateral machine preacher curl',eq:'stack',m:'Biceps',tempo:'3000',uni:1},
  // fill-ins for gyms without the preferred machines
@@ -439,15 +436,19 @@ const EX={
  inclineBB:{c:1,g:'chest',n:'Incline barbell bench press',eq:'bar',m:'Upper chest',tempo:'3100'},
  dbBench:{c:1,g:'chest',n:'Flat DB bench press',eq:'db',m:'Chest',tempo:'3100'},
  inclineDB:{c:1,g:'chest',n:'Incline DB bench press',eq:'db',m:'Upper chest',tempo:'3100'},
- cableChest:{c:1,g:'chest',n:'Standing cable chest press',eq:'cable',m:'Chest',tempo:'3100'}
+ cableChest:{c:1,g:'chest',n:'Standing cable chest press',eq:'cable',m:'Chest',tempo:'3100'},
+ row90:{c:1,g:'back',n:'Chest-supported row (90° elbows)',eq:'plate',m:'Upper back, rear delts',tempo:'2000'},
+ row90C:{c:1,g:'back',n:'Bench-supported cable row (90° elbows)',eq:'cable',m:'Upper back, rear delts',tempo:'2000'},
+ pushEZs:{g:'triceps',n:'Supported EZ-bar pushdown',eq:'cable',m:'Triceps',tempo:'2000'},
+ pushEZ:{g:'triceps',n:'Standing EZ-bar pushdown',eq:'cable',m:'Triceps',tempo:'2000'}
 };
 // equipment each exercise needs; an inner array means any one of them
 const LP=['legpress','lpPlate'];
 Object.entries({pecfly:['pecdeck'],uniPecFly:['pecdeck'],revFly:['pecdeck'],incline:['inclinePress'],rowH:['tbar'],kelsoH:['tbar'],rowW:['csrow'],kelsoW:['csrow'],
- pushdown:['cable'],ohext:['cable'],latC:['cable'],revcurl:['cable'],crunchC:['cable'],wrist:['cable'],cableFly:['cable'],uniPull:['cable'],pullover:['cable'],cableRear:['cable'],crossExt:['cable'],cableCurl:['cable'],bayes:['cable'],cableY:['cable'],cableChest:['cable'],
+ pushdown:['cable'],ohext:['cable'],latC:['cable'],revcurl:['cable'],crunchC:['cable'],wrist:['cable'],cableFly:['cable'],uniPull:['cable'],cableRear:['cable'],crossExt:['cable'],cableCurl:['cable'],cableChest:['cable'],
  preacher:['preacher'],preacherU:['preacher'],latM:['latRaise'],crunchM:['crunch'],dbcurl:['db'],frontraise:['db','bench'],latDB:['db','bench'],elbowDB:['db','bench'],dbBench:['db','bench'],inclineDB:['db','bench'],
  pulldown:['pulldown'],pulldownN:['pulldown'],toepress:[LP],toepressB:[LP],legext:['legext'],legextU:['legext'],curlS:['curlSeated'],curlL:['curlLying'],legpress:['legpress'],legpressM:['legpress'],plateLP:['lpPlate'],hack:['hack'],
- adduct:['adduct'],neck:['bench'],convpress:['convpress'],smithInc:['smith','bench'],smithShrug:['smith'],smithSquat:['smith'],shoulderPress:['shoulder'],cableRow:['cableRow'],uniRow:[['cableRow','cable']],bbBench:['bbBench'],inclineBB:['bbIncline']
+ adduct:['adduct'],neck:['bench'],convpress:['convpress'],smithInc:['smith','bench'],smithShrug:['smith'],smithSquat:['smith'],shoulderPress:['shoulder'],cableRow:['cableRow'],uniRow:[['cableRow','cable']],bbBench:['bbBench'],inclineBB:['bbIncline'],row90:[['csrow','tbar']],row90C:['cable','bench'],pushEZs:['cable','bench'],pushEZ:['cable']
 }).forEach(([k,q])=>EX[k].q=q);
 // slot: ex (string or {home,work}), sets, rir targets per set, range, rest(s), sides (sets are L/R), ask (keep/drop pending)
 const S=(ex,sets,rir,o={})=>({ex,sets,rir,range:o.range||[5,10],rest:o.rest||150,sides:o.sides,ask:o.ask});
@@ -668,20 +669,20 @@ function orderSlots(slots,f1,f2){
  Each role gets a pair [A day, B day] per block: the two days hit different regions of the muscle (no redundancy),
  and the pair rotates every block so movements change between mesocycles (avoids normalization).
  Picks are machine/cable/supported first (stability). Gym-specific options resolve via VAR. */
-const VAR={rowTW:['rowH','rowW','cableRow'],kelso:['kelsoH','kelsoW','smithShrug'],lat:['latM','latC'],preach:['preacher','bayes'],curlSL:['curlS','curlL'],preachU:['preacherU','cableCurl'],crunch:['crunchM','crunchC'],
+const VAR={rowTW:['rowH','rowW','cableRow'],row90:['row90','row90C'],ezPush:['pushEZs','pushEZ'],kelso:['kelsoH','kelsoW','smithShrug'],lat:['latM','latC'],preach:['preacher','elbowDB'],curlSL:['curlS','curlL'],preachU:['preacherU','cableCurl'],crunch:['crunchM','crunchC'],
  // stable machines first; free-weight versions fill in where a gym lacks them
  incline:['incline','smithInc','inclineDB','inclineBB'],convpress:['convpress','cableChest','dbBench','bbBench'],smithInc:['smithInc','inclineBB','inclineDB'],
  legpress:['legpress','plateLP','hack'],legpressM:['legpressM','plateLP','hack'],smithSquat:['hack','smithSquat','plateLP']};
 const ROLES={U:['chest','rowH','vert','traps','side','delt2','tri','bi','fore'],L:['calves','quadI','hams','quadC','add','abs','wrist','neck']};
 const PAIRS={
  chest:[['incline','pecfly'],['convpress','cableFly'],['smithInc','uniPecFly']],
- rowH:[['rowTW','uniRow'],['cableRow','rowTW']],
- vert:[['pulldown','pullover'],['pulldownN','uniPull']],
+ rowH:[['rowTW','uniRow'],['row90','rowTW'],['cableRow','row90']],
+ vert:[['pulldown','pulldownN'],['pulldownN','uniPull']],
  traps:[['kelso','kelso'],['smithShrug','smithShrug']],
- side:[['lat','latDB'],['latC','cableY']],
+ side:[['lat','latDB'],['latC','lat']],
  delt2:[['revFly','shoulderPress'],['cableRear','frontraise']],
- tri:[['ohext','pushdown'],['crossExt','ohext'],['pushdown','crossExt']],
- bi:[['preach','cableCurl'],['bayes','elbowDB'],['preachU','dbcurl']],
+ tri:[['ohext','pushdown'],['crossExt','ohext'],['ezPush','crossExt']],
+ bi:[['preach','cableCurl'],['elbowDB','dbcurl'],['preachU','cableCurl']],
  fore:[['revcurl','revcurl']],
  calves:[['toepress','toepressB'],['toepressB','toepress']],
  quadI:[['legext','legextU'],['legextU','legext']],
@@ -869,18 +870,15 @@ const HOW={
  uniRow:{w:'Lats · upper back',s:['One arm, handle at belly height'],d:['Let the shoulder reach forward','Drive the elbow to the hip']},
  pulldownN:{w:'Lats · upper back',s:['Close neutral grip, thighs locked in'],d:['Chest up, slight lean','Pull elbows down to the ribs']},
  uniPull:{w:'Lats',s:['Cable high, one arm, kneel or sit'],d:['Full stretch overhead','Elbow down to your side']},
- pullover:{w:'Lats',s:['Rope on a high cable; hinge forward'],d:['Arms almost straight','Sweep hands down to the thighs']},
  smithShrug:{w:'Traps',s:['Bar at mid thigh, straps on'],d:['Shoulders straight up to the ears','Pause, then slow down']},
  latDB:{w:'Side delts',s:['Chest on an incline bench'],d:['Raise out to the side to shoulder height','Slow on the way down']},
  revFly:{w:'Rear delts · traps',s:['Chest on the pad, handles at shoulder height'],d:['Sweep arms back, wide','Don’t shrug']},
  cableRear:{w:'Rear delts · traps',s:['Cables at shoulder height, crossed in front'],d:['Pull arms out wide','Shoulders stay down']},
  crossExt:{w:'Triceps',s:['Cable at chest height on the other side'],d:['Elbow stays at shoulder height','Straighten the arm out to the side']},
  cableCurl:{w:'Biceps · brachialis',s:['EZ bar on a low cable'],d:['Elbows at your sides','Squeeze at the top, slow down']},
- bayes:{w:'Biceps (long head)',s:['Low cable behind you, face away'],d:['Arm starts behind your body','Elbow stays back while you curl']},
  smithSquat:{w:'Quads · glutes, adductors',s:['Feet forward of the bar'],d:['Sit as deep as you can, back neutral','Drive up through the whole foot']},
  uniPecFly:{w:'Chest · front delts',s:['Handle level with mid chest'],d:['One arm; sweep to the middle','Slow stretch back']},
  shoulderPress:{w:'Front delts · triceps',s:['Back flat on the pad'],d:['Lower to about chin level','Press up, no hard lockout']},
- cableY:{w:'Side delts · traps',s:['Lie on an incline, cables crossed low'],d:['Raise up and out into a Y','Slow on the way down']},
  elbowDB:{w:'Biceps',s:['Elbow braced on a pad or thigh'],d:['Full stretch at the bottom','Curl to the top']},
  preacherU:{w:'Biceps · brachialis',s:['One arm; armpit tight to the pad'],d:['Full stretch at the bottom','Curl up without lifting off the pad']},
  hack:{w:'Quads · glutes, adductors',s:['Back and shoulders flat on the pads','Feet where you get the deepest knee bend'],d:['Sink deep, knees travel forward','Drive up, no hard lockout']},
@@ -889,6 +887,10 @@ const HOW={
  inclineBB:{w:'Upper chest · front delts, triceps',s:['Bench at 30–45°; shoulder blades back'],d:['Lower to the upper chest','Press straight up']},
  dbBench:{w:'Chest · front delts, triceps',s:['Kick the dumbbells up off your knees','Shoulder blades back and down'],d:['Lower to a deep stretch beside the chest','Press up and slightly in']},
  inclineDB:{w:'Upper chest · front delts, triceps',s:['Bench at 30–45°'],d:['Lower to a deep stretch at the upper chest','Press up and slightly in']},
+ row90:{w:'Upper back, rear delts · traps',s:['Chest on the pad; use straps','Wide grip so elbows flare to 90°, level with the shoulders'],d:['Pull until the elbow is bent 90°','Reach long at the bottom']},
+ row90C:{w:'Upper back, rear delts · traps',s:['Chest on an incline bench facing a low cable','Rope or two D-handles; elbows out to 90°'],d:['Pull elbows wide to shoulder height','Reach long at the bottom']},
+ pushEZs:{w:'Triceps',s:['EZ bar on a high cable; chest on an incline bench pad, facing the cable'],d:['Elbows pinned, upper arms still','Lock out fully at the bottom']},
+ pushEZ:{w:'Triceps',s:['EZ bar on a high cable; stand tall, slight lean'],d:['Elbows pinned at your sides','Lock out fully at the bottom']},
  cableChest:{w:'Chest · front delts, triceps',s:['Cables at chest height; staggered stance, facing away'],d:['Press until the hands meet','Let the elbows travel back to a stretch']}
 };
 const PRESSTOP={guide:38,lab:'30–45°',hl:['up'],a:{ua:142,kua:.8,fa:8,kfa:.35},b:{ua:-6,kua:.55,fa:-6,kfa:.5}};
@@ -1007,31 +1009,33 @@ Object.assign(DEMO,{
  uniRow:D(SEAT,{ua:80,fa:84,t:8},{ua:-110,fa:84,t:-2},{p:{hx:62,th:82,sn:104},hand:'h',hl:['up'],cable:[198,98],gear:()=>seat(62,104)}),
  pulldownN:D(FSEAT,{ua:-8,fa:-3},{ua:-158,fa:-4},{hand:'h',hl:['torso'],gear:P=>`<path d="M${(P.W[0]+P.Wl[0])/2} ${P.W[1]}V-14"/><rect x="82" y="94" width="36" height="7" rx="3"/>`}),
  uniPull:D(FSEAT,{ua:-14,fa:-8},{ua:-132,fa:-6},{p:{uaL:160,faL:150},hand:'h',hl:['torso'],cable:[68,-14],gear:()=>`<rect x="82" y="94" width="36" height="7" rx="3"/>`}),
- pullover:D(STAND,{ua:38,fa:38},{ua:178,fa:178},{p:{t:42,th:172,sn:186},hand:'h',hl:['torso'],cable:[196,-12]}),
  smithShrug:D(STAND,{el:-1},{el:10},{hand:'bar',hl:['tr'],gear:P=>rail(P.W[0])}),
  latDB:D(FSTAND,{ua:-176,fa:-176},{ua:-94,fa:-94},{hand:'db',hl:['dl'],gear:FPAD}),
  revFly:D({v:'t'},{ua:-4,fa:-30},{ua:100,fa:100},{hand:'h',hl:['rd'],gear:()=>`<rect x="70" y="44" width="60" height="10" rx="5"/>`}),
  cableRear:D({v:'t'},{ua:-4,fa:-30},{ua:100,fa:100},{hand:'h',hl:['rd'],cables:[[176,6],[24,6]]}),
  crossExt:D(FSTAND,{ua:-96,fa:70,kfa:.7},{ua:-96,fa:-96},{p:{uaL:172,faL:172},hand:'h',hl:['ua'],cable:[176,40]}),
  cableCurl:D(STAND,{ua:178,fa:178},{ua:170,fa:28},{hand:'bar',hl:['ua'],cable:[112,146]}),
- bayes:D(STAND,{ua:-160,fa:-160},{ua:-162,fa:24},{p:{t:10,hx:100},hand:'h',hl:['ua'],cable:[22,140]}),
  toepressB:DEMO.toepress,
  smithSquat:D(STAND,{hx:66,hy:104,t:28},{hx:80,hy:69,t:2},{p:{fx:100,fy:144,ft:90,ua:150,fa:-20},hl:['th'],gear:P=>{const b=fk(P.S0,P.t-90,5);return rail(b[0])+`<circle class="obj" cx="${b[0]}" cy="${b[1]}" r="5"/>`}}),
  uniPecFly:D({v:'t',uaL:150,faL:200},{ua:96,fa:84},{ua:-4,fa:-30},{hand:'h',hl:['up'],gear:()=>`<rect x="64" y="82" width="72" height="12" rx="5"/>`}),
  shoulderPress:D(FSEAT,{ua:-118,fa:-6},{ua:-14,fa:-8},{hand:'h',hl:['dl'],gear:FPAD}),
- cableY:D(FSTAND,{ua:162,fa:160},{ua:-38,fa:-38},{hand:'h',hl:['dl'],cables:[[150,142],[50,142]]}),
  elbowDB:{...DEMO.preacher,hand:'db'},
  preacherU:{...DEMO.preacher}
 });
 /* Fill-in exercises for gyms without the preferred machines. */
+const R90={...DEMO.rowW,inset:{...ROWTOP,guide:90,b:{...ROWTOP.b,ua:92}}};
 const LIE={hx:122,hy:112,t:-90,nk:-90,th:70,sn:178},BENCH=()=>`<rect x="52" y="118" width="94" height="8" rx="3"/><path d="M62 126V146M136 126V146"/>`;
 Object.assign(DEMO,{
  dbBench:D(LIE,{ua:160,fa:0},{ua:0,fa:0},{hand:'db',hl:['up'],gear:BENCH}),
  bbBench:D(LIE,{ua:160,fa:0},{ua:0,fa:0},{hand:'bar',hl:['up'],gear:()=>BENCH()+`<path d="M66 118V54h9"/>`}),
  inclineDB:{...DEMO.smithInc,hand:'db',gear:()=>seat(80,104)+back(80,104,-42,54)},
  inclineBB:{...DEMO.smithInc,gear:()=>seat(80,104)+back(80,104,-42,54)+`<path d="M40 108V26h9"/>`},
- cableChest:D(STAND,{ua:-100,fa:40},{ua:86,fa:86},{p:{t:6},hand:'h',hl:['up'],cable:[10,34]}),
+ cableChest:D(STAND,{ua:-135,fa:90},{ua:88,fa:88},{p:{t:6},hand:'h',hl:['up'],cable:[10,34]}),
  plateLP:DEMO.legpress,
+ row90:R90,
+ pushEZ:{...DEMO.pushdown,hand:'bar'},
+ pushEZs:D(STAND,{ua:200,fa:46},{ua:200,fa:198},{p:{t:24},hand:'bar',hl:['ua'],cable:[150,-8],gear:()=>`<path class="pad" d="M98 72L116 32"/>`}),
+ row90C:{...R90,cable:[192,122]},
  hack:D(STAND,{hx:74,hy:104,t:-25},{hx:57,hy:66,t:-25},{p:{fx:104,fy:140,ft:90,ua:150,fa:-20},hl:['th'],gear:()=>`<path d="M83 146L16 0"/><path class="pad" d="M92 146L116 128"/>`})
 });
 /* Tempo digits: lowering, pause in the stretch, lifting, pause at the top. 0 means quick. */

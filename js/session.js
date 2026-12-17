@@ -53,7 +53,7 @@ function renderSess(){
  <button id="jump">${TT(s)[s.tpl].name} ${icon('down',16)}</button><button class="text" id="finish">Finish</button></header>
  <div class="track">${pages.map((q,n)=>{const a=q.reduce((t,x)=>t+logged(s,x.i),0),z=q.reduce((t,x)=>t+x.sl.sets,0);return `<i class="${n===sx.i?'on':''} ${a>=z?'ok':''}"><span style="width:${100*a/z}%"></span></i>`}).join('')}</div>
  <article id="exercise">
- ${pair?`<div class="ssHead" id="exHead" data-ex="${ex}"><div class="ssTop">${icon('link',15)}<b>Superset</b><span>${timeLabel(pageRest(pg))} rest after both</span></div>
+ ${pair?`<div class="ssHead" id="exHead" data-ex="${ex}">${ssFlow(pg)}
  ${ssPicker(pg,ei,x=>esc(EX[x.ex].m),x=>`<span class="ssCount${logged(s,x.i)>=x.sl.sets?' ok':''}">${logged(s,x.i)>=x.sl.sets?icon('check',14):''}${logged(s,x.i)}/${x.sl.sets}</span>`)}</div>`
  :`<div class="exerciseHead" id="exHead" data-ex="${ex}">${muscle(e.g,e.delt)}<div><h1>${e.n}</h1><div class="meta">${e.m} · ${gymName(s.gym)} · ${timeLabel(sl.rest)} rest</div></div></div>`}
  ${e.uni&&!sl.sides?'<p class="note">Train both sides. Log the weaker side.</p>':''}

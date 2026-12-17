@@ -68,7 +68,7 @@ function renderSess(){
  ${setupRow(key)}
  ${DEMO[ex]?`<button class="text cueLine" id="form">${formView.thumbnail(ex,true)}<span><strong>${icon('play',12)} Exercise form</strong>${esc(HOW[ex]?.s[0]||'How to do it')}</span>${icon('right',17)}</button>`:''}
  <div class="nextBar"><button class="round" id="prev" aria-label="Previous exercise" ${sx.i===0?'disabled':''}>${icon('left')}</button>
- <button class="text" id="list">${icon('list',18)}${sx.i+1}/${slots.length} exercises</button>
+ <button class="text" id="list">${icon('list',18)}${pages.slice(0,sx.i).flat().length+ei+1}/${pages.flat().length} exercises</button>
  <button id="next">${all?'Finish':last?'Unlogged':'Next'} ${icon('right',17)}</button></div>
  </article>`;
  formView.previews(v);

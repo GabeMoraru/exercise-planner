@@ -822,3 +822,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
  select:active{transform:scale(.98)}
 }
 .sheetBody .target{margin-top:0}.sheetBody .target+.histBox{border-top:1px solid var(--line);padding-top:14px}
+/* supersets: a pair sits in one bracket, A then B, no rest between */
+.superset{position:relative;margin:4px 8px;padding-bottom:2px;border-radius:20px;background:#ffffff05;box-shadow:inset 3px 0 0 var(--violet)}
+.superset .row{border-radius:0;min-height:68px}
+.superset .row:last-child{border-radius:0 0 20px 20px}
+.superset+.row:before,.row+.superset:before{display:none}
+.ssTag{display:flex;align-items:center;gap:6px;padding:10px 19px 0;font-size:12px;font-weight:650;letter-spacing:.02em;color:var(--violet)}
+.ssLetter{display:inline-grid;place-items:center;width:21px;height:21px;margin-right:7px;border-radius:7px;background:#3b325a;color:#dacfff;font-size:12px;font-weight:750;vertical-align:2px}
+h1 .ssLetter{width:27px;height:27px;font-size:15px;border-radius:9px;vertical-align:4px}
+.ssHead{display:grid;gap:6px;margin-bottom:14px}
+.ssHead .hint{justify-content:flex-start;gap:6px;color:var(--violet)}
+.ssEx{justify-content:flex-start;gap:12px;width:100%;padding:8px 14px;border-radius:15px;background:var(--surface);text-align:left;font-size:15px}
+.ssEx b{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--raised);color:var(--muted)}
+.ssEx span{flex:1;display:flex;justify-content:space-between;gap:8px}
+.ssEx small{color:var(--muted);font-weight:500}
+.ssEx[aria-pressed=true]{background:#3b325a;color:#dacfff}
+.ssEx[aria-pressed=true] b{background:var(--violet);color:#1b1630}
+.ssRow .name{line-height:1.35}

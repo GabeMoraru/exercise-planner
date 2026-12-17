@@ -619,6 +619,7 @@ function plan(n=8){
   for(let j=0;j<8;j++){const d=add(cur,j);if(!allowed(d))continue;
    const mr=2;let run=0;while(run<mr&&trained.has(add(d,-run-1)))run++;if(run>=mr)continue;
    if(trained.has(d))continue;
+   {const m=monday(d);if(doneList().filter(x=>inWk(x.date,m)).length+out.filter(x=>inWk(x.date,m)).length>=4)continue}
    if(!lift(d)&&!restOK(d))continue;
    const sc=j+(lift(d)?0:.5);if(sc<score){score=sc;best=d}}
   if(!best)break;
@@ -1796,15 +1797,13 @@ function vWelcome(){
   st.cfg={...CFG0,gyms:[{id:'g'+Date.now().toString(36),name:'My gym',ic:'home',db:100,eq:[...EQALL]}],days:[0,1,2,3,4,5,6].map(d=>({g:null,s:[1,2,4,6].includes(d)?'pref':'rest'})),maxRow:2};
   saveCfg();goTo('setup')}
 }
-// would making weekday d a lift day give 3 lift days in a row (Sun wraps to Mon)?
-const run3=d=>{const L=i=>i===d||st.cfg.days[(i+7)%7].s==='pref';return [-2,-1,0].some(k=>L(d+k)&&L(d+k+1)&&L(d+k+2))};
-function daysHTML(){const G=gyms(),c=st.cfg;return `<section>${heading('Usual week')}<p class="note">A missed lift moves to the next free recovery day.</p>
+function daysHTML(){const G=gyms(),c=st.cfg;return `<section>${heading('Usual week')}<p class="note">Lift days are eligible days. You never lift more than 2 days in a row or 4 days a week.</p>
  <div class="surface">${WEEK.map(d=>{const x=c.days[d],mode=c.days[d].s==='pref'?'pref':'rest';return `<div class="row wk"><span class="datebox">${DAYS[d]}</span><div class="wkBody">
-  <div class="choices">${MODES.map(([k,l])=>`<button data-wd="${d}" data-mode="${k}" aria-pressed="${mode===k}" ${k==='pref'&&mode!=='pref'&&run3(d)?'disabled title="Max 2 lift days in a row"':''}>${l}</button>`).join('')}</div>
+  <div class="choices">${MODES.map(([k,l])=>`<button data-wd="${d}" data-mode="${k}" aria-pressed="${mode===k}">${l}</button>`).join('')}</div>
   ${G.length>1?`<select data-wg="${d}" aria-label="${DAYS[d]} gym">${G.map(g=>`<option value="${g.id}" ${gymFor0(d)===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select>`:''}</div></div>`}).join('')}</div></section>
 `}
 function daysWire(v){const c=st.cfg;
- v.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{{const d=+b.dataset.wd,x=c.days[d];if(b.dataset.mode==='pref'&&x.s!=='pref'&&run3(d))return toast('Max 2 lift days in a row');if((x.s==='pref')!==(b.dataset.mode==='pref'))x.s=b.dataset.mode};saveCfg();buzz(6);vWeek()});
+ v.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{{const d=+b.dataset.wd,x=c.days[d];if((x.s==='pref')!==(b.dataset.mode==='pref'))x.s=b.dataset.mode};saveCfg();buzz(6);vWeek()});
  v.querySelectorAll('[data-wg]').forEach(x=>x.onchange=()=>{c.days[+x.dataset.wg].g=x.value;saveCfg()});
 
 }

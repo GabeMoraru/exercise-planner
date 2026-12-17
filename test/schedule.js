@@ -21,6 +21,19 @@ const CASES=[{
  sess:{},
  want:['2026-12-18 UB','2026-12-19 LB','2026-12-21 UA','2026-12-22 LA','2026-12-24 UB']
 }];
+CASES.push({
+ name:'calendar recovery on a lift day: Sat 19 set to recovery moves UB to Mon',
+ now:'2026-12-17T12:00:00',
+ cfg:{days:[{g:'home',s:'rest'},{g:'home',s:'pref'},{g:'work',s:'pref'},{g:'work',s:'pref'},{g:'work',s:'pref'},{g:'home',s:'off'},{g:'home',s:'pref'}],gyms:GYMS,legacy:1,keep:{},steps:{},gym:{},setup:{},eqv:2,on:{},skip:{},rec:{'2026-12-19':1}},
+ sess:{},
+ want:['2026-12-21 UB','2026-12-22 LB','2026-12-24 UA','2026-12-26 LA']
+},{
+ name:'calendar workout forces a lift even as a 3rd day in a row',
+ now:'2026-12-17T12:00:00',
+ cfg:{days:[{g:'home',s:'rest'},{g:'home',s:'pref'},{g:'work',s:'pref'},{g:'work',s:'pref'},{g:'work',s:'pref'},{g:'home',s:'off'},{g:'home',s:'pref'}],gyms:GYMS,legacy:1,keep:{},steps:{},gym:{},setup:{},eqv:2,on:{'2026-12-17':1},skip:{},rec:{}},
+ sess:{},
+ want:['2026-12-17 UB','2026-12-19 LB','2026-12-21 UA','2026-12-22 LA']
+});
 (async()=>{const b=await chromium.launch();let fail=0;
  for(const c of CASES){const p=await b.newPage();
   await p.clock.setFixedTime(new Date(c.now));

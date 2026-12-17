@@ -76,13 +76,12 @@ function bindRows(el,s){
  formView.previews(el);
  el.querySelectorAll('[data-ex]').forEach(btn=>btn.onclick=function show(){
   const i=+btn.dataset.ex,sl=slotAt(s,i),ex=exAt(s,i),e=EX[ex],key=ex+'@'+s.gym;
-  sheet(e.n,`<p class="note">${e.m} · ${gymName(s.gym)} · ${sl.range.join('–')} reps</p>${demoPlayer(ex)}
-  <div class="meta">${icon('clock',17)} ${timeLabel(sl.rest)} rest <span>Tempo ${e.tempo}</span></div>
+  sheet(e.n,`<p class="note">${e.m} · ${gymName(s.gym)} · ${timeLabel(sl.rest)} rest</p>
   ${Array.from({length:sl.sets},(_,k)=>{
    const entry=s.log[s.tpl+':'+i]?.[k],p=entry||prescribe(s,i,k);
    return `<div class="target"><strong>${setName(sl,k)}${entry?' ✓':''}</strong><b>${p.load==null?'Choose load':fmtL(p.load)+' lb'} × ${p.reps} · ${rirLabel(p.rir)} RIR</b></div><p class="note">${entry?'Logged':esc(p.why)}</p>`
   }).join('')}
-  ${setupRow(key)}${trend(exHistory(key))}${histTable(exHistory(key).slice().reverse())}`);
+  ${histBox(exHistory(key).slice().reverse())}${setupRow(key)}${demoPlayer(ex)}`);
   demoStart();$('exSetup').onclick=()=>setupSheet(key,show)
  })
 }

@@ -1,4 +1,4 @@
-// Run with Playwright. Check touch targets with an active rest timer.
+// Run with Playwright. Check touch targets in a workout.
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright'),open=require('./app');
 
@@ -37,10 +37,9 @@ const {chromium}=require('playwright'),open=require('./app');
    await tap('[data-rir]');
    await tap('#log');
    await fits();
-   for(const id of ['#log','#next','#restAdd','#restSkip']){
+   for(const id of ['#log','#next','#exSetup']){
     await p.locator(id).tap({trial:true,timeout:5000})
    }
-   await tap('#restSkip');
    await tap('#back');
    await tap('#start');
    assert.match(await p.locator('#list').innerText(),/^1\//);

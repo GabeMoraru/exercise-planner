@@ -1,17 +1,13 @@
 // Training location regression tests. Run: node test/gym.js (needs Playwright + Chromium).
 // Today-only switch, lock after the first logged set, one-off "Other gym" with separate history, frozen per-gym versions.
-const fs=require('fs'),path=require('path'),os=require('os'),{chromium}=require('playwright');
-const src=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
-const i=src.lastIndexOf('</script>'),j=src.lastIndexOf('}',i);
-const tmp=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'gym-')),'t.html');
-fs.writeFileSync(tmp,src.slice(0,j)+'window.T={get st(){return st},verOf,blocks,curBlock,history,prescribe,exAt,freezeVer,set stationIndex(v){stationIndex=v}};\n'+src.slice(j));
+const fs=require('fs'),path=require('path'),{chromium}=require('playwright'),open=require('./app');
 const GYMS=eval(fs.readFileSync(path.join(__dirname,'schedule.js'),'utf8').match(/const GYMS=(\[.*?\]);/s)[1]);
 const cfg={days:[0,1,2,3,4,5,6].map(d=>({g:[2,3,4].includes(d)?'work':'home',s:'pref'})),gyms:GYMS,legacy:1,on:{},skip:{},keep:{},steps:{},gym:{},setup:{},eqv:2};
 let fail=0;const check=(ok,name,info='')=>{if(!ok)fail++;console.log((ok?'ok   ':'FAIL ')+name+(ok?'':'\n  '+info))};
 (async()=>{const b=await chromium.launch(),p=await b.newPage();
  await p.clock.setFixedTime(new Date('2026-12-19T09:00:00')); // Saturday: home gym, UB is next
  await p.addInitScript(c=>localStorage.setItem('wp1',JSON.stringify({cfg:c,sess:{}})),cfg);
- await p.goto('file://'+tmp);await p.waitForTimeout(400);
+ await open(p,'get st(){return st},verOf,blocks,curBlock,exHistory,prescribe,exAt,freezeVer,set stationIndex(v){stationIndex=v}',400);
  check(await p.locator('#place').count()===1,'today has a location switch');
  await p.click('#place');
  check(await p.locator('[data-gym=""]').count()===1,'switch offers Other gym');
@@ -22,7 +18,7 @@ let fail=0;const check=(ok,name,info='')=>{if(!ok)fail++;console.log((ok?'ok   '
  // estimate from a regular gym's history, 10% under
  const est=await p.evaluate(()=>{const st=T.st,s={id:'v',tpl:'UB',date:'2026-12-19',gym:'x_2026-12-19',log:{},blk:'m4',micro:10},ex=T.exAt(s,0);
   st.sess.h={id:'h',tpl:'UB',date:'2026-12-10',gym:'home',done:true,blk:'m4',micro:9,ex:{0:ex},log:{'UB:0':[{load:200,reps:6,rir:1}]}};T.stationIndex=null;
-  const p=T.prescribe(s,0,0),home=T.history(ex+'@home').length,visit=T.history(ex+'@x_2026-12-19').length;return{ex,p,home,visit}});
+  const p=T.prescribe(s,0,0),home=T.exHistory(ex+'@home').length,visit=T.exHistory(ex+'@x_2026-12-19').length;return{ex,p,home,visit}});
  check(est.ex!=='rowH','one-off gym swaps missing equipment (no T-bar: '+est.ex+')',JSON.stringify(est));
  check(/Estimate/.test(est.p.why)&&est.p.load<200&&est.visit===0,'one-off gym starts 10% under your gym and keeps its own history',JSON.stringify(est));
  // lock after logging

@@ -2,7 +2,7 @@
 # from a branch in this repo. PRs from anyone else are left alone.
 # Uses pull_request (GitHub blocks pull_request_target on public repos by
 # default). Fork PRs only get a read-only token here, so they can't merge,
-# and the job is skipped for them anyway. No PR code is checked out or run.
+# and the job is skipped for them anyway. PR files are fetched and syntax-checked, never run.
 name: Auto-merge
 on:
   pull_request:
@@ -18,15 +18,21 @@ jobs:
       !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
-      - name: Syntax-check index.html
+      - name: Syntax-check the app
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          # Reads the file without running it, so a broken app never lands on main.
-          gh api "repos/$REPO/contents/index.html?ref=$SHA" -H "Accept: application/vnd.github.raw" > index.html
-          node -e 'const h=require("fs").readFileSync("index.html","utf8");const m=[...h.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(x=>x[1]);require("fs").writeFileSync("app.js",m.join("\n;\n"))'
+          # Reads the files without running them, so a broken app never lands on main.
+          # index.html loads js/*.js as classic scripts that share one global scope, so they are
+          # joined in page order and checked as one script (this also catches a name declared twice).
+          get(){ gh api "repos/$REPO/contents/$1?ref=$SHA" -H "Accept: application/vnd.github.raw"; }
+          get index.html > index.html
+          for f in $(grep -oE '(src|href)="(js|css)/[^"]+"' index.html | cut -d'"' -f2); do
+            mkdir -p "$(dirname "$f")"; get "$f" > "$f" || { echo "::error::index.html loads $f, which is missing"; exit 1; }
+          done
+          node -e 'const fs=require("fs"),h=fs.readFileSync("index.html","utf8");const m=[...h.matchAll(/<script(?:\s+src="([^"]+)")?[^>]*>([\s\S]*?)<\/script>/g)].map(x=>x[1]?fs.readFileSync(x[1],"utf8"):x[2]);fs.writeFileSync("app.js",m.join("\n;\n"))'
           node --check app.js
       - name: Merge
         env:

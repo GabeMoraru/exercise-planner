@@ -559,8 +559,8 @@ function plan1(b,m,sl){
   if(comp)v=Math.max(v,.5);
   return v});
  return{n,rir}}
-// reps by exercise: compounds 4-6; neck and core 8-12 (never that heavy); other isolations 5-10
-const REPS=ex=>!EX[ex]?null:EX[ex].g==='neck'||EX[ex].g==='abs'?[8,12]:EX[ex].c?[4,6]:[5,10];
+// reps: 4-6 for everything except neck and core, which stay at 8-12 (never that heavy)
+const REPS=ex=>!EX[ex]?null:EX[ex].g==='neck'||EX[ex].g==='abs'?[8,12]:[4,6];
 function slotAt(s,i){const sl=slotAt0(s,i);if(!sl)return sl;const r=REPS(exAt(s,i));return r?{...sl,range:r}:sl}
 function slotAt0(s,i){
  const b=blkOf(s),sl=b.tpl[s.tpl].slots[i];if(!b.gen||!sl)return sl;

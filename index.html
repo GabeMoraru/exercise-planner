@@ -341,7 +341,9 @@ select{background:var(--raised);border:none;border-radius:12px;font:inherit;font
 .checks{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;margin:6px 0 10px}
 form .checks label{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color:var(--text);font-size:15px}
 form input[type=checkbox]{width:20px;height:20px;padding:0;margin:0;accent-color:var(--violet);flex:none}
-#gIc{margin:0 0 14px}
+form label[for=gName]{margin-bottom:5px}
+.nameIc{position:relative;margin-bottom:12px}.nameIc input{margin:0;padding-left:52px}
+#gIc{position:absolute;left:4px;top:50%;transform:translateY(-50%);width:44px;color:var(--violet)}#gIc:active{transform:translateY(-50%) scale(.9)}
 .welcome{text-align:center;padding-top:14vh;max-width:420px;margin:auto}.welcome svg{margin:auto}.welcome h1{font-size:34px;margin:14px 0 6px}
 main.setup section{margin-bottom:26px}
 #off{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}#off .primary{grid-column:1/-1;margin:0 0 14px}
@@ -367,12 +369,12 @@ const rirLabel=v=>(RIRS.find(r=>r.v===v)||{l:'?'}).l;
 // equipment a gym can have, grouped for the setup screen
 const EQ=[
  ['Free weights',{db:'Dumbbells',bench:'Adjustable bench',bbBench:'Flat bench press',bbIncline:'Incline bench press',smith:'Smith machine'}],
- ['Cables',{cable:'Adjustable cable tower',cableRow:'Seated cable row'}],
+ ['Cables',{cable:'Single cable tower',cable2:'Dual cable tower',cableRow:'Seated cable row'}],
  ['Upper body machines',{convpress:'Chest press',inclinePress:'Incline chest press (plates)',pecdeck:'Pec fly / rear delt',shoulder:'Shoulder press',pulldown:'Lat pulldown',csrow:'Chest-supported row',tbar:'Chest-supported T-bar row',latRaise:'Lateral raise',preacher:'Preacher curl',crunch:'Ab crunch'}],
  ['Lower body machines',{legpress:'Leg press',lpPlate:'45° leg press (plates)',hack:'Hack squat',legext:'Leg extension',curlLying:'Lying leg curl',curlSeated:'Seated leg curl',adduct:'Adductor'}]];
 const EQALL=EQ.flatMap(([,o])=>Object.keys(o));
 // the first user's two gyms (also the migration for data saved before gyms were editable)
-const WORK=['db','bench','smith','cable','cableRow','convpress','inclinePress','pecdeck','shoulder','pulldown','csrow','legpress','legext','curlLying','adduct'];
+const WORK=['db','bench','smith','cable','cable2','cableRow','convpress','inclinePress','pecdeck','shoulder','pulldown','csrow','legpress','legext','curlLying','adduct'];
 const MYGYMS=[{id:'home',name:'Personal gym',ic:'home',db:100,eq:[...WORK.filter(x=>x!=='csrow'),'tbar','latRaise','preacher','crunch','curlSeated']},{id:'work',name:'Work gym',ic:'work',db:50,eq:WORK}];
 const MYDAYS=[['home','alt'],['home','pref'],['work','pref'],['work','alt'],['work','pref'],['home','off'],['home','pref']];
 // equipment types: default load step in lb
@@ -441,12 +443,12 @@ const EX={
  pushEZ:{g:'triceps',n:'Standing EZ-bar pushdown',eq:'cable',m:'Triceps',tempo:'2000'}
 };
 // equipment each exercise needs; an inner array means any one of them
-const LP=['legpress','lpPlate'];
+const LP=['legpress','lpPlate'],CBL=['cable','cable2'];
 Object.entries({pecfly:['pecdeck'],uniPecFly:['pecdeck'],revFly:['pecdeck'],incline:['inclinePress'],rowH:['tbar'],kelsoH:['tbar'],rowW:['csrow'],kelsoW:['csrow'],
- pushdown:['cable'],ohext:['cable'],latC:['cable'],revcurl:['cable'],crunchC:['cable'],wrist:['db','bench'],cableFly:['cable'],uniPull:['cable'],cableRear:['cable'],crossExt:['cable'],cableCurl:['cable'],cableChest:['cable'],
+ pushdown:[CBL],ohext:[CBL],latC:[CBL],revcurl:[CBL],crunchC:[CBL],wrist:['db','bench'],cableFly:['cable2'],uniPull:[CBL],cableRear:[CBL],crossExt:[CBL],cableCurl:[CBL],cableChest:['cable2'],
  preacher:['preacher'],preacherU:['preacher'],latM:['latRaise'],crunchM:['crunch'],dbcurl:['db'],frontraise:['db','bench'],latDB:['db','bench'],elbowDB:['db','bench'],inclineCurl:['db','bench'],dbBench:['db','bench'],inclineDB:['db','bench'],
  pulldown:['pulldown'],pulldownN:['pulldown'],toepress:[LP],toepressB:[LP],legext:['legext'],legextU:['legext'],curlS:['curlSeated'],curlL:['curlLying'],legpress:['legpress'],legpressM:['legpress'],plateLP:['lpPlate'],hack:['hack'],
- adduct:['adduct'],neck:['bench'],convpress:['convpress'],smithInc:['smith','bench'],smithShrug:['smith'],smithSquat:['smith'],shoulderPress:['shoulder'],cableRow:['cableRow'],uniRow:[['cableRow','cable']],bbBench:['bbBench'],inclineBB:['bbIncline'],row90:[['csrow','tbar']],row90C:['cable','bench'],pushEZs:['cable','bench'],pushEZ:['cable']
+ adduct:['adduct'],neck:['bench'],convpress:['convpress'],smithInc:['smith','bench'],smithShrug:['smith'],smithSquat:['smith'],shoulderPress:['shoulder'],cableRow:['cableRow'],uniRow:[['cableRow',...CBL]],bbBench:['bbBench'],inclineBB:['bbIncline'],row90:[['csrow','tbar']],row90C:[CBL,'bench'],pushEZs:[CBL,'bench'],pushEZ:[CBL]
 }).forEach(([k,q])=>EX[k].q=q);
 // slot: ex (string or {home,work}), sets, rir targets per set, range, rest(s), sides (sets are L/R), ask (keep/drop pending)
 const S=(ex,sets,rir,o={})=>({ex,sets,rir,range:o.range||[5,10],rest:o.rest||150,sides:o.sides,ask:o.ask});
@@ -502,6 +504,8 @@ function norm(c){
  if(!c.gyms){
   c.gyms=JSON.parse(JSON.stringify(MYGYMS));c.days=MYDAYS.map(([g,s])=>({g,s}));c.maxRow=2;c.legacy=1;
   for(const m in c.fri||{})if(c.fri[m])c.on[add(m,4)]=1}
+ // v2: 'cable' used to mean the dual tower; keep those gyms able to do flys
+ if(!(c.eqv>=2)){c.gyms.forEach(g=>{if(g.eq.includes('cable')&&!g.eq.includes('cable2'))g.eq.push('cable2')});c.eqv=2}
  delete c.fri;return c}
 function saveLocal(){
  stationIndex=null;
@@ -1777,13 +1781,13 @@ function vSetup(){
 const gymFor0=d=>gymById(st.cfg.days[d].g)?st.cfg.days[d].g:gyms()[0].id;
 function gymSheet(id){
  const old=gymById(id),g=old||{id:'g'+Date.now().toString(36),name:'Gym '+(gyms().length+1),ic:'pin',db:100,eq:[...EQALL]};
- sheet(old?'Edit gym':'New gym',`<form id="gymForm"><label>Name<input name="name" required maxlength="30" autocomplete="off" value="${esc(g.name)}"></label>
- <div class="choices" id="gIc">${['home','work','pin'].map(k=>`<button type="button" data-ic="${k}" aria-pressed="${g.ic===k}" aria-label="${k} icon">${icon(k)}</button>`).join('')}</div>
+ sheet(old?'Edit gym':'New gym',`<form id="gymForm"><label for="gName">Name</label><div class="nameIc"><button type="button" id="gIc" aria-label="Change icon">${icon(g.ic)}</button><input id="gName" name="name" required maxlength="30" autocomplete="off" value="${esc(g.name)}"></div>
  <label>Heaviest dumbbell (lb)<input name="db" type="number" min="5" step="5" inputmode="numeric" value="${g.db}"></label>
  ${EQ.map(([h,o])=>`<h3 class="cueHead">${h}</h3><div class="checks">${Object.entries(o).map(([k,l])=>`<label><input type="checkbox" name="eq" value="${k}" ${g.eq.includes(k)?'checked':''}>${l}</label>`).join('')}</div>`).join('')}
  <button class="primary">Save gym</button>${old&&gyms().length>1?'<button type="button" class="text" id="rmGym">Remove gym</button>':''}</form>`);
  let ic=g.ic;
- panel.querySelectorAll('[data-ic]').forEach(b=>b.onclick=()=>{ic=b.dataset.ic;selectOne(b)});
+ // tap the icon in the name field to cycle it
+ $('gIc').onclick=()=>{const I=['home','work','pin'];ic=I[(I.indexOf(ic)+1)%3];$('gIc').innerHTML=icon(ic);buzz(6);motion($('gIc'),[{transform:'scale(.7)'},{transform:'none'}],220)};
  $('gymForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);
   Object.assign(g,{name:f.get('name').trim()||'Gym',ic,db:Number(f.get('db'))||100,eq:f.getAll('eq')});
   if(!old){st.cfg.gyms.push(g);st.cfg.days.forEach(x=>{if(!gymById(x.g))x.g=gyms()[0].id})}

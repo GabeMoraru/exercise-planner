@@ -31,13 +31,23 @@ function goTo(name){
 $('tabs').innerHTML=Object.entries(tabs).map(([k,name])=>`<button data-view="${k}"><i class="tabFill"></i>${icon(k,22)}${name}</button>`).join('');
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>goTo(b.dataset.view));
 function render(){
- const session=view==='sess';
- $('header').hidden=session||!st.cfg.gyms;
- if(!st.cfg.gyms)return vWelcome();
- if(session)return renderSess();
- document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.view===view));
- v.className=view;
- ({today:vToday,week:vWeek,hist:vLibrary,gear:vLibrary,setup:vSetup})[view]()
+ const session=view==='sess',screen=!st.cfg.gyms?'welcome':view;
+ const bar=$('header'),shown=!bar.hidden;
+ bar.hidden=session||!st.cfg.gyms;
+ // the bottom tab bar docks back in when leaving a session
+ if(!shown&&!bar.hidden&&getComputedStyle($('tabs')).position==='fixed')motion($('tabs'),[{transform:'translateY(100%)'},{transform:'none'}],340);
+ // entrance animations (charts, meters, the dumbbell) play when a screen opens, not on every redraw
+ const entering=v.dataset.shown!==screen;
+ if(entering){v.dataset.shown=screen;clearTimeout(render.t);render.t=setTimeout(()=>v.classList.remove('enter'),1200)}
+ const keep=entering||v.classList.contains('enter');
+ if(!st.cfg.gyms)vWelcome();
+ else if(session)renderSess();
+ else{
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.view===view));
+  v.className=view+(keep?' enter':'');
+  ({today:vToday,week:vWeek,hist:vLibrary,gear:vLibrary,setup:vSetup})[view]()
+ }
+ v.classList.toggle('enter',keep)
 }
 function preview(x,n=0){
  const d=doneList().length+n,b=blockAt(d);
@@ -94,16 +104,16 @@ function slotDetail(s,i){
 }
 function bindRows(el,s){
  formView.previews(el);
- el.querySelectorAll('[data-ex]').forEach(btn=>btn.onclick=function show(_,on=0){
+ el.querySelectorAll('[data-ex]').forEach(btn=>btn.onclick=function show(_,on=0,how){
   const i=+btn.dataset.ex,pg=pagesOf(s).find(q=>q.some(x=>x.i===i));
-  const bind=j=>{demoStart();$('exSetup').onclick=()=>setupSheet(exAt(s,j)+'@'+s.gym,()=>show(0,pg.findIndex(x=>x.i===j)))};
+  const bind=j=>{demoStart();$('exSetup').onclick=()=>setupSheet(exAt(s,j)+'@'+s.gym,()=>show(0,pg.findIndex(x=>x.i===j),'back'))};
   if(!pg||pg.length<2){
    const e=EX[exAt(s,i)];
-   sheet(e.n,`<p class="note">${e.m} · ${gymName(s.gym)} · ${timeLabel(slotAt(s,i).rest)} rest</p>${slotDetail(s,i)}`);return bind(i)
+   sheet(e.n,`<p class="note">${e.m} · ${gymName(s.gym)} · ${timeLabel(slotAt(s,i).rest)} rest</p>${slotDetail(s,i)}`,how);return bind(i)
   }
   // a superset opens as one sheet; A and B switch in place
   sheet('Superset',`<p class="note ssGym">${icon('pin',15)}${gymName(s.gym)}</p>${ssFlow(pg)}
-  ${ssPicker(pg,on,x=>`${x.sl.sets} set${x.sl.sets===1?'':'s'} · ${x.sl.range.join('–')} reps`)}<div id="ssDetail">${slotDetail(s,pg[on].i)}</div>`);
+  ${ssPicker(pg,on,x=>`${x.sl.sets} set${x.sl.sets===1?'':'s'} · ${x.sl.range.join('–')} reps`)}<div id="ssDetail">${slotDetail(s,pg[on].i)}</div>`,how);
   bind(pg[on].i);
   panel.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
    const n=+b.dataset.pick;if(b.getAttribute('aria-pressed')==='true')return;
@@ -126,16 +136,16 @@ function vToday(){
   ${contours()}
   <button class="model" aria-label="Rotate dumbbell"><canvas width="912" height="768"></canvas></button>
   <div class="copy">
-   <div class="kicker"><i></i>${live?'In progress':now?'Today’s workout':'Next · '+nice(s.date)}</div>
-   <h2>${TT(s)[s.tpl].name}</h2>
+   <div class="kicker" id="heroKicker"><i></i>${live?'In progress':now?'Today’s workout':'Next · '+nice(s.date)}</div>
+   <h2 id="heroName">${TT(s)[s.tpl].name}</h2>
    ${live||now?`<button class="place" id="place">${icon('pin',17)}${gymName(s.gym)}${icon(live&&totalLogged(s)?'lock':'down',15)}</button>`:`<span class="place">${icon('pin',17)}${gymName(s.gym)}</span>`}
-   <div class="counts">${slotsOf(s).length} exercises <i></i> ${live?totalLogged(s)+'/':''}${all} sets</div>
+   <div class="counts" id="heroCounts">${slotsOf(s).length} exercises <i></i> ${live?totalLogged(s)+'/':''}${all} sets</div>
   </div>
   <button class="start" id="start">${icon('play',18)}${live?'Resume session':early?'Start early':'Start session'}</button>
  </section>
  ${now&&!live?'<button class="text skipDay" id="skipT">Can’t train today?</button>':''}
  <section class="up">${heading('Up next','<button class="text" id="openWeek">Schedule '+icon('arrow',16)+'</button>')}
- <div class="surface">${upcoming.map((x,i)=>`<button class="row" data-next="${i}"><span class="datebox">${DAYS[dow(x.date)]}<b>${pd(x.date).getDate()}</b></span><span class="name">${TPL[x.tpl].name}<small>${gymName(x.gym)}</small></span><span class="tag ${x.tpl[0]}">${countSets(preview(x,i+1))} sets</span>${icon('right',17)}</button>`).join('')||'<p class="empty">No later sessions planned</p>'}</div></section></div>
+ <div class="surface">${upcoming.map((x,i)=>`<button class="row" data-next="${i}" id="up${x.date}"><span class="datebox">${DAYS[dow(x.date)]}<b>${pd(x.date).getDate()}</b></span><span class="name">${TPL[x.tpl].name}<small>${gymName(x.gym)}</small></span><span class="tag ${x.tpl[0]}">${countSets(preview(x,i+1))} sets</span>${icon('right',17)}</button>`).join('')||'<p class="empty">No later sessions planned</p>'}</div></section></div>
  <section class="plan">${heading('Session plan',`<small class="weekMeter">Week ${s.micro} of ${blkOf(s).len}<span aria-hidden="true">${Array.from({length:blkOf(s).len},(_,i)=>`<i style="--i:${i}" class="${i+1<s.micro?'elapsed':i+1===s.micro?'active':''}"></i>`).join('')}</span></small>`)}
  <div class="surface">${exerciseRows(s)||'<p class="empty">No exercises match this gym’s equipment.<br><button class="text" id="fixGym">Edit equipment</button></p>'}</div></section>`;
  weight(v.querySelector('canvas'));bindRows(v,s);syncWidget(s);
@@ -176,12 +186,13 @@ function visitSheet(done){
   st.cfg.visits={...st.cfg.visits,[id]:{id,name:'Other gym',ic:'pin',db:Number(f.get('db'))||50,eq:f.getAll('eq')}};_vc=null;done(id)}
 }
 function selectOne(b){for(const x of b.parentNode.children)x.setAttribute('aria-pressed',x===b);buzz(6)}
-function sheet(title,html){
- const open=panel.open;
+// how: 'back' slides the next sheet in from the left, 'swap' redraws in place (motion.js animates the difference)
+function sheet(title,html,how){
+ const open=panel.open,top=panel.scrollTop;
  panel.innerHTML=`<div class="sheetBody"><div class="sheetHead"><h2 id="sheetTitle">${esc(title)}</h2><button id="shClose" class="round" aria-label="Close">${icon('close')}</button></div>${html}</div>`;
- if(!open)panel.showModal();
- else motion(panel.firstChild,[{opacity:.5,transform:'translateX(18px)'},{opacity:1,transform:'none'}]);
- panel.scrollTop=0;
+ if(!open){panel.style.transform='';panel.showModal()}
+ else if(how!=='swap')motion(panel.firstChild,[{opacity:.5,transform:`translateX(${how==='back'?-18:18}px)`},{opacity:1,transform:'none'}]);
+ panel.scrollTop=how==='swap'?top:0;
  $('shClose').onclick=closeSheet;
  const head=panel.querySelector('.sheetHead');
  let startY;
@@ -196,13 +207,15 @@ function sheet(title,html){
  head.onpointerup=head.onpointercancel=e=>{
   if(startY==null)return;
   const dy=e.clientY-startY;
-  startY=null;panel.style.transform='';
-  if(dy>74&&e.type==='pointerup')closeSheet();
-  else if(dy>0)motion(panel,[{transform:'translateY('+dy+'px)'},{transform:'none'}])
+  startY=null;
+  if(dy>74&&e.type==='pointerup')return closeSheet(true);
+  panel.style.transform='';
+  if(dy>0)motion(panel,[{transform:'translateY('+dy+'px)'},{transform:'none'}])
  };
  panel.onclick=e=>{if(e.target===panel)closeSheet()}
 }
-function closeSheet(){panel.style.transform='';panel.close()}
+// a dragged sheet closes from where it was let go
+function closeSheet(dragged){if(!dragged)panel.style.transform='';panel.close();if(dragged)setTimeout(()=>{if(!panel.open)panel.style.transform=''},250)}
 
 /* Schedule */
 let calM=null;// first day of the month shown in Schedule
@@ -215,9 +228,9 @@ function calHTML(p,dead){
   const fixed=d<t||done||active;
   cells.push(`<button class="cd ${st2}${d===t?' now':''}" ${fixed?'disabled':''} data-day="${d}" data-w="${it?1:''}" aria-label="${nice(d)}${it?', '+TPL[it.tpl].name+', '+gymName(it.gym):', '+({rest:'Recovery',off:'Off',dead:'Dead week',free:'Recovery'})[st2]}"><b>${k+1}</b><small>${it?it.tpl+icon(gymIcon(it.gym),10):d<t?'':st2==='off'?'Off':st2==='free'||st2==='rest'?'Rest':''}</small></button>`)}
  const label=first.toLocaleDateString('en-US',{month:'long',year:'numeric'}),m1=t.slice(0,8)+'01';
- return `<section class="cal">${heading(label,`<span class="calNav"><button class="round" id="calPrev" ${m<=m1?'disabled':''} aria-label="Previous month">${icon('left',18)}</button><button class="round" id="calNext" aria-label="Next month">${icon('right',18)}</button></span>`)}
+ return `<section class="cal">${heading(`<span id="calTitle">${label}</span>`,`<span class="calNav"><button class="round" id="calPrev" ${m<=m1?'disabled':''} aria-label="Previous month">${icon('left',18)}</button><button class="round" id="calNext" aria-label="Next month">${icon('right',18)}</button></span>`)}
  <div class="surface"><div class="calHead">${['M','T','W','T','F','S','S'].map(x=>`<span>${x}</span>`).join('')}</div><div class="calGrid">${cells.join('')}</div>
- <p class="legend"><span class="k lift"></span>Workout<span class="k free"></span>Recovery<span class="k off"></span>Off<span class="k dead"></span>Dead week</p></div></section>`}
+ <p class="legend">${[['lift','Workout'],['free','Recovery'],['off','Off'],['dead','Dead week']].map(([k,l])=>`<span><span class="k ${k}"></span>${l}</span>`).join('')}</p></div></section>`}
 function vWeek(){
  const t=today();if(!calM||calM<t.slice(0,8)+'01')calM=t.slice(0,8)+'01';
  const p=plan(70),tl=timeline(),dead=d=>tl.some(x=>x.dead&&d>=x.dead[0]&&d<=x.dead[1]);
@@ -353,7 +366,7 @@ function gymSheet(id){
  $('gymForm').onchange=updateEquipment;updateEquipment();
  let ic=g.ic;
  // tap the icon in the name field to cycle it
- $('gIc').onclick=()=>{const I=['home','work','pin'];ic=I[(I.indexOf(ic)+1)%3];$('gIc').innerHTML=icon(ic);buzz(6);motion($('gIc'),[{transform:'scale(.7)'},{transform:'none'}],220)};
+ $('gIc').onclick=()=>{const I=['home','work','pin'];ic=I[(I.indexOf(ic)+1)%3];$('gIc').innerHTML=icon(ic);buzz(6);motion($('gIc'),[{scale:.7},{scale:1}],220)};
  $('gymForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);
   Object.assign(g,{name:f.get('name').trim()||'Gym',ic,db:Number(f.get('db'))||100,eq:f.getAll('eq')});
   if(!old){st.cfg.gyms.push(g);st.cfg.days.forEach(x=>{if(!gymById(x.g))x.g=gyms()[0].id})}

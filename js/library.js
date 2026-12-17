@@ -40,17 +40,17 @@ function vLibrary(){
  $('muscleFilter').onchange=e=>{muscleFilter=e.target.value;populate()};
  $('query').oninput=e=>{query=e.target.value;populate(true)}
 }
-function exSheet(ex,g){
+function exSheet(ex,g,how){
  const e=EX[ex],gs=exGyms(ex),cur=gs.find(x=>x.g===g)||gs[0];
- const k=cur?.k||ex+'@'+(g||gyms()[0].id),h=exHistory(k).slice().reverse(),back=()=>exSheet(ex,cur?.g);
+ const k=cur?.k||ex+'@'+(g||gyms()[0].id),h=exHistory(k).slice().reverse(),back=()=>exSheet(ex,cur?.g,'back');
  sheet(e.n,`<p class="note">${esc(HOW[ex]?.w||e.m)}</p>${demoPlayer(ex)}
  ${cueList(HOW[ex]?.s,'Setup')}${cueList(HOW[ex]?.d,'Do')}
  ${gs.length>1?`<div class="pair exGym">${gs.map(x=>`<button data-xg="${x.g}" aria-pressed="${x===cur}">${icon(gymIcon(x.g),18)}${gymName(x.g)}${isVisit(x.g)?' '+shortDate(x.g.slice(2)):''}</button>`).join('')}</div>`:`<p class="note">${gymName(cur?.g)}</p>`}
  ${setupRow(k)}
- ${trend(exHistory(k))}${histTable(h)}`);
+ ${trend(exHistory(k))}${histTable(h)}`,how);
  demoStart();
  $('exSetup').onclick=()=>setupSheet(k,back);
- panel.querySelectorAll('[data-xg]').forEach(b=>b.onclick=()=>exSheet(ex,b.dataset.xg))
+ panel.querySelectorAll('[data-xg]').forEach(b=>b.onclick=()=>exSheet(ex,b.dataset.xg,'swap'))
 }
 const setupRow=k=>`<button class="row setupRow" id="exSetup">${icon('gear')}<span class="name">Machine setup<small>${setupText(k)?'Edit':'Not set'} · +${stepOf(k)} lb steps</small></span>${icon('right',17)}</button>${setupVals(k)}`;
 // an exercise card's history at one gym (newest first): the latest session, the rest folded away

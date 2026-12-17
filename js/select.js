@@ -90,7 +90,9 @@ function prescribe(sess,slotIdx,setIdx){
 function verdict(cur,prev){if(!prev)return null;const a=strength(cur.load,cur.reps,cur.rir),b=strength(prev.load,prev.reps,prev.rir);const q=a/b;return q>1.004?'up':q<.99?'down':'same'}
 
 /* ---------- ui helpers ---------- */
-let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+let tt;function toast(m){const t=$('toast');// a new message while one shows pops in again
+ if(t.classList.contains('on')&&t.textContent!==m)motion(t,[{scale:.9,opacity:.5},{scale:1,opacity:1}],260);
+ t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
 function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 const fmtL=l=>l==null?'—':(Math.round(l*10)/10)+'';
 const rx=p=>p.load==null?`${p.reps} reps @ ${rirLabel(p.rir)}`:`${fmtL(p.load)} × ${p.reps} @ ${rirLabel(p.rir)}`;

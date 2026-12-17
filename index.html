@@ -1025,9 +1025,12 @@ const formView=(()=>{
    // A fist around the handle. The dark back of the hand and the warm thumb show the grip:
    // thumbs in = overhand, thumbs out = underhand, thumbs up = neutral.
    const hand=unit(sub(G,W)),th=l.th||mul(R,-1),bk=mul(cross(hand,th),-s);
-   loft(at(W,hand,-1),at(G,hand,1.2),[[0,3,2],[.35,4.3,2.5],[.75,4.7,2.7],[1,4.4,2.5]],light,th);
-   loft(at(at(W,bk,1.9),hand,.5),at(at(G,bk,2.3),hand,1.6),[[0,2.2,.8],[.45,4,1.2],[1,4,1.1]],cloth,th);
-   tube(at(at(G,th,-4.3),hand,2.3),at(at(G,th,3.4),hand,2.3),2.5,light);
+   // Palm, then fingers wrapped around the handle: knuckles (dark) behind, fingertips in front.
+   loft(at(W,hand,-1),at(G,hand,-1),[[0,3,2],[.4,4.3,2.5],[1,4.6,2.7]],light,th);
+   loft(at(at(W,bk,1.9),hand,.5),at(at(G,bk,2.2),hand,-1),[[0,2.2,.8],[.5,4,1.2],[1,4.2,1.1]],cloth,th);
+   tube(at(at(G,th,-4.3),bk,2.5),at(at(G,th,3.4),bk,2.5),2.2,cloth);
+   tube(at(at(G,th,-4.3),hand,2.6),at(at(G,th,3.4),hand,2.6),2.2,light);
+   tube(at(at(G,th,-4),bk,-2.5),at(at(G,th,3),bk,-2.5),1.9,light);
    oval(at(at(W,th,2.6),hand,1),at(at(at(G,th,5.2),bk,-1.8),hand,1.2),2.4,0xe39a73,2.1);
    // Shorts, quadriceps, knee, calves and trainers.
    const thigh=unit(sub(K,J)),shin=unit(sub(A,K)),q=cross(thigh,X);
@@ -1057,9 +1060,9 @@ const formView=(()=>{
  group('inclineBB smithInc inclineDB','press',[68,12],'S','G','Upper chest',{t:-55,seat:1,back:1,bench:35,alt:[0,55]});
  group('bbBench dbBench','press',[57,21],'S','G','Mid chest',{t:-90,seat:1,back:1,bench:0,alt:[0,90]});
  group('shoulderPress','over',[15,4],'S','G','Soft elbows',{seat:1,back:1,t:-8});
- group('pecfly uniPecFly','fly',[6,57],'S','G','Midline',{seat:1,back:1,grip:'up'});
+ group('pecfly uniPecFly','fly',[6,57],'S','G','Midline',{seat:1,back:1,grip:'up',gripView:[62,14]});
  group('cableFly','fly',[36,8],'S','G','Chest',{cable:'Knee height',grip:'sup'});
- group('revFly','fly',[172,55],'S','G','Shoulder line',{seat:1,chest:1,grip:'up'});
+ group('revFly','fly',[172,55],'S','G','Shoulder line',{seat:1,chest:1,grip:'up',gripView:[62,14]});
  group('cableRear','fly',[174,48],'S','G','75°',{cable:'Shoulder',grip:'up'});
  group('rowH','row',[89,10],'S','E','90°',{t:50,chest:1,alt:[180,50]});
  group('rowW','row',[92,10],'S','E','90°',{seat:1,chest:1,alt:[180,0]});
@@ -1330,6 +1333,8 @@ const formView=(()=>{
    if(is('incline','convpress','shoulderPress','rowW','row90','kelsoW','preacher','preacherU','revFly','pecfly','uniPecFly')){
     const fly=has('fly'),row=has('row')||has('shrug'),pre=has('curl'),p=at(G,R,fly?0:11);
     disc(G,fly?Y:X,1.9,11,steel);
+    // Pec decks carry a second, horizontal handle; this program grips the vertical one.
+    if(fly){const q=at(G,Y,15),t=sub(C,G);t[1]=0;bar(q,at(q,unit(t),13),1.7,steel);disc(at(q,unit(t),13),unit(t),2.3,1,trim)}
     const pv=pivots.find(v=>v[0]===s)?.[1],
      end=fly?at(G,Y,30):pre?at(E,R,11):row?[s*55,-27,76]:
      is('shoulderPress')?[s*54,48,-55]:pv||[s*54,6,74];

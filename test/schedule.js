@@ -1,10 +1,6 @@
 // Scheduler regression tests. Run: node test/schedule.js (needs Playwright + Chromium).
 // Loads index.html with its internals exposed and checks plan() against fixed dates.
-const fs=require('fs'),path=require('path'),os=require('os'),{chromium}=require('playwright');
-const src=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
-const i=src.lastIndexOf('</script>'),j=src.lastIndexOf('}',i);
-const tmp=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'plan-')),'t.html');
-fs.writeFileSync(tmp,src.slice(0,j)+'window.T={get st(){return st},norm,plan};\n'+src.slice(j));
+const fs=require('fs'),path=require('path'),{chromium}=require('playwright'),open=require('./app');
 const GYMS=[{db:100,eq:['db','bench','smith','cable','cableRow','convpress','inclinePress','pecdeck','shoulder','pulldown','legpress','legext','curlLying','adduct','tbar','latRaise','preacher','crunch','curlSeated','cable2'],ic:'home',id:'home',name:'Personal gym'},{db:50,eq:['db','bench','smith','cable','cableRow','convpress','inclinePress','pecdeck','shoulder','pulldown','csrow','legpress','legext','curlLying','adduct','cable2'],ic:'work',id:'work',name:'Work gym'}];
 const CASES=[{
  name:'stale unlogged session from Dec 16 is ignored; order continues UB after LA',
@@ -28,7 +24,7 @@ const CASES=[{
 (async()=>{const b=await chromium.launch();let fail=0;
  for(const c of CASES){const p=await b.newPage();
   await p.clock.setFixedTime(new Date(c.now));
-  await p.goto('file://'+tmp);await p.waitForTimeout(300);
+  await open(p,'get st(){return st},norm,plan',300);
   const got=await p.evaluate(c=>{const st=T.st;st.cfg=T.norm(c.cfg);st.sess=c.sess;return T.plan(c.want.length).map(x=>x.date+' '+x.tpl)},c);
   const ok=JSON.stringify(got)===JSON.stringify(c.want);if(!ok)fail++;
   console.log((ok?'ok   ':'FAIL ')+c.name+(ok?'':'\n  want '+c.want.join(', ')+'\n  got  '+got.join(', ')));await p.close()}

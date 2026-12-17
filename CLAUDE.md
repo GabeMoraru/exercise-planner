@@ -1,6 +1,10 @@
 # Notes for agents
 
-- One file: `index.html`. Keep it dependency-free; no build step.
+- Files: `index.html` (markup), `css/app.css`, and `js/*.js`. Keep it dependency-free; no build step, no modules.
+- The js files are classic scripts loaded in order by `index.html`; they share one global scope, so any file can use any other's top-level names. Edit only the file that owns what you change, and keep load order: a file's top-level code may only call what earlier files define (functions are fine to call later, from events). Don't declare a name that `window` already has (`history`, `name`, `top`, `open`, `close`, `status`…).
+  - `data.js` catalog: `EQ`, `EX`, `TPL`, `M4`, `BASE`. `store.js` state, dates, saving, gyms. `plan.js` blocks, phases, `slotAt`, `REPS`. `schedule.js` permitted days, `plan()`.
+  - `select.js` per-gym resolution (`dayEx`, `verOf`), history, `prescribe`, `VAR`/`POOL`/`ROLES`, `autoTpl`. `icons.js` icons, motion, weight art. `form.js` `HOW`, `formView` 3D demos, `muscle`.
+  - `views.js` tabs, Today, sheets, Schedule, setup, gyms. `library.js` Exercises tab. `session.js` timeline, workout logger, rest timer. `main.js` boot and sync (must stay last).
 - Key consts: `EX` (exercises, `g` = muscle group), `TPL` (Meso 4 workouts), `BASE` (starting loads), `M4`.
 - Blocks are auto-planned: `blocks()` = M4 (ends at `cfg.m4len`, default 10) + rotating `ROT` focus blocks of `LEN` micros, `AHEAD` planned. A block's `tpl` freezes in `cfg.frozen` on its first session. Sessions store `blk` + `micro`. `slotAt()` resolves sets and per-set RIR via `plan1()`.
 - Exercise selection: `autoTpl()` fills each day's `ROLES` via `pickPair()`: options from `POOL[role]` (best first), A/B days on different `REG` regions/heads, avoiding the previous block's exercises. `VAR` expands an option into a per-gym preference list. Order: neck last, then 1°, 2°, other; compounds (`c:1`) first within a tier. Compounds never go below 0-1 RIR.
@@ -12,7 +16,7 @@
 - Location: only today's session can switch (`chooseGym`), locked after the first logged set. "Other gym" = one-off visit `cfg.visits['x_'+date]` (own equipment, own history, first sets estimated 10% under your gyms). Tests: `node test/gym.js`.
 - New users get a setup screen and start at Mesocycle 1. A saved cfg without `gyms` is migrated by `norm()` to the original two gyms with `legacy:1` (Meso 4, `SEED`, `BASE`).
 - Schedule: queue UA→LA→UB→LB; `cfg.days[dow]` = {g, s: pref (Lift: day permitted for lifting, with its gym) | rest/off (Recovery/Cardio)}; set in Schedule's Usual week grid. Sessions only land on permitted days (plus `cfg.on` dates), at most 2 days in a row and 4 per calendar week; a missed day just shifts the queue. 7-day dead week before each generated block. Schedule's month calendar sets per-date overrides: `cfg.skip` (off, red) and `cfg.on` (a recovery date made a lift day).
-- Check: extract the `<script>` and run `node --check`. Scheduler regressions: `node test/schedule.js` (Playwright); add a case when fixing a scheduling bug.
+- Check: join the scripts in page order and `node --check` them (what the auto-merge check does). Tests open `index.html` through `test/app.js`, which exposes internals as `window.T`. Scheduler regressions: `node test/schedule.js` (Playwright); add a case when fixing a scheduling bug.
 - PRs opened by GabeMoraru auto-merge (`.github/workflows/auto-merge.yml`) once that check passes. Republishing the artifact is still a manual step.
-- Publish: republish `index.html` to artifact slug `82db8d23-80ff-4cab-a019-1c035e03d23f` (capabilities db, user, ui).
+- Publish: `publish_files` to artifact slug `82db8d23-80ff-4cab-a019-1c035e03d23f` (capabilities db, user, ui) with `index.html`, `css/app.css` and every `js/*.js` under the same paths, `mode: replace` so removed files go too. Publish from an up-to-date main, never just your own file.
 - Keep UI text short.

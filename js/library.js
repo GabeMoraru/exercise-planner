@@ -1,0 +1,66 @@
+/* Exercises: one list across gyms. An exercise's sheet holds its form demo, and per gym its machine setup and history. */
+let hg='',query='';
+// field keys stay as saved; labels are display only
+const SETUPL={Seat:'Seat height',Cable:'Cable height',Back:'Back pad',Pad:'Leg or arm pad'};
+const setupText=k=>Object.entries(st.cfg.setup[k]||{}).filter(([,v])=>v).map(([a,b])=>(SETUPL[a]||a)+' '+b).join(' · ');
+// gyms an exercise is planned or logged at, most recently trained first
+function exGyms(ex){const gs=stations().filter(([,o])=>o.ex===ex).map(([k,o])=>({k,g:o.g,h:exHistory(k)}));
+ return gs.sort((a,b)=>isVisit(a.g)-isVisit(b.g)||(b.h.at(-1)?.date||'').localeCompare(a.h.at(-1)?.date||''))}
+function vLibrary(){
+ v.innerHTML=`<h1>${tabs.hist}</h1>
+ <div class="tools"><label class="search">${icon('search')}<input id="query" autocomplete="off" type="search" placeholder="Find an exercise…" aria-label="Find an exercise" value="${esc(query)}"></label></div>
+ <div id="matches" class="surface"></div>`;
+ function populate(){
+  const q=query.toLowerCase().trim(),seen=new Set();
+  const list=stations().map(([,o])=>o.ex).filter(ex=>!seen.has(ex)&&seen.add(ex)&&[names[ex],EX[ex].n,EX[ex].m,MUSC[EX[ex].g]].join(' ').toLowerCase().includes(q));
+  $('matches').innerHTML=list.map(ex=>{
+   const e=EX[ex],top=exGyms(ex)[0],h=top?.h||[],last=h.at(-1),pts=sparkPts(h);
+   const info=last?last.sets.map(x=>fmtL(x.load)+' lb × '+x.reps).join(' / ')+' · '+shortDate(last.date):'No sets yet';
+   return `<button class="row" data-x="${ex}">${muscle(e.g)}<span class="name">${esc(names[ex]||e.n)}<small>${esc(info)}</small></span>
+   ${pts?`<svg aria-label="Estimated strength" class="spark" viewBox="0 0 90 34"><polyline pathLength="1" points="${pts}" fill="none" stroke="currentColor" stroke-width="3"/></svg>`:''}${icon('right',17)}</button>`
+  }).join('')||'<p class="empty">No matches. Try a muscle or exercise.</p>';
+  $('matches').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>exSheet(b.dataset.x))
+ }
+ populate();
+ $('query').oninput=e=>{query=e.target.value;populate()}
+}
+function exSheet(ex,g){
+ const e=EX[ex],gs=exGyms(ex),cur=gs.find(x=>x.g===g)||gs[0];
+ const k=cur?.k||ex+'@'+(g||gyms()[0].id),h=exHistory(k).slice().reverse(),back=()=>exSheet(ex,cur?.g);
+ sheet(e.n,`<p class="note">${esc(HOW[ex]?.w||e.m)} · Tempo ${e.tempo}</p>${demoPlayer(ex)}
+ ${cueList(HOW[ex]?.s,'Setup')}${cueList(HOW[ex]?.d,'Do')}
+ ${gs.length>1?`<div class="pair exGym">${gs.map(x=>`<button data-xg="${x.g}" aria-pressed="${x===cur}">${icon(gymIcon(x.g),18)}${gymName(x.g)}${isVisit(x.g)?' '+shortDate(x.g.slice(2)):''}</button>`).join('')}</div>`:`<p class="note">${gymName(cur?.g)}</p>`}
+ <button class="row setupRow" id="exSetup">${icon('gear')}<span class="name">Machine setup<small>${esc(setupText(k)||'Not set')} · +${stepOf(k)} lb steps</small></span>${icon('right',17)}</button>
+ ${trend(exHistory(k))}
+ ${h.length?`<table><thead><tr><th>Date</th><th>lb × reps @ RIR</th><th>Est. lb</th></tr></thead><tbody>
+ ${h.map(x=>`<tr><td>${shortDate(x.date)}${x.base?'<small>Before app</small>':''}</td>
+ <td>${x.sets.map(s=>esc(rx(s))).join('<br>')}</td><td>${Math.round(strength(x.sets[0].load,x.sets[0].reps,x.sets[0].rir))}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Your first logged set will appear here.</p>'}`);
+ demoStart();
+ $('exSetup').onclick=()=>setupSheet(k,back);
+ panel.querySelectorAll('[data-xg]').forEach(b=>b.onclick=()=>exSheet(ex,b.dataset.xg))
+}
+const histSheet=k=>{const[ex,g]=k.split('@');exSheet(ex,g)};
+function trend(h){
+ if(h.length<2)return '';
+ const pts=sparkPts(h,300,80),last=h.at(-1),x=last.sets[0];
+ return `<div class="trend">
+ <div class="hint">Estimated strength <strong>${fmtL(strength(x.load,x.reps,x.rir))} lb</strong></div>
+ <svg viewBox="0 0 300 80" aria-hidden="true">
+  <defs><linearGradient id="area" x2="0" y2="1"><stop stop-color="#78e1c3" stop-opacity=".24"/><stop offset="1" stop-color="#78e1c3" stop-opacity="0"/></linearGradient></defs>
+  <polygon points="3,80 ${pts} 297,80" fill="url(#area)"/>
+  <polyline pathLength="1" points="${pts}" fill="none" stroke="var(--mint)" stroke-width="2.5"/>
+ </svg><div class="hint"><small>${shortDate(h[0].date)}</small><small>${shortDate(last.date)}</small></div></div>`
+}
+function setupSheet(k,back){
+ const [ex,g]=k.split('@'),su={Seat:'',Back:'',Pad:'',Cable:'',Handle:'',Other:'',...st.cfg.setup[k]};
+ sheet(EX[ex].n,`${back?`<button class="text" id="suBack">${icon('left',16)}Back</button>`:''}<p class="note">${gymName(g)} · Machine setup</p><form id="machine">
+ <div class="fields">${Object.keys(su).map(f=>`<label>${esc(SETUPL[f]||f)}<input autocomplete="off" name="${esc(f)}" value="${esc(su[f])}"></label>`).join('')}</div>
+ <label>Weight increment (lb)<input name="step" required type="number" min="0.1" step="0.1" inputmode="decimal" value="${stepOf(k)}"></label>
+ <button class="primary">Save settings</button></form>`);
+ $('machine').onsubmit=e=>{
+  e.preventDefault();const data=new FormData(e.target);st.cfg.steps[k]=Number(data.get('step'));data.delete('step');
+  st.cfg.setup[k]=Object.fromEntries([...data].map(([a,b])=>[a,b.trim()]));
+  saveCfg();toast('Settings saved');buzz(12);render();if(back)back();else closeSheet()
+ };
+ if(back)$('suBack').onclick=back
+}

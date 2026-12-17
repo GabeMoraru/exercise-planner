@@ -6,7 +6,7 @@ const HOW={
  rowW:{w:'Rear delts, traps · lats',s:['Chest on the pad; use straps','Grip that lets elbows flare 45–60°'],d:['Stop at 90°, elbows in line with your back','Reach long at the bottom']},
  kelsoH:{w:'Traps',s:['Right after the rows, same machine and straps'],d:['Arms straight; pinch shoulder blades together','A few reps is enough']},
  kelsoW:{w:'Traps',s:['Right after the rows, same machine and straps'],d:['Arms straight; pinch shoulder blades together','A few reps is enough']},
- pushdown:{w:'Triceps',s:['One arm; D-handle (or cuff)'],d:['Elbow pinned at your side','Lock out fully at the bottom']},
+ pushdown:{w:'Triceps',s:['One arm; D-handle, neutral grip (thumb forward)'],d:['Elbow pinned at your side','Lock out fully at the bottom']},
  ohext:{w:'Triceps · long head',s:['Double rope, cable about chest height','Stand facing away, staggered stance'],d:['Elbows out in a Y, deep stretch behind the head','Lock out fully overhead']},
  preacher:{w:'Brachioradialis, biceps · brachialis',s:['Align elbows with the machine pivot','Armpits tight on the pad'],d:['Curl to about 90°, a little past is fine','Lower to straight or nearly straight arms']},
  dbcurl:{w:'Biceps, brachioradialis · brachialis',s:['Stand tall, one arm at a time'],d:['Thumb up at the bottom, turn palm up early','Curl to about 90° or a bit higher, lower to straight']},
@@ -95,7 +95,7 @@ const formView=(()=>{
  group('latDB','raise',[180,0],'S','E','90°',{t:20,chest:1,bench:70,alt:[70,12],grip:'fwd'});
  group('frontraise','front',[65,20],'S','G','Just above level',{seat:1,back:1,t:-40,bench:50,grip:'neu'});
  group('pushdown pushEZ pushEZs','extend',[74,8],'E','G','Straight',{cable:'High'});
- Object.assign(specs.pushEZs,{t:25,chest:1,bench:65});
+ Object.assign(specs.pushEZs,{t:25,chest:1,bench:65});specs.pushdown.grip='neu';
  group('ohext','extend',[118,8],'E','G','Overhead',{t:12,cable:'Chest',grip:'neu',alt:[20,10],gripView:[180,12]});
  group('crossExt','extend',[14,26],'E','G','Straight',{cable:'High',grip:'up'});
  group('preacher preacherU elbowDB','curl',[66,9],'E','G','90°',{seat:1,t:14,grip:'sup'});

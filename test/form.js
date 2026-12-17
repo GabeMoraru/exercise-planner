@@ -1,6 +1,6 @@
 // Run with Playwright + Chromium. Exercise the actual player and its view controls.
 const assert=require('node:assert/strict');
-const {chromium}=require('playwright'),open=require('./app');
+const {chromium}=require('playwright'),open=require('./support/app');
 
 (async()=>{
  const browser=await chromium.launch();

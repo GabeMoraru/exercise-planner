@@ -1,7 +1,7 @@
 // Progression regression tests. Run: node test/progress.js (needs Playwright + Chromium).
 // Reps, then load: a set that reached the top of its rep range last time gets more weight next time.
-const fs=require('fs'),path=require('path'),{chromium}=require('playwright'),open=require('./app');
-const GYMS=eval(fs.readFileSync(path.join(__dirname,'schedule.js'),'utf8').match(/const GYMS=(\[.*?\]);/s)[1]);
+const {chromium}=require('playwright'),open=require('./support/app');
+const GYMS=require('./support/gyms');
 const cfg={days:[0,1,2,3,4,5,6].map(d=>({g:[2,3,4].includes(d)?'work':'home',s:'pref'})),gyms:GYMS,legacy:1,on:{},skip:{},keep:{},steps:{},gym:{},setup:{},eqv:2};
 let fail=0;const check=(ok,name,info='')=>{if(!ok)fail++;console.log((ok?'ok   ':'FAIL ')+name+(ok?'':'\n  '+info))};
 (async()=>{const b=await chromium.launch(),p=await b.newPage();

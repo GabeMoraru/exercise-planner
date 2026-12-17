@@ -1,6 +1,6 @@
 // Run with Playwright. Check touch targets in a workout.
 const assert=require('node:assert/strict');
-const {chromium}=require('playwright'),open=require('./app');
+const {chromium}=require('playwright'),open=require('./support/app');
 
 (async()=>{
  const browser=await chromium.launch();

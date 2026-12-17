@@ -11,4 +11,12 @@ Hypertrophy planner (Upper/Lower ×2), run as a Claude artifact.
 
 The anatomical model, grip inset, equipment and movement guides share 3D exercise landmarks in both presets and during rotation. Each demonstration loops automatically at the exercise’s programmed tempo. No model downloads or asset generation are required.
 
-Run `node test/form.js` with Playwright and Chromium installed to check the exercise views and controls.
+## Development
+
+```sh
+npm install && npm run test:install   # Playwright + Chromium, dev only
+npm run check                         # files load in order, scripts parse as one
+npm test                              # every test/*.js; or run one: node test/form.js
+```
+
+Open `index.html` directly in a browser to use the app. Publishing ships only `index.html`, `css/` and `js/`.

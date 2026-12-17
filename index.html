@@ -348,6 +348,23 @@ form label[for=gName]{margin-bottom:5px}
 main.setup section{margin-bottom:26px}
 #off{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}#off .primary{grid-column:1/-1;margin:0 0 14px}
 @media (max-width:420px){.checks{grid-template-columns:1fr}}
+.cal .surface{padding:14px}
+.calNav{display:flex;gap:6px}.calNav .round:disabled{opacity:.3}
+.calHead,.calGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center}
+.calHead span{font-size:12px;color:var(--muted);padding-bottom:4px}
+.cd{aspect-ratio:1;border-radius:12px;border:0;background:var(--raised);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;font:inherit;transition:background .25s var(--curve),transform .2s var(--curve)}
+.cd b{font-size:15px;font-weight:600}.cd small{font-size:10px;font-weight:700;letter-spacing:.04em;min-height:12px}
+.cd:active:not(:disabled){transform:scale(.92)}
+.cd.lift{background:color-mix(in srgb,var(--mint) 24%,var(--raised));color:var(--mint)}
+.cd.done{background:var(--mint);color:#0d2a22}
+.cd.off{background:color-mix(in srgb,#ff6b6b 22%,var(--raised));color:#ff8f8f}
+.cd.rest{background:transparent;color:var(--muted)}
+.cd.dead{opacity:.5}
+.cd.now{box-shadow:inset 0 0 0 2px var(--violet)}
+.cd:disabled{cursor:default;opacity:.45}.cd.done:disabled,.cd.now:disabled{opacity:1}
+.legend{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:12px 0 0}
+.legend .k{width:10px;height:10px;border-radius:3px;margin-left:6px;background:var(--raised)}
+.legend .k.lift{background:var(--mint)}.legend .k.off{background:#ff8f8f}.legend .k.rest{background:transparent;box-shadow:inset 0 0 0 1px var(--muted)}
 </style>
 </head>
 <body>
@@ -569,9 +586,10 @@ function slotAt0(s,i){
 // day modes: pref = lift; rest = rest, free for a make-up; off = rest, free only if turned on that week
 const blocked=d=>st.cfg.days?.[dow(d)]?.s==='off';
 function allowed(d){if(st.cfg.skip[d])return false;return !blocked(d)||!!st.cfg.on[d]}
-function toggleDay(d){const was=allowed(d),m=dayMode(d);
- if(was){if(st.cfg.on[d])delete st.cfg.on[d];else st.cfg.skip[d]=1}
- else{delete st.cfg.skip[d];if(blocked(d))st.cfg.on[d]=1}}
+// calendar tap: on a lift or workout day it switches the date off; on a recovery day it makes that date a lift day; a second tap undoes
+function toggleDay(d,hasWorkout){const c=st.cfg;
+ if(c.on[d])delete c.on[d];else if(c.skip[d])delete c.skip[d];
+ else if(dayMode(d)==='pref'||hasWorkout)c.skip[d]=1;else c.on[d]=1}
 const DEAD=7;// rest days between mesocycles
 function plan(n=8){
  const trained=new Set(doneList().map(s=>s.date));
@@ -584,7 +602,7 @@ function plan(n=8){
  if(trained.has(today()))cur=add(cur,1);
  const nd=doneList().length,starts=new Set(blocks().filter(b=>b.gen).map(b=>b.start));
  let fl=nd?'':today();// lift days before this don't count toward a week's target
- const inWk=(x,m)=>x>=m&&x<add(m,7),lift=e=>dayMode(e)==='pref';
+ const inWk=(x,m)=>x>=m&&x<add(m,7),lift=e=>dayMode(e)==='pref'||!!st.cfg.on[e];
  const restOK=d=>{const m=monday(d),days=Array.from({length:7},(_,i)=>add(m,i));
   const target=Math.min(4,days.filter(e=>lift(e)&&e>=fl).length);
   const have=doneList().filter(x=>inWk(x.date,m)).length+out.filter(x=>inWk(x.date,m)).length;
@@ -1733,30 +1751,37 @@ function sheet(title,html){
 function closeSheet(){panel.style.transform='';panel.close()}
 
 /* Schedule */
+let calM=null;// first day of the month shown in Schedule
+function calHTML(p,dead){
+ const t=today(),m=calM,first=pd(m),y=first.getFullYear(),mo=first.getMonth(),n=new Date(y,mo+1,0).getDate(),live=liveSession();
+ const lead=(first.getDay()+6)%7,cells=[];
+ for(let i=0;i<lead;i++)cells.push('<i></i>');
+ for(let k=0;k<n;k++){const d=add(m,k),done=doneList().find(x=>x.date===d),active=live?.date===d,it=done||(active?live:p.find(x=>x.date===d));
+  const st2=it?(done?'done':'lift'):st.cfg.skip[d]?'off':dead(d)?'rest dead':dayMode(d)==='pref'||st.cfg.on[d]?'free':'rest';
+  const fixed=d<t||done||active;
+  cells.push(`<button class="cd ${st2}${d===t?' now':''}" ${fixed?'disabled':''} data-day="${d}" data-w="${it?1:''}" aria-label="${nice(d)}${it?', '+TPL[it.tpl].name:''}"><b>${k+1}</b><small>${it?it.tpl:st2==='off'?'Off':''}</small></button>`)}
+ const label=first.toLocaleDateString('en-US',{month:'long',year:'numeric'}),m1=t.slice(0,8)+'01';
+ return `<section class="cal">${heading(label,`<span class="calNav"><button class="round" id="calPrev" ${m<=m1?'disabled':''} aria-label="Previous month">${icon('left',18)}</button><button class="round" id="calNext" aria-label="Next month">${icon('right',18)}</button></span>`)}
+ <div class="surface"><div class="calHead">${['M','T','W','T','F','S','S'].map(x=>`<span>${x}</span>`).join('')}</div><div class="calGrid">${cells.join('')}</div>
+ <p class="legend"><span class="k lift"></span>Workout<span class="k off"></span>Off<span class="k rest"></span>${REST}</p></div></section>`}
 function vWeek(){
- const p=plan(12),m0=monday(today()),live=liveSession();
- const tl=timeline(),dead=d=>tl.some(t=>t.dead&&d>=t.dead[0]&&d<=t.dead[1]);
+ const t=today();if(!calM||calM<t.slice(0,8)+'01')calM=t.slice(0,8)+'01';
+ const p=plan(70),tl=timeline(),dead=d=>tl.some(x=>x.dead&&d>=x.dead[0]&&d<=x.dead[1]);
  v.innerHTML=`<div class="heading"><h1>Schedule</h1></div>
- <div class="heading"><p class="note">Turn on the days you can train.</p><button class="text" id="gd">${icon('gear',16)}Gyms</button></div><div class="weeks">${[m0,add(m0,7)].map((m,wi)=>`<section>${heading(wi?'Next week':'This week',`<small>${shortDate(m)} – ${shortDate(add(m,6))}</small>`)}
- <div class="surface">${Array.from({length:7},(_,k)=>{
-  const d=add(m,k),done=doneList().find(s=>s.date===d),active=live?.date===d;
-  const it=done||(active?live:p.find(x=>x.date===d)),off=!allowed(d),fixed=done||d<today()||active;
-  return `<div class="row day ${d===today()?'current':''}"><span class="datebox">${DAYS[dow(d)]}<b>${pd(d).getDate()}</b></span>
-   <span class="name">${it?TPL[it.tpl].name:dead(d)?'Dead week':REST}${it?'<small>'+gymName(it.gym)+'</small>':''}</span>
-   ${fixed?(done?icon('check'):active?'In progress':''):`<button role="switch" aria-checked="${!off}" data-day="${d}" aria-label="Available ${nice(d)}"><i></i></button>`}</div>`
- }).join('')}</div></section>`).join('')}</div>
+ <div class="heading"><p class="note">Tap a day to switch it.</p><button class="text" id="gd">${icon('gear',16)}Gyms</button></div>
+ ${calHTML(p,dead)}
  ${daysHTML()}
  <section>${heading('Training plan')}${timelineHTML(tl)}</section>`;
  daysWire(v);
  $('gd').onclick=()=>goTo('setup');
- v.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{
-  const d=b.dataset.day,was=allowed(d);
-  toggleDay(d);
-  const before=[...v.querySelectorAll('.day .name')].map(x=>x.textContent);
+ const shift=k=>{const f=pd(calM);const g=new Date(f.getFullYear(),f.getMonth()+k,1);calM=g.getFullYear()+'-'+String(g.getMonth()+1).padStart(2,'0')+'-01';vWeek()};
+ $('calPrev').onclick=()=>shift(-1);$('calNext').onclick=()=>shift(1);
+ v.querySelectorAll('.cd[data-day]').forEach(b=>b.onclick=()=>{
+  const d=b.dataset.day;toggleDay(d,!!b.dataset.w);
+  const before=new Map([...v.querySelectorAll('.cd')].map(x=>[x.dataset.day,x.className+x.textContent]));
   saveCfg();buzz(8);vWeek();
-  const next=v.querySelector(`[data-day="${d}"]`);next.focus({preventScroll:true});
-  motion(next.firstChild,[{transform:'translateX('+(was?20:-20)+'px)'},{transform:'none'}]);
-  v.querySelectorAll('.day .name').forEach((x,i)=>{if(x.textContent!==before[i])motion(x,[{opacity:.15,transform:'translateY(8px)'},{opacity:1,transform:'none'}])})
+  v.querySelectorAll('.cd').forEach(x=>{if(before.get(x.dataset.day)!==x.className+x.textContent)motion(x,[{transform:'scale(.82)',opacity:.4},{transform:'none',opacity:1}],x.dataset.day===d?320:520)});
+  v.querySelector(`[data-day="${d}"]`)?.focus({preventScroll:true})
  })
 }
 /* Gyms & days: up to 3 gyms, each with its equipment; a gym and a mode per weekday; time off. */
@@ -1771,24 +1796,17 @@ function vWelcome(){
   st.cfg={...CFG0,gyms:[{id:'g'+Date.now().toString(36),name:'My gym',ic:'home',db:100,eq:[...EQALL]}],days:[0,1,2,3,4,5,6].map(d=>({g:null,s:[1,2,4,6].includes(d)?'pref':'rest'})),maxRow:2};
   saveCfg();goTo('setup')}
 }
-function offRanges(){
- const ds=Object.keys(st.cfg.skip).filter(d=>st.cfg.skip[d]&&d>=today()).sort(),out=[];
- ds.forEach(d=>{const r=out.at(-1);if(r&&add(r[1],1)===d)r[1]=d;else out.push([d,d])});return out}
 // would making weekday d a lift day give 3 lift days in a row (Sun wraps to Mon)?
 const run3=d=>{const L=i=>i===d||st.cfg.days[(i+7)%7].s==='pref';return [-2,-1,0].some(k=>L(d+k)&&L(d+k+1)&&L(d+k+2))};
 function daysHTML(){const G=gyms(),c=st.cfg;return `<section>${heading('Usual week')}<p class="note">A missed lift moves to the next free recovery day.</p>
  <div class="surface">${WEEK.map(d=>{const x=c.days[d],mode=c.days[d].s==='pref'?'pref':'rest';return `<div class="row wk"><span class="datebox">${DAYS[d]}</span><div class="wkBody">
   <div class="choices">${MODES.map(([k,l])=>`<button data-wd="${d}" data-mode="${k}" aria-pressed="${mode===k}" ${k==='pref'&&mode!=='pref'&&run3(d)?'disabled title="Max 2 lift days in a row"':''}>${l}</button>`).join('')}</div>
   ${G.length>1?`<select data-wg="${d}" aria-label="${DAYS[d]} gym">${G.map(g=>`<option value="${g.id}" ${gymFor0(d)===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select>`:''}</div></div>`}).join('')}</div></section>
- <section>${heading('Time off')}<form id="off" class="fields"><label>From<input type="date" name="a" required min="${today()}"></label><label>To<input type="date" name="b" min="${today()}"></label><button class="primary">Add time off</button></form>
- <div class="surface">${offRanges().map(([a,b])=>`<div class="row"><span class="name">${a===b?nice(a):shortDate(a)+' – '+shortDate(b)}</span><button class="round" data-unoff="${a}|${b}" aria-label="Remove time off">${icon('close',18)}</button></div>`).join('')}</div></section>`}
+`}
 function daysWire(v){const c=st.cfg;
  v.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{{const d=+b.dataset.wd,x=c.days[d];if(b.dataset.mode==='pref'&&x.s!=='pref'&&run3(d))return toast('Max 2 lift days in a row');if((x.s==='pref')!==(b.dataset.mode==='pref'))x.s=b.dataset.mode};saveCfg();buzz(6);vWeek()});
  v.querySelectorAll('[data-wg]').forEach(x=>x.onchange=()=>{c.days[+x.dataset.wg].g=x.value;saveCfg()});
- $('off').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),a=f.get('a'),b=f.get('b')||a;
-  if(b<a)return toast('End date is before start');
-  for(let d=a,n=0;d<=b&&n<370;d=add(d,1),n++)c.skip[d]=1;saveCfg();vWeek();toast('Time off added')};
- v.querySelectorAll('[data-unoff]').forEach(b=>b.onclick=()=>{const[a,z]=b.dataset.unoff.split('|');for(let d=a;d<=z;d=add(d,1))delete c.skip[d];saveCfg();vWeek()})
+
 }
 function vSetup(){
  const G=gyms(),c=st.cfg;

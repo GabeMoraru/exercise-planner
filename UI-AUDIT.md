@@ -18,5 +18,5 @@ The primary test was whether a lifter could configure a gym, find the next worko
 
 - Chromium and WebKit viewport checks at 320, 375, 390, 768 and 1280 CSS pixels covered setup, schedule, library, exercise details, logging and rest.
 - Run `node test/mobile.js` with Playwright and Chromium for the repeatable 320 × 568 and 390 × 844 touch flows. These check overflow during navigation, timer controls, equipment toggles, search reset and session resumption.
-- Run `node test/form.js`, `node test/gym.js` and `node test/schedule.js` for player, equipment and planning regressions.
+- Run `npm test` for player, equipment, planning and motion regressions.
 - Browser emulation does not verify physical-device keyboard behavior, screen readers, haptics or live Claude synchronization.

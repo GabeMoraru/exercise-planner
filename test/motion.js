@@ -1,6 +1,6 @@
 // Run with Playwright. Every tap that redraws a view animates something, and reduced motion animates nothing.
 const assert=require('node:assert/strict');
-const {chromium}=require('playwright'),open=require('./app');
+const {chromium}=require('playwright'),open=require('./support/app');
 const shots=process.env.SHOTS;
 (async()=>{
  const browser=await chromium.launch();

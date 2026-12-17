@@ -1,7 +1,7 @@
 // Superset regression tests. Run: node test/superset.js (needs Playwright + Chromium).
 // Row + Kelso shrug stay paired in every block and at every gym, share one session screen, and alternate A1, B1, A2, B2.
-const fs=require('fs'),path=require('path'),{chromium}=require('playwright'),open=require('./app');
-const GYMS=eval(fs.readFileSync(path.join(__dirname,'schedule.js'),'utf8').match(/const GYMS=(\[.*?\]);/s)[1]);
+const {chromium}=require('playwright'),open=require('./support/app');
+const GYMS=require('./support/gyms');
 const cfg={days:[0,1,2,3,4,5,6].map(d=>({g:[2,3,4].includes(d)?'work':'home',s:'pref'})),gyms:GYMS,legacy:1,on:{},skip:{},keep:{},steps:{},gym:{},setup:{},eqv:2};
 let fail=0;const check=(ok,name,info='')=>{if(!ok)fail++;console.log((ok?'ok   ':'FAIL ')+name+(ok?'':'\n  '+info))};
 (async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:390,height:844}});

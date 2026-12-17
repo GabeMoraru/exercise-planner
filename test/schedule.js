@@ -1,7 +1,7 @@
 // Scheduler regression tests. Run: node test/schedule.js (needs Playwright + Chromium).
 // Loads index.html with its internals exposed and checks plan() against fixed dates.
-const fs=require('fs'),path=require('path'),{chromium}=require('playwright'),open=require('./app');
-const GYMS=[{db:100,eq:['db','bench','smith','cable','cableRow','convpress','inclinePress','pecdeck','shoulder','pulldown','legpress','legext','curlLying','adduct','tbar','latRaise','preacher','crunch','curlSeated','cable2'],ic:'home',id:'home',name:'Personal gym'},{db:50,eq:['db','bench','smith','cable','cableRow','convpress','inclinePress','pecdeck','shoulder','pulldown','csrow','legpress','legext','curlLying','adduct','cable2'],ic:'work',id:'work',name:'Work gym'}];
+const {chromium}=require('playwright'),open=require('./support/app');
+const GYMS=require('./support/gyms');
 const CASES=[{
  name:'stale unlogged session from Dec 16 is ignored; order continues UB after LA',
  now:'2026-12-17T12:00:00',

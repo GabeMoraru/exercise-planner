@@ -367,7 +367,6 @@ main.setup section{margin-bottom:26px}
 .legend .k{width:10px;height:10px;border-radius:3px;margin-left:6px;background:var(--raised)}
 .legend .k.lift{background:var(--mint)}.legend .k.off{background:#ff6b6b}.legend .k.dead{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}.legend .k.rest{background:transparent;box-shadow:inset 0 0 0 1px var(--muted)}
 .exGym{margin:6px 0 4px}.setupRow{background:var(--raised);border-radius:18px!important;margin:10px 0 4px}.setupRow:before{display:none}
-#exHow{margin:4px 0 6px}
 </style>
 </head>
 <body>
@@ -920,7 +919,7 @@ const HOW={
  uniPecFly:{w:'Chest · front delts',s:['Handle level with mid chest'],d:['One arm; sweep to the middle','Slow stretch back']},
  shoulderPress:{w:'Front delts · triceps',s:['Back flat on the pad'],d:['Lower to about chin level','Press up, no hard lockout']},
  elbowDB:{w:'Biceps',s:['Elbow braced on a pad or thigh'],d:['Full stretch at the bottom','Curl to the top']},
- inclineCurl:{w:'Biceps long head',s:['Back on a 45–60° bench, arms hanging straight down'],d:['Keep elbows behind your body','Full stretch at the bottom, curl to the top']},
+ inclineCurl:{w:'Biceps long head',s:['Back on a 45–60° bench, arms hanging straight down'],d:['Keep elbows behind your body','Full stretch at the bottom, curl to 90°']},
  preacherU:{w:'Biceps · brachialis',s:['One arm; armpit tight to the pad'],d:['Full stretch at the bottom','Curl up without lifting off the pad']},
  hack:{w:'Quads · glutes, adductors',s:['Back and shoulders flat on the pads','Feet where you get the deepest knee bend'],d:['Sink deep, knees travel forward','Drive up, no hard lockout']},
  plateLP:{w:'Quads · glutes, adductors',s:['Feet low on the sled for more knee bend'],d:['Lower back stays on the pad','Go deep, don’t lock out hard']},
@@ -1118,7 +1117,7 @@ const formView=(()=>{
  group('crossExt','extend',[14,26],'E','G','Straight',{cable:'High',grip:'up'});
  group('preacher preacherU elbowDB','curl',[66,9],'E','G','90°',{seat:1,t:14,grip:'sup'});
  group('dbcurl','curl',[48,8],'E','G','90°',{grip:'sup'});
- group('inclineCurl','curl',[76,10],'E','G','Full curl',{t:-35,bench:55,seat:1,back:1,grip:'sup'});
+ group('inclineCurl','curl',[76,10],'E','G','90°',{t:-35,bench:55,seat:1,back:1,grip:'sup'});
  group('revcurl cableCurl','curl',[62,12],'E','G','90°',{cable:'Low'});
  specs.cableCurl.grip='sup';specs.elbowDB.stop='Full curl';
  group('wrist','wrist',[87,9],'W','G','Curl',{seat:1,t:32,alt:[57,26],grip:'sup'});
@@ -1275,7 +1274,7 @@ const formView=(()=>{
     }
    }else if(has('curl')){
     const support=is('preacher','preacherU','elbowDB'),a=support?136:is('inclineCurl')?182:174,
-     end=is('inclineCurl','elbowDB')?a-132:a-90;
+     end=is('elbowDB')?a-132:a-90;
     swing(up(a),up(a-4+(end-a+4)*u));
     if(support)block(at(at(S,up(a),3),front(a),7),at(at(E,up(a),6),front(a),7),11,3)
    }else if(has('wrist')){
@@ -1549,9 +1548,10 @@ const formView=(()=>{
  return {specs,html,start}
 })();
 const {specs:DEMO,html:demoPlayer,start:demoStart}=formView;
+const cueList=(a,t)=>a?.length?`<h3 class="cueHead">${t}</h3><ul class="cues">${a.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:'';
 function demoSheet(ex,back){
  const d=DEMO[ex],e=EX[ex],w=HOW[ex];if(!d)return;
- const list=(t,a)=>a?.length?`<h3 class="cueHead">${t}</h3><ul class="cues">${a.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:'';
+ const list=(t,a)=>cueList(a,t);
  sheet(e.n,`${back?`<button class="text" id="dmBack">${icon('left',16)}Back</button>`:''}<p class="note">${esc(w?.w||e.m)} · Tempo ${e.tempo}</p>${demoPlayer(ex)}
  ${list('Setup',w?.s)}${list('Do',w?.d)}
  <a class="primary" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.n)}" target="_blank" rel="noopener">${icon('play',18)} Watch a video</a>`);
@@ -1863,7 +1863,7 @@ function exSheet(ex,g){
  const e=EX[ex],gs=exGyms(ex),cur=gs.find(x=>x.g===g)||gs[0];
  const k=cur?.k||ex+'@'+(g||gyms()[0].id),h=history(k).slice().reverse(),back=()=>exSheet(ex,cur?.g);
  sheet(e.n,`<p class="note">${esc(HOW[ex]?.w||e.m)} · Tempo ${e.tempo}</p>${demoPlayer(ex)}
- <button class="text" id="exHow">${icon('play',14)}Form cues</button>
+ ${cueList(HOW[ex]?.s,'Setup')}${cueList(HOW[ex]?.d,'Do')}
  ${gs.length>1?`<div class="pair exGym">${gs.map(x=>`<button data-xg="${x.g}" aria-pressed="${x===cur}">${icon(gymIcon(x.g),18)}${gymName(x.g)}</button>`).join('')}</div>`:`<p class="note">${gymName(cur?.g)}</p>`}
  <button class="row setupRow" id="exSetup">${icon('gear')}<span class="name">Machine setup<small>${esc(setupText(k)||'Not set')} · +${stepOf(k)} lb steps</small></span>${icon('right',17)}</button>
  ${trend(history(k))}
@@ -1871,7 +1871,6 @@ function exSheet(ex,g){
  ${h.map(x=>`<tr><td>${shortDate(x.date)}${x.base?'<small>TrainHeroic</small>':''}</td>
  <td>${x.sets.map(s=>esc(rx(s))).join('<br>')}</td><td>${Math.round(strength(x.sets[0].load,x.sets[0].reps,x.sets[0].rir))}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Your first logged set will appear here.</p>'}`);
  demoStart();
- $('exHow').onclick=()=>demoSheet(ex,back);
  $('exSetup').onclick=()=>setupSheet(k,back);
  panel.querySelectorAll('[data-xg]').forEach(b=>b.onclick=()=>exSheet(ex,b.dataset.xg))
 }

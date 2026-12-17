@@ -70,7 +70,7 @@ function trend(h){
 }
 function setupSheet(k,back){
  const [ex,g]=k.split('@'),su={Seat:'',Back:'',Pad:'',Cable:'',Handle:'',Other:'',...st.cfg.setup[k]};
- sheet(EX[ex].n,`${back?`<button class="text" id="suBack">${icon('left',16)}Back</button>`:''}<p class="note">${gymName(g)} · Machine setup</p><form id="machine">
+ sheet(EX[ex].n,`<p class="note">${gymName(g)} · Machine setup</p><form id="machine">
  <div class="fields">${Object.keys(su).map(f=>`<label>${esc(SETUPL[f]||f)}<input autocomplete="off" name="${esc(f)}" value="${esc(su[f])}"></label>`).join('')}</div>
  <label>Weight increment (lb)<input name="step" required type="number" min="0.1" step="0.1" inputmode="decimal" value="${stepOf(k)}"></label>
  <button class="primary">Save settings</button></form>`);
@@ -79,5 +79,6 @@ function setupSheet(k,back){
   st.cfg.setup[k]=Object.fromEntries([...data].map(([a,b])=>[a,b.trim()]));
   saveCfg();toast('Settings saved');buzz(12);render();if(back)back();else closeSheet()
  };
- if(back)$('suBack').onclick=back
+ // the sheet's X returns to the exercise card it came from
+ if(back)$('shClose').onclick=back
 }

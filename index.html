@@ -138,12 +138,13 @@ th{color:var(--soft);font-weight:600}
 .sheet{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;background:#0007;animation:fade .25s}
 .sheet>div{width:min(760px,100%);max-height:88%;overflow:auto;background:var(--bg);border-radius:26px 26px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom));animation:up .45s var(--out)}
 
-/* block builder */
+/* blocks */
 header.top .blk{color:var(--soft);font-size:14px;font-weight:600;border-bottom:1px dashed var(--soft);padding:2px 0}
 .dot{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:3px;vertical-align:-2px;border:2px solid transparent;animation:pop .35s var(--ease) both}
 .dot[data-v="2"]{background:var(--white);border-color:#cfccc3}.dot[data-v="1.5"]{background:var(--green)}.dot[data-v="1"]{background:var(--yellow)}
 .dot[data-v="0.5"]{background:var(--blue)}.dot[data-v="0"]{background:var(--red)}.dot[data-v="-1"]{background:var(--black);border-color:#444}
 .ramp td,.ramp th{padding:6px 4px;white-space:nowrap}.ramp tr.now{background:color-mix(in srgb,var(--yellow) 22%,transparent)}
+.item[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
 .foc{transition:background .25s,color .25s,transform .25s var(--ease)}.foc:active{transform:scale(.92)}
 .foc[data-p="1"]{background:var(--red);color:#fff}.foc[data-p="2"]{background:var(--yellow);color:var(--black)}
 .foc[data-p]::after{content:attr(data-l);margin-left:6px;font-size:11px;opacity:.85}
@@ -271,8 +272,19 @@ const saveCfg=()=>save('cfg'),saveSess=id=>save(id);
 const gymFor=d=>st.cfg.gym[d]||([2,3,4].includes(dow(d))?'work':'home');
 const doneList=()=>Object.values(st.sess).filter(s=>s.done).sort((a,b)=>a.date<b.date?-1:1);
 function nextTpl(){const d=doneList();if(!d.length)return'UA';return ORDER[(ORDER.indexOf(d[d.length-1].tpl)+1)%4]}
-const blocks=()=>[M4,...(st.cfg.blocks||[])];
-function blockAt(n){let b=M4;(st.cfg.blocks||[]).forEach(x=>{if(x.start<=n)b=x});return b}
+// auto plan: focus rotates each mesocycle; 10 micros = easy week + 8 + deload. A block's tpl freezes on its first session.
+const ROT=[{f1:['chest','back'],f2:['delts','triceps']},{f1:['quads','hams'],f2:['calves','biceps']},{f1:['delts','biceps','triceps'],f2:['traps','chest']}];
+const AHEAD=3,LEN=10;
+let _bc=null;
+function blocks(){if(_bc)return _bc;queueMicrotask(()=>_bc=null);return _bc=blocks0()}
+function blocks0(){
+ M4.len=st.cfg.m4len||10;const out=[M4];let start=(M4.len-M4.startMicro+1)*4;const d=doneList().length;
+ for(let k=0;k<40;k++){const r=ROT[k%ROT.length],id='a'+(k+1);
+  const tpl=st.cfg.frozen?.[id]||autoTpl(r.f1,r.f2);
+  out.push({id,name:'Mesocycle '+(5+k),gen:1,len:LEN,deload:true,f1:r.f1,f2:r.f2,start,startMicro:1,tpl});
+  if(start>d&&out.filter(b=>b.start>d).length>=AHEAD)break;start+=LEN*4}
+ return out}
+function blockAt(n){let b=M4;blocks().forEach(x=>{if(x.start<=n)b=x});return b}
 const curBlock=()=>blockAt(doneList().length);
 const blkOf=s=>blocks().find(b=>b.id===s.blk)||M4;
 const TT=s=>blkOf(s).tpl;
@@ -407,48 +419,30 @@ const gOf=sl=>EX[exOf(sl,'home')].g;
 function orderSlots(slots,f1,f2){
  const pri=sl=>f1.includes(gOf(sl))?1:f2.includes(gOf(sl))?2:0,rank=p=>p===1?0:p===2?1:2;
  return slots.map((sl,i)=>({...sl,pri:pri(sl),i})).sort((a,b)=>(gOf(a)==='neck')-(gOf(b)==='neck')||rank(a.pri)-rank(b.pri)||a.i-b.i).map(({i,...x})=>x)}
-function buildBlock(o){
- const tpl={};ORDER.forEach(k=>{tpl[k]={name:TPL[k].name,type:TPL[k].type,slots:orderSlots(TPL[k].slots.map(({ask,rir,sets,...x})=>x),o.f1,o.f2)}});
- const d=doneList().length;
- return{id:'b'+Date.now().toString(36),name:'Mesocycle '+((st.cfg.blocks||[]).length+5),gen:1,len:o.len,deload:o.deload,f1:o.f1,f2:o.f2,start:d+(4-ORDER.indexOf(nextTpl()))%4,startMicro:1,tpl}}
+function autoTpl(f1,f2){const tpl={};ORDER.forEach(k=>{tpl[k]={name:TPL[k].name,type:TPL[k].type,slots:orderSlots(TPL[k].slots.map(({ask,rir,sets,...x})=>x),f1,f2)}});return tpl}
 const dots=a=>a.map(v=>`<span class="dot" data-v="${v}" title="${rirLabel(v)}"></span>`).join('');
 function rampTable(b,now){
  return`<div class="scroll"><table class="ramp"><thead><tr><th>Micro</th><th>1° focus</th><th>2° focus</th><th>Other</th></tr></thead><tbody>${[...Array(b.len)].map((_,k)=>{const m=k+1,ph=phase(b,m);
   return`<tr class="${m===now?'now':''}"><td>${m}${ph.acc?' easy':ph.del?' deload':''}</td>${[1,2,0].map(p=>`<td>${dots(plan1(b,m,{pri:p}).rir)}</td>`).join('')}</tr>`}).join('')}</tbody></table></div>
  <p class="note">${dots([2])}2 ${dots([1.5])}2-1 ${dots([1])}1 ${dots([.5])}0-1 ${dots([0])}0 ${dots([-1])}+1 · one dot per set</p>`}
-const focTxt=b=>b.gen?[b.f1.length?'1° '+b.f1.map(g=>MUSC[g]).join(', '):'',b.f2.length?'2° '+b.f2.map(g=>MUSC[g]).join(', '):''].filter(Boolean).join(' · ')||'Even focus':'Overall; 2° chest, traps, triceps, calves';
+const label=b=>b.gen?b.f1.map(g=>MUSC[g]).join(', '):'Overall';
 function blockSheet(){
- const d=doneList().length,nx=(st.cfg.blocks||[]).find(x=>!Object.values(st.sess).some(s=>s.blk===x.id)),b=nx===curBlock()?blockAt(d-1):curBlock();
- sheet(`<h2 style="margin-top:4px">${esc(b.name)}</h2><p class="note">Micro ${microNo()}${b.gen?' of '+b.len:''} · ${esc(focTxt(b))}</p>${b.gen?rampTable(b,microNo()):''}
- ${nx?`<div class="item" style="margin-top:12px"><span class="nm">Next: ${esc(nx.name)}<small>${esc(focTxt(nx))} · ${nx.len} micros · starts ${nx.start===d?'next session':'after this micro'}</small></span><button class="btn" id="bxCancel">Cancel</button></div>`
- :`<button class="go" id="bxNew" style="margin-top:14px">Plan next block</button>`}`);
- if($('bxNew'))$('bxNew').onclick=builder;
- if($('bxCancel'))$('bxCancel').onclick=()=>{st.cfg.blocks=st.cfg.blocks.filter(x=>x!==nx);saveCfg();toast('Next block removed');closeSheet();render()}}
-function builder(){
- const o={len:10,deload:true,f1:[],f2:[]};
- sheet(`<h2 style="margin-top:4px">Next block</h2><div id="bd"></div>`);
- const draw=()=>{const b=buildBlock(o);
-  $('bd').innerHTML=`<h3 class="note" style="margin:6px 0">Focus · tap for 1°, again for 2°</h3><div class="chips">${Object.entries(MUSC).filter(([g])=>g!=='neck').map(([g,l])=>{const p=o.f1.includes(g)?1:o.f2.includes(g)?2:0;return`<button class="chip foc" data-g="${g}" ${p?`data-p="${p}" data-l="${p}°"`:''}>${esc(l)}</button>`}).join('')}</div>
-  <h3 class="note" style="margin:14px 0 6px">Length</h3><div class="chips">${[8,9,10,11,12,13,14,15].map(n=>`<button class="chip foc" data-n="${n}" ${n===o.len?'data-p="1"':''}>${n}</button>`).join('')}<button class="chip foc" id="bdDl" ${o.deload?'data-p="2"':''}>Deload last</button></div>
-  <h3 class="note" style="margin:14px 0 6px">RIR and sets by micro</h3>${rampTable(b)}
-  <h3 class="note" style="margin:14px 0 6px">Order</h3><div class="days">${ORDER.map(k=>`<div><span class="tag ${b.tpl[k].type}">${esc(b.tpl[k].name)}</span><ol>${b.tpl[k].slots.map(sl=>`<li class="p${sl.pri}">${esc(EX[exOf(sl,'home')].n)}</li>`).join('')}</ol></div>`).join('')}</div>
-  <button class="go" id="bdGo" style="margin-top:16px">Start ${b.start===doneList().length?'next session':'after this micro'}</button>`;
-  $('bd').querySelectorAll('[data-g]').forEach(c=>c.onclick=()=>{const g=c.dataset.g;
-   if(o.f1.includes(g)){o.f1=o.f1.filter(x=>x!==g);if(o.f2.length>=3){toast('Max 3 at 2°');draw();return}o.f2.push(g)}
-   else if(o.f2.includes(g))o.f2=o.f2.filter(x=>x!==g);
-   else{if(o.f1.length>=2){toast('Max 2 at 1°');return}o.f1.push(g)}
-   buzz(8);draw()});
-  $('bd').querySelectorAll('[data-n]').forEach(c=>c.onclick=()=>{o.len=+c.dataset.n;buzz(6);draw()});
-  $('bdDl').onclick=()=>{o.deload=!o.deload;buzz(6);draw()};
-  $('bdGo').onclick=()=>{st.cfg.blocks=[...(st.cfg.blocks||[]),buildBlock(o)];saveCfg();closeSheet();party();buzz([20,50,30]);toast('Next block set');render()}};
- draw()}
+ const d=doneList().length,cur=curBlock(),m=microNo(),bl=blocks().filter(b=>b.start+(b.len-b.startMicro+1)*4>d);
+ const when=b=>{if(b.start<=d)return'Now · micro '+m+' of '+b.len;const t=new Date();t.setDate(t.getDate()+Math.round((b.start-d)/4*7));return'~'+t.toLocaleDateString(undefined,{month:'short',day:'numeric'})};
+ sheet(`<h2 style="margin-top:4px">Plan</h2><p class="note">Micro = 4 sessions (~1 week). Focus rotates each block.</p>
+ <div class="list">${bl.map((b,n)=>`<button class="item" data-b="${b.id}" style="animation:rise .4s ${n*50}ms var(--out) both"><span class="nm">${esc(b.name)} · ${esc(label(b))}<small>${esc(when(b))}${b.gen?' · '+b.len+' micros':''}${b.gen&&b.f2.length?' · 2° '+esc(b.f2.map(g=>MUSC[g]).join(', ')):''}</small></span></button>`).join('')}</div><div id="bdet"></div>`);
+ const det=id=>{const b=bl.find(x=>x.id===id);document.querySelectorAll('[data-b]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.b===id));
+  $('bdet').innerHTML=b.gen?`<h3 class="note" style="margin:14px 0 6px">${esc(b.name)}: RIR by micro</h3>${rampTable(b,b===cur?m:0)}<div class="days">${ORDER.map(k=>`<div><span class="tag ${b.tpl[k].type}">${esc(b.tpl[k].name)}</span><ol>${b.tpl[k].slots.map(sl=>`<li class="p${sl.pri}">${esc(EX[exOf(sl,'home')].n)}</li>`).join('')}</ol></div>`).join('')}</div>`
+  :`<h3 class="note" style="margin:14px 0 6px">Mesocycle 4 ends after micro</h3><div class="chips">${[9,10,11,12,13,14,15].map(n=>`<button class="chip foc" data-n="${n}" ${n===b.len?'data-p="1"':''}>${n}</button>`).join('')}</div>`;
+  $('bdet').querySelectorAll('[data-n]').forEach(c=>c.onclick=()=>{st.cfg.m4len=+c.dataset.n;saveCfg();buzz(8);blockSheet()})};
+ document.querySelectorAll('[data-b]').forEach(x=>x.onclick=()=>{buzz(6);det(x.dataset.b)});det(cur.id)}
 function sheet(html){closeSheet();const d=document.createElement('div');d.className='sheet';d.id='sheet';d.innerHTML=`<div role="dialog" aria-modal="true">${html}<button class="btn" id="shClose" style="width:100%;margin-top:10px">Close</button></div>`;document.body.append(d);d.onclick=e=>{if(e.target===d)closeSheet()};$('shClose').onclick=closeSheet}
 function closeSheet(){$('sheet')?.remove()}
 
 /* ---------- session ---------- */
 function startSess(nx){
  let s=Object.values(st.sess).find(x=>!x.done&&x.started&&x.tpl===nx.tpl);
- if(!s){const id='s_'+today()+'_'+nx.tpl;s=st.sess[id]={id,tpl:nx.tpl,date:today(),gym:gymFor(today()),log:{},started:Date.now(),blk:curBlock().id,micro:microNo()};if(st.cfg.skip[today()]){delete st.cfg.skip[today()];saveCfg()}saveSess(id)}
+ if(!s){const id='s_'+today()+'_'+nx.tpl;s=st.sess[id]={id,tpl:nx.tpl,date:today(),gym:gymFor(today()),log:{},started:Date.now(),blk:curBlock().id,micro:microNo()};{const b=curBlock();if(b.gen&&!st.cfg.frozen?.[b.id]){st.cfg.frozen={...st.cfg.frozen,[b.id]:b.tpl};saveCfg()}}if(st.cfg.skip[today()]){delete st.cfg.skip[today()];saveCfg()}saveSess(id)}
  sx={id:s.id,i:0};draft={};view='sess';buzz(15);scrollTo(0,0);render()}
 function renderSess(){
  const s=st.sess[sx.id];if(!s){view='today';return render()}

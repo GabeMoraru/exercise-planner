@@ -2,7 +2,7 @@
 
 - One file: `index.html`. Keep it dependency-free; no build step.
 - Key consts: `EX` (exercises, `g` = muscle group), `TPL` (Meso 4 workouts), `BASE` (starting loads), `M4`.
-- Blocks: `cfg.blocks` holds generated blocks (`gen`, `len`, `deload`, `f1`/`f2` focus, own `tpl`). Sessions store `blk` + `micro`. `slotAt()` resolves sets and per-set RIR via `plan1()`.
+- Blocks are auto-planned: `blocks()` = M4 (ends at `cfg.m4len`, default 10) + rotating `ROT` focus blocks of `LEN` micros, `AHEAD` planned. A block's `tpl` freezes in `cfg.frozen` on its first session. Sessions store `blk` + `micro`. `slotAt()` resolves sets and per-set RIR via `plan1()`.
 - Prescription: strength = load × (1 + 0.025 × (reps + RIR)). RIR values: +1=-1, 0-1=0.5, 2-1=1.5.
 - Schedule: queue UA→LA→UB→LB; never 3 training days in a row; Tue–Thu = work gym, else home.
 - Check: extract the `<script>` and run `node --check`.

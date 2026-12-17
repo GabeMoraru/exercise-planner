@@ -184,6 +184,7 @@ const RIRS=[{v:-1,l:'+1'},{v:0,l:'0'},{v:.5,l:'0-1'},{v:1,l:'1'},{v:1.5,l:'2-1'}
 const rirLabel=v=>(RIRS.find(r=>r.v===v)||{l:'?'}).l;
 const GYMS={home:'Personal gym',work:'Work gym'};
 // equipment types: default load step in lb
+const DBMAX={work:50,home:100};
 const STEP={stack:5,cable:2.5,plate:10,db:5,plateHand:5,smith:10};
 // exercise catalog. eq: equipment type; per-gym names where machines differ
 const EX={
@@ -336,21 +337,21 @@ function history(key){
  if(!h.length)BASE.filter(b=>b[1]===ex).forEach(b=>h.push({date:b[2],sets:b[3].map(x=>({load:x[0],reps:x[1],rir:x[2]})),base:1}));
  return h.sort((a,b)=>a.date<b.date?-1:1)}
 function prevEntry(key,setIdx,beforeSid){const h=history(key).filter(e=>e.sid!==beforeSid);for(let i=h.length-1;i>=0;i--){const x=h[i].sets[setIdx]||h[i].sets[0];if(x)return x}return null}
-function choose(S,t,lo,hi,step,L0){
+function choose(S,t,lo,hi,step,L0,mx=1e9){
  const repsAt=L=>Math.floor((S/L-1)/.025-t+1e-6);
  let L=L0,r=repsAt(L),g=0;
- while(r>hi&&g++<20){L+=step;r=repsAt(L)}
+ L=Math.min(L,mx);r=repsAt(L);while(r>hi&&L+step<=mx&&g++<20){L+=step;r=repsAt(L)}
  while(r<lo&&L-step>0&&g++<40){L-=step;r=repsAt(L)}
- return{load:Math.round(L*10)/10,reps:Math.max(lo,Math.min(hi,r)),rir:t}}
+ return{load:Math.round(L*10)/10,reps:Math.max(lo,Math.min(L+step>mx?hi+4:hi,r)),rir:t}}
 function prescribe(sess,slotIdx,setIdx){
  const slot=slotAt(sess,slotIdx),ex=exOf(slot,sess.gym),key=ex+'@'+sess.gym;
- const t=slot.rir[setIdx]??slot.rir[slot.rir.length-1];const[lo,hi]=slot.range;const step=stepOf(key);
+ const t=slot.rir[setIdx]??slot.rir[slot.rir.length-1];const[lo,hi]=slot.range;const step=stepOf(key),mx=EX[ex].eq==='db'?DBMAX[sess.gym]:1e9;
  const todayLog=(sess.log?.[sess.tpl+':'+slotIdx]||[]);
  const prior=slot.sides?(setIdx>1?todayLog[setIdx-2]:null):setIdx>0?todayLog[setIdx-1]:null;
  const last=prevEntry(key,setIdx,sess.id);
- if(prior){const S0=strength(prior.load,prior.reps,prior.rir)*.97;return{...choose(S0,t,lo,hi,step,prior.load),why:'From your last set'}}
+ if(prior){const S0=strength(prior.load,prior.reps,prior.rir)*.97;return{...choose(S0,t,lo,hi,step,prior.load,mx),why:'From your last set'}}
  const bk=blkOf(sess),ph=bk.gen?phase(bk,sess.micro||1):{};
- if(last){const S0=strength(last.load,last.reps,last.rir)*(ph.acc?1:ph.del?.9:1.025);const p=choose(S0,t,lo,hi,step,last.load);
+ if(last){const S0=strength(last.load,last.reps,last.rir)*(ph.acc?1:ph.del?.9:1.025);const p=choose(S0,t,lo,hi,step,last.load,mx);
   if(ph.acc||ph.del)return{...p,why:ph.acc?'Easy week: no push':'Deload: lighter',last};
   let why=p.load>last.load?'Top of range hit: add weight':p.load<last.load?'Lighter to stay in range':'Same weight, beat last time';
   if(t<last.rir&&p.load===last.load)why='Harder RIR target this week';

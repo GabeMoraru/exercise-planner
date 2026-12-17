@@ -123,8 +123,7 @@ canvas{width:100%;height:100%;object-fit:contain;filter:drop-shadow(3px 13px 8px
 [role=switch][aria-checked=true] i{left:24px}
 .tools{margin:24px 0 18px}
 .tools>*{flex:1}
-.tools>.text{flex:none}
-.fam{display:flex;flex-wrap:wrap;gap:6px 14px}.fam span{display:inline-flex;align-items:center;gap:4px}#visitForm .pair{margin-bottom:14px}
+#visitForm .pair{margin-bottom:14px}
 .pair,.choices,.steps,.fields{display:flex;gap:8px}
 .pair button,.choices button,.round,#rest button,.nextBar button:last-child{background:var(--raised);border-radius:14px;font-size:15px}
 .pair button,.choices button{flex:1;min-width:0;min-height:46px}
@@ -1875,7 +1874,7 @@ function exGyms(ex){const gs=stations().filter(([,o])=>o.ex===ex).map(([k,o])=>(
  return gs.sort((a,b)=>isVisit(a.g)-isVisit(b.g)||(b.h.at(-1)?.date||'').localeCompare(a.h.at(-1)?.date||''))}
 function vLibrary(){
  v.innerHTML=`<h1>${tabs.hist}</h1>
- <div class="tools"><label class="search">${icon('search')}<input id="query" autocomplete="off" type="search" placeholder="Find an exercise…" aria-label="Find an exercise" value="${esc(query)}"></label><button class="text" id="fams">${icon('layer',17)}Families</button></div>
+ <div class="tools"><label class="search">${icon('search')}<input id="query" autocomplete="off" type="search" placeholder="Find an exercise…" aria-label="Find an exercise" value="${esc(query)}"></label></div>
  <div id="matches" class="surface"></div>`;
  function populate(){
   const q=query.toLowerCase().trim(),seen=new Set();
@@ -1889,18 +1888,7 @@ function vLibrary(){
   $('matches').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>exSheet(b.dataset.x))
  }
  populate();
- $('query').oninput=e=>{query=e.target.value;populate()};$('fams').onclick=famSheet
-}
-/* Families: read-only. Each role's substitutes, best first, with the gyms that can do each one,
- and where this block's workouts differ by gym. The order is set by the block planner, not edited here. */
-const ROLEN={chest:'Chest',rowH:'Row',vert:'Vertical pull',traps:'Traps',side:'Side delts',delt2:'Rear or front delts',tri:'Triceps',bi:'Biceps',fore:'Forearms',
- calves:'Calves',quadI:'Quad isolation',hams:'Hamstrings',quadC:'Quad compound',add:'Adductors',abs:'Abs',wrist:'Wrist',neck:'Neck'};
-function famSheet(){
- const b=curBlock(),G=gyms(),V=G.map(g=>verOf(b,g.id)),exN=x=>esc(names[x]||EX[x]?.n||'None');
- const diff=G.length>1?ORDER.map(d=>{const rows=V[0][d].map((_,i)=>i).filter(i=>V.some(v=>v[d][i]!==V[0][d][i]));
-  return rows.length?`<h3 class="cueHead">${TPL[d].name}</h3>`+rows.map(i=>`<p class="note fam">${G.map((g,j)=>`<span>${icon(g.ic,15)}${exN(V[j][d][i])}</span>`).join('')}</p>`).join(''):''}).join(''):'';
- sheet('Families',`${diff?`<p class="note">${esc(b.name)}: where your gyms differ</p>${diff}`:''}
- ${Object.values(ROLES).flat().map(r=>`<h3 class="cueHead">${ROLEN[r]||r}</h3><p class="note fam">${(ROLEX[r]||[]).filter(x=>EX[x]).map(x=>`<span>${exN(x)}${G.filter(g=>avail(x,g)).map(g=>icon(g.ic,13)).join('')}</span>`).join('')}</p>`).join('')}`)
+ $('query').oninput=e=>{query=e.target.value;populate()}
 }
 function exSheet(ex,g){
  const e=EX[ex],gs=exGyms(ex),cur=gs.find(x=>x.g===g)||gs[0];

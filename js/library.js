@@ -3,6 +3,8 @@ let hg='',query='',muscleFilter='';
 // field keys stay as saved; labels are display only
 const SETUPL={Seat:'Seat height',Cable:'Cable height',Back:'Back pad',Pad:'Leg or arm pad'};
 const setupText=k=>Object.entries(st.cfg.setup[k]||{}).filter(([,v])=>v).map(([a,b])=>(SETUPL[a]||a)+' '+b).join(' · ');
+// saved setup values shown on the exercise card; empty when nothing is set
+const setupVals=k=>{const e=Object.entries(st.cfg.setup[k]||{}).filter(([,v])=>v);return e.length?`<dl class="setupVals">${e.map(([a,b])=>`<div><dt>${esc(SETUPL[a]||a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>`:''};
 // gyms an exercise is planned or logged at, most recently trained first
 function exGyms(ex){const gs=stations().filter(([,o])=>o.ex===ex).map(([k,o])=>({k,g:o.g,h:exHistory(k)}));
  return gs.sort((a,b)=>isVisit(a.g)-isVisit(b.g)||(b.h.at(-1)?.date||'').localeCompare(a.h.at(-1)?.date||''))}
@@ -44,16 +46,17 @@ function exSheet(ex,g){
  sheet(e.n,`<p class="note">${esc(HOW[ex]?.w||e.m)} · Tempo ${e.tempo}</p>${demoPlayer(ex)}
  ${cueList(HOW[ex]?.s,'Setup')}${cueList(HOW[ex]?.d,'Do')}
  ${gs.length>1?`<div class="pair exGym">${gs.map(x=>`<button data-xg="${x.g}" aria-pressed="${x===cur}">${icon(gymIcon(x.g),18)}${gymName(x.g)}${isVisit(x.g)?' '+shortDate(x.g.slice(2)):''}</button>`).join('')}</div>`:`<p class="note">${gymName(cur?.g)}</p>`}
- <button class="row setupRow" id="exSetup">${icon('gear')}<span class="name">Machine setup<small>${esc(setupText(k)||'Not set')} · +${stepOf(k)} lb steps</small></span>${icon('right',17)}</button>
- ${trend(exHistory(k))}
- ${h.length?`<table><thead><tr><th>Date</th><th>lb × reps @ RIR</th><th>Est. lb</th></tr></thead><tbody>
- ${h.map(x=>`<tr><td>${shortDate(x.date)}${x.base?'<small>Before app</small>':''}</td>
- <td>${x.sets.map(s=>esc(rx(s))).join('<br>')}</td><td>${Math.round(strength(x.sets[0].load,x.sets[0].reps,x.sets[0].rir))}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Your first logged set will appear here.</p>'}`);
+ ${setupRow(k)}
+ ${trend(exHistory(k))}${histTable(h)}`);
  demoStart();
  $('exSetup').onclick=()=>setupSheet(k,back);
  panel.querySelectorAll('[data-xg]').forEach(b=>b.onclick=()=>exSheet(ex,b.dataset.xg))
 }
-const histSheet=k=>{const[ex,g]=k.split('@');exSheet(ex,g)};
+const setupRow=k=>`<button class="row setupRow" id="exSetup">${icon('gear')}<span class="name">Machine setup<small>${setupText(k)?'Edit':'Not set'} · +${stepOf(k)} lb steps</small></span>${icon('right',17)}</button>${setupVals(k)}`;
+// newest first; pass a slice to show only recent sessions
+const histTable=h=>h.length?`<table><thead><tr><th>Date</th><th>lb × reps @ RIR</th><th>Est. lb</th></tr></thead><tbody>
+ ${h.map(x=>`<tr><td>${shortDate(x.date)}${x.base?'<small>Before app</small>':''}</td>
+ <td>${x.sets.map(s=>esc(rx(s))).join('<br>')}</td><td>${Math.round(strength(x.sets[0].load,x.sets[0].reps,x.sets[0].rir))}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Your first logged set will appear here.</p>';
 function trend(h){
  if(h.length<2)return '';
  const pts=sparkPts(h,300,80),last=h.at(-1),x=last.sets[0];

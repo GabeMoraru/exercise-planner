@@ -74,7 +74,7 @@ function syncWidget(s){
 }
 function bindRows(el,s){
  formView.previews(el);
- el.querySelectorAll('[data-ex]').forEach(btn=>btn.onclick=()=>{
+ el.querySelectorAll('[data-ex]').forEach(btn=>btn.onclick=function show(){
   const i=+btn.dataset.ex,sl=slotAt(s,i),ex=exAt(s,i),e=EX[ex],key=ex+'@'+s.gym;
   sheet(e.n,`<p class="note">${e.m} · ${gymName(s.gym)} · ${sl.range.join('–')} reps</p>${demoPlayer(ex)}
   <div class="meta">${icon('clock',17)} ${timeLabel(sl.rest)} rest <span>Tempo ${e.tempo}</span></div>
@@ -82,8 +82,8 @@ function bindRows(el,s){
    const entry=s.log[s.tpl+':'+i]?.[k],p=entry||prescribe(s,i,k);
    return `<div class="target"><strong>${setName(sl,k)}${entry?' ✓':''}</strong><b>${p.load==null?'Choose load':fmtL(p.load)+' lb'} × ${p.reps} · ${rirLabel(p.rir)} RIR</b></div><p class="note">${entry?'Logged':esc(p.why)}</p>`
   }).join('')}
-  <div class="pair"><button id="review">History</button><button id="setup">Machine setup</button></div>`);
-  demoStart();$('review').onclick=()=>histSheet(key);$('setup').onclick=()=>setupSheet(key)
+  ${setupRow(key)}${trend(exHistory(key))}${histTable(exHistory(key).slice().reverse())}`);
+  demoStart();$('exSetup').onclick=()=>setupSheet(key,show)
  })
 }
 function vToday(){

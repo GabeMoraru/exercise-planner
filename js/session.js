@@ -51,7 +51,7 @@ function renderSess(){
  <div class="exerciseHead">${muscle(e.g,e.delt)}<div><small>${sx.i+1} / ${slots.length} · ${e.m}</small><h1>${e.n}</h1></div></div>
  <div class="meta"><button id="setup">${icon('gear',17)} Setup</button><button id="gym">${icon('pin',16)} ${gymName(s.gym)}</button><button id="more">${icon('clock',16)} ${timeLabel(sl.rest)} ${icon('down',15)}</button></div>
  ${DEMO[ex]?`<button class="text cueLine" id="form">${formView.thumbnail(ex,true)}<span><strong>${icon('play',12)} Exercise form</strong>${esc(HOW[ex]?.s[0]||'How to do it')}</span>${icon('right',17)}</button>`:''}
- ${setupText(key)?'<p class="note">'+esc(setupText(key))+'</p>':''}
+ ${setupVals(key)}
  ${e.uni&&!sl.sides?'<p class="note">Train both sides. Log the weaker side.</p>':''}
  <div class="surface logger">
  <div class="pair setTabs">${Array.from({length:sl.sets},(_,j)=>`<button data-set="${j}" aria-pressed="${j===k}">${lg[j]?icon('check',16):''}${setName(sl,j)}</button>`).join('')}</div>
@@ -61,6 +61,7 @@ function renderSess(){
  <div class="hint">Reps in reserve</div>
  <div class="choices" id="rir">${RIRS.map(r=>`<button data-rir="${r.v}" aria-label="RIR ${r.l}" aria-pressed="${rv===r.v}" class="${p.rir===r.v?'goal':''}">${r.l}</button>`).join('')}</div>
  <button class="primary" id="log">${icon('check')}${done?'Update set':'Log set'}</button></div></div>
+ ${(h=>h.length?`<section class="recent"><div class="hint">History</div>${histTable(h)}</section>`:'')(exHistory(key).filter(x=>x.sid!==s.id).slice(-3).reverse())}
  <div class="nextBar"><button class="round" id="prev" aria-label="Previous exercise" ${sx.i===0?'disabled':''}>${icon('left')}</button>
  <button class="text" id="list">${icon('list',18)}${count}/${total} sets</button>
  <button id="next">${all?'Finish':last?'Unlogged':'Next'} ${icon('right',17)}</button></div>
@@ -81,9 +82,7 @@ function renderSess(){
  $('target').onclick=$('more').onclick=()=>{
   sheet(e.n,`<p class="note">${sl.range.join('–')} reps · Tempo ${e.tempo} · ${timeLabel(sl.rest)} rest</p>
    <div class="target">Target <strong>${rx(p)} RIR</strong></div><p class="note">${esc(p.why)}</p>
-   ${prev?'<div class="target">Previous <strong>'+rx(prev)+' RIR</strong></div>':''}
-   <button class="primary" id="review">View history</button>`);
-  $('review').onclick=()=>histSheet(key)
+   ${prev?'<div class="target">Previous <strong>'+rx(prev)+' RIR</strong></div>':''}`)
  };
  $('prev').onclick=()=>move(sx.i-1);
  $('next').onclick=()=>all?finish(s):move(last?slots.findIndex(x=>logged(s,x.i)<x.sl.sets):sx.i+1);

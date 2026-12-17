@@ -53,9 +53,9 @@ function renderSess(){
  <button id="jump">${TT(s)[s.tpl].name} ${icon('down',16)}</button><button class="text" id="finish">Finish</button></header>
  <div class="track">${pages.map((q,n)=>{const a=q.reduce((t,x)=>t+logged(s,x.i),0),z=q.reduce((t,x)=>t+x.sl.sets,0);return `<i class="${n===sx.i?'on':''} ${a>=z?'ok':''}"><span style="width:${100*a/z}%"></span></i>`}).join('')}</div>
  <article id="exercise">
- ${pair?`<div class="ssHead"><div class="hint">${icon('link',15)}Superset · no rest between · ${timeLabel(pageRest(pg))} rest after both</div>
- ${pg.map((x,n)=>`<button class="ssEx" data-pick="${n}" aria-pressed="${n===ei}"><b>${'AB'[n]}</b><span>${esc(names[x.ex]||EX[x.ex].n)}<small>${logged(s,x.i)}/${x.sl.sets} sets</small></span></button>`).join('')}</div>`:''}
- <div class="exerciseHead" id="exHead" data-ex="${ex}">${muscle(e.g,e.delt)}<div><h1>${pair?`<span class="ssLetter">${'AB'[ei]}</span>`:''}${e.n}</h1><div class="meta">${e.m} · ${gymName(s.gym)}${pair?'':` · ${timeLabel(sl.rest)} rest`}</div></div></div>
+ ${pair?`<div class="ssHead" id="exHead" data-ex="${ex}"><div class="ssTop">${icon('link',15)}<b>Superset</b><span>${timeLabel(pageRest(pg))} rest after both</span></div>
+ ${ssPicker(pg,ei,x=>esc(EX[x.ex].m),x=>`<span class="ssCount${logged(s,x.i)>=x.sl.sets?' ok':''}">${logged(s,x.i)>=x.sl.sets?icon('check',14):''}${logged(s,x.i)}/${x.sl.sets}</span>`)}</div>`
+ :`<div class="exerciseHead" id="exHead" data-ex="${ex}">${muscle(e.g,e.delt)}<div><h1>${e.n}</h1><div class="meta">${e.m} · ${gymName(s.gym)} · ${timeLabel(sl.rest)} rest</div></div></div>`}
  ${e.uni&&!sl.sides?'<p class="note">Train both sides. Log the weaker side.</p>':''}
  <div class="surface logger">
  <div class="pair setTabs${pair?' ss':''}">${seq.map((x,j)=>`<button data-set="${j}" data-e="${x.e}" aria-pressed="${j===pos}">${isLogged(x)?icon('check',16):''}${tabName(x)}</button>`).join('')}</div>
@@ -76,12 +76,12 @@ function renderSess(){
   if(n<0||n>=pages.length)return;
   const dir=n-sx.i,swap=!dir&&j!=null&&seq[j]?.e!==ei;sx.i=n;sx.k=j;renderSess();buzz(5);
   if(dir){v.scrollTop=0;scrollTo(0,0)}
-  motion($(dir?'exercise':swap?'exHead':'entry'),[{opacity:.25,transform:dir?`translateX(${Math.sign(dir)*38}px) rotateY(${-7*Math.sign(dir)}deg)`:'translateY(8px)'},{opacity:1,transform:'none'}])
+  motion($(dir?'exercise':swap&&!pair?'exHead':'entry'),[{opacity:.25,transform:dir?`translateX(${Math.sign(dir)*38}px) rotateY(${-7*Math.sign(dir)}deg)`:'translateY(8px)'},{opacity:1,transform:'none'}])
  }
  $('back').onclick=()=>goTo('today');
  $('exSetup').onclick=()=>setupSheet(key);if($('form'))$('form').onclick=()=>demoSheet(ex);
  $('jump').onclick=$('list').onclick=()=>{
-  sheet(TT(s)[s.tpl].name,pages.map((q,n)=>`<button class="row${q.length>1?' ssRow':''}" data-jump="${n}" aria-current="${n===sx.i}"><span class="name">${q.map((x,m)=>(q.length>1?'AB'[m]+' · ':'')+esc(names[x.ex]||EX[x.ex].n)).join('<br>')}${q.length>1?'<small>Superset</small>':''}</span><small>${q.reduce((t,x)=>t+logged(s,x.i),0)}/${q.reduce((t,x)=>t+x.sl.sets,0)}</small>${icon('right',16)}</button>`).join(''));
+  sheet(TT(s)[s.tpl].name,pages.map((q,n)=>`<button class="row${q.length>1?' ssRow':''}" data-jump="${n}" aria-current="${n===sx.i}"><span class="name">${q.map((x,m)=>(m?'<i>+</i>':'')+shortName(x.ex)).join('<br>')}${q.length>1?'<small><em>Superset</em>no rest between</small>':''}</span><small>${q.reduce((t,x)=>t+logged(s,x.i),0)}/${q.reduce((t,x)=>t+x.sl.sets,0)}</small>${icon('right',16)}</button>`).join(''));
   panel.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{closeSheet();move(+b.dataset.jump)})
  };
  $('prev').onclick=()=>move(sx.i-1);

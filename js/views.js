@@ -51,13 +51,19 @@ const names={
  pulldown:'Wide-grip lat pulldown',revcurl:'EZ-bar reverse curl',pecfly:'Pec fly machine',
  toepress:'Single-leg toe press',curlS:'Seated leg curl',neck:'Lying neck curl'
 };
+// hyphenated words never split across lines ("T-bar" stays whole)
+const shortName=(ex,plain)=>{const n=esc(names[ex]||EX[ex].n);return plain?n:n.replace(/\S+-\S+/g,'<span class="nw">$&</span>')};
 function exerciseRows(s){
- const row=({sl,i,ex},tag='')=>{
-  const e=EX[ex],n=logged(s,i),done=n>=sl.sets;
-  const p=prescribe(s,i,Math.min(n,sl.sets-1));
-  return `<button class="row" data-ex="${i}">${formView.thumbnail(ex)}<span class="name">${tag}${esc(names[ex]||e.n)}<small>${sl.sets} set${sl.sets===1?'':'s'} <span>·</span> ${sl.range.join('–')} reps</small></span><b class="load">${done?icon('check'):p.load==null?'Set load':fmtL(p.load)+' <small>lb</small>'}</b>${icon('right',17)}</button>`};
- // a superset pair sits in one bracket, A then B, with no rest between
- return pagesOf(s).map(pg=>pg.length>1?`<div class="superset" data-ss="${pg[0].i}"><div class="ssTag">${icon('link',14)}Superset · no rest between</div>${pg.map((x,n)=>row(x,`<b class="ssLetter">${'AB'[n]}</b>`)).join('')}</div>`:row(pg[0])).join('')
+ const load=({sl,i})=>{const p=prescribe(s,i,Math.min(logged(s,i),sl.sets-1));
+  return logged(s,i)>=sl.sets?icon('check'):p.load==null?'Set load':fmtL(p.load)+' <small>lb</small>'};
+ const sets=sl=>`${sl.sets} set${sl.sets===1?'':'s'}`;
+ const row=x=>`<button class="row" data-ex="${x.i}">${formView.thumbnail(x.ex)}<span class="name">${shortName(x.ex)}<small>${sets(x.sl)} <span>·</span> ${x.sl.range.join('–')} reps</small></span><b class="load">${load(x)}</b>${icon('right',17)}</button>`;
+ // a superset is one card: both exercises, done back to back, one tap
+ const pair=pg=>{const [a,b]=pg,same=a.sl.range.join()===b.sl.range.join();
+  return `<button class="row ssCard" data-ex="${a.i}" aria-label="Superset: ${shortName(a.ex,1)}, then ${shortName(b.ex,1)}"><span class="ssThumbs">${pg.map(x=>formView.thumbnail(x.ex)).join('')}<i>${icon('link',12)}</i></span>
+  <span class="ssBody">${pg.map((x,n)=>`<span class="ssName">${n?'<i>+</i>':''}${shortName(x.ex)}</span><b class="load">${load(x)}</b>`).join('')}
+  <small><em>Superset</em><span class="nw">${a.sl.sets===b.sl.sets?sets(a.sl):a.sl.sets+' + '+b.sl.sets+' sets'}${same?' · '+a.sl.range.join('–')+' reps':''}</span></small></span>${icon('right',17)}</button>`};
+ return pagesOf(s).map(pg=>pg.length>1?pair(pg):row(pg[0])).join('')
 }
 // The iPhone widget reads this doc (copied nightly): the schedule as the app plans it, and the next session's first-set targets.
 let lastWidget='';
@@ -73,18 +79,35 @@ function syncWidget(s){
  if(j===lastWidget)return;lastWidget=j;
  db.doc(col+'/widget').set({...d,at:new Date().toISOString()}).catch(()=>{lastWidget=''})
 }
-function bindRows(el,s){
- formView.previews(el);
- el.querySelectorAll('[data-ex]').forEach(btn=>btn.onclick=function show(){
-  const i=+btn.dataset.ex,sl=slotAt(s,i),ex=exAt(s,i),e=EX[ex],key=ex+'@'+s.gym;
-  const pg=pagesOf(s).find(q=>q.some(x=>x.i===i)),mate=pg?.length>1&&pg.find(x=>x.i!==i);
-  sheet(e.n,`<p class="note">${e.m} · ${gymName(s.gym)} · ${mate?`Superset ${pg[0].i===i?'before':'after'} ${esc(names[mate.ex]||EX[mate.ex].n)}, ${timeLabel(pageRest(pg))} rest after both`:timeLabel(sl.rest)+' rest'}</p>
-  ${Array.from({length:sl.sets},(_,k)=>{
+// the A/B switch of a superset card: each exercise with its muscles, the pick sliding between them
+const ssPicker=(pg,on,meta,side='')=>`<div class="ssPick" role="group" aria-label="Superset exercises">${pg.map((x,n)=>{const e=EX[x.ex];
+ return `${n?`<span class="ssGap" aria-hidden="true">${icon('down',13)}No rest</span>`:''}<button class="ssEx" data-pick="${n}" aria-pressed="${n===on}"><span class="ssMus">${muscle(e.g,e.delt)}<b>${'AB'[n]}</b></span><span class="ssTxt">${esc(e.n)}<small>${meta(x)}</small></span>${side&&side(x)}</button>`}).join('')}</div>`;
+function slotDetail(s,i){
+ const sl=slotAt(s,i),ex=exAt(s,i),key=ex+'@'+s.gym;
+ return `${Array.from({length:sl.sets},(_,k)=>{
    const entry=s.log[s.tpl+':'+i]?.[k],p=entry||prescribe(s,i,k);
    return `<div class="target"><strong>${setName(sl,k)}${entry?' ✓':''}</strong><b>${p.load==null?'Choose load':fmtL(p.load)+' lb'} × ${p.reps} · ${rirLabel(p.rir)} RIR</b></div>`
   }).join('')}
-  ${histBox(exHistory(key).slice().reverse())}${setupRow(key)}${demoPlayer(ex)}`);
-  demoStart();$('exSetup').onclick=()=>setupSheet(key,show)
+  ${histBox(exHistory(key).slice().reverse())}${setupRow(key)}${demoPlayer(ex)}`
+}
+function bindRows(el,s){
+ formView.previews(el);
+ el.querySelectorAll('[data-ex]').forEach(btn=>btn.onclick=function show(_,on=0){
+  const i=+btn.dataset.ex,pg=pagesOf(s).find(q=>q.some(x=>x.i===i));
+  const bind=j=>{demoStart();$('exSetup').onclick=()=>setupSheet(exAt(s,j)+'@'+s.gym,()=>show(0,pg.findIndex(x=>x.i===j)))};
+  if(!pg||pg.length<2){
+   const e=EX[exAt(s,i)];
+   sheet(e.n,`<p class="note">${e.m} · ${gymName(s.gym)} · ${timeLabel(slotAt(s,i).rest)} rest</p>${slotDetail(s,i)}`);return bind(i)
+  }
+  // a superset opens as one sheet; A and B switch in place
+  sheet('Superset',`<p class="note">${gymName(s.gym)} · no rest between · ${timeLabel(pageRest(pg))} rest after both</p>
+  ${ssPicker(pg,on,x=>`${x.sl.sets} set${x.sl.sets===1?'':'s'} · ${x.sl.range.join('–')} reps`)}<div id="ssDetail">${slotDetail(s,pg[on].i)}</div>`);
+  bind(pg[on].i);
+  panel.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>{
+   const n=+b.dataset.pick;if(b.getAttribute('aria-pressed')==='true')return;
+   panel.querySelectorAll('[data-pick]').forEach(x=>x.setAttribute('aria-pressed',x===b));buzz(6);$('ssDetail').innerHTML=slotDetail(s,pg[n].i);bind(pg[n].i);
+   motion($('ssDetail'),[{opacity:0,transform:`translateX(${n?22:-22}px)`},{opacity:1,transform:'none'}],300)
+  })
  })
 }
 function vToday(){

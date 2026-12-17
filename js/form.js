@@ -609,7 +609,7 @@ const formView=(()=>{
   }
   let scene=resize(pixelWidth(canvas.clientWidth)),slowFrames=0,limited=false;
   const main=el.querySelector('.dmMain'),view=el.querySelector('.dmView'),guides=el.querySelector('.dmGuides'),
-   orbit=el.querySelector('.dmOrbit span'),{period,phase}=cadence(key);
+   {period,phase}=cadence(key);
   const playback=el.querySelector('.playback'),cycle=el.querySelector('.repCycle i');
   let playing=!reduce.matches;
   function setPlayback(on){
@@ -639,7 +639,6 @@ const formView=(()=>{
     const alt=preset===1&&!flight;
     draw=scene(angle,alt,show,!flight&&preset!==-1);
     el.querySelector('.dmPath').textContent=names[alt&&d.alt&&d.move==='press'?'E':d.path]+' path';
-    orbit.textContent=preset===-1?Math.round((angle[0]%360+360)%360)%360+'° · '+Math.round(angle[1])+'°':'Drag to rotate';
     dirty=false;prev=null
    }
    if(x!==prev){

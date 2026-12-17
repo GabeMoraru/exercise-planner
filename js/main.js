@@ -11,10 +11,14 @@ window.claude?.hot?.ready?window.claude.hot.ready(resume):0;
  if(!db||!user)throw 0;uid=await user.id();col='data/users/'+uid;
  const timer=setTimeout(()=>{toast('Working from this device for now');ready()},10000);
  db.collection(col).onSnapshot(q=>{clearTimeout(timer);if(q.metadata?.fromCache&&!q.docs.length)return;
-  let hasCfg=false;
+  let hasCfg=false;const was=canon([st.cfg,st.sess]);
   q.docs.forEach(d=>{const v=d.data();if(d.id==='widget')return;if(d.id==='cfg'){hasCfg=true;st.cfg=norm(JSON.parse(JSON.stringify(v)))}else if(!(view==='sess'&&d.id===sx.id))st.sess[d.id]=JSON.parse(JSON.stringify(v))});
   // a setup made on this device before the first sync
   if(!hasCfg&&!q.metadata?.fromCache&&st.cfg.gyms)saveCfg();
-  _bc=null;saveLocal();pending=false;if(view!=='sess'&&!panel.open)render()},e=>{clearTimeout(timer);toast('Sync paused; saving on this device');ready()});
+  // our own save comes back as a snapshot; redrawing then would cut off the tap's animation
+  const same=!pending&&canon([st.cfg,st.sess])===was;
+  _bc=null;saveLocal();pending=false;if(view!=='sess'&&!panel.open&&!same)render()},e=>{clearTimeout(timer);toast('Sync paused; saving on this device');ready()});
 }catch(e){ready()}})();
+// JSON with sorted keys, so a synced copy compares equal to the local one
+function canon(x){return JSON.stringify(x,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0)):v)}
 function ready(){if(pending){pending=false;render()}}

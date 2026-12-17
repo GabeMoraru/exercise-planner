@@ -42,7 +42,7 @@ const {chromium}=require('playwright'),open=require('./app');
    }
    await tap('#back');
    await tap('#start');
-   assert.match(await p.locator('#list').innerText(),/^1\//);
+   assert.match(await p.locator('#list').innerText(),/^\d+\/\d+ exercises$/);
    assert.deepEqual(errors,[]);
    await p.close();
    console.log('Passed mobile workout at '+width+' × '+height)

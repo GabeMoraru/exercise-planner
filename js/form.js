@@ -455,7 +455,8 @@ const formView=(()=>{
     if(x<width/2+5||x>395-width/2)x=p[0]-side*(width/2+21);
     x=Math.max(width/2+6,Math.min(394-width/2,x));
     let y=Math.max(15,Math.min(h/px-16,p[1]+dy));
-    if(grip&&(insetRight?x+width/2>291:x-width/2<109))y=Math.min(y,h/px-121);
+    if(grip&&(insetRight?x+width/2>291:x-width/2<109))
+     y=insetTop?Math.max(y,121):Math.min(y,h/px-121);
     line([p,[x,y]],color,1.25);
     ctx.fillStyle='#141622f5';ctx.beginPath();ctx.roundRect(x-width/2,y-12,width,24,7);ctx.fill();
     ctx.strokeStyle=color+'61';ctx.lineWidth=1;ctx.stroke();
@@ -495,9 +496,11 @@ const formView=(()=>{
       line([at(p,v,11),at(at(p,v,11),r,11),at(p,r,11)],mint,1.7)
      }
     }
-    line(pathPts,'#0b091ec9',5);line(pathPts,'#cec1ffcc',2,[3,4]);
+    // Fixed trajectory, range markers and a solid trace of the current range.
+    line(pathPts,'#100e23ad',6);line(pathPts,'#e2d9ffda',2,[2,5]);
+    for(let k=4;k<pathPts.length-1;k+=4)ring(pathPts[k],1.25,'#e2d9ff','#e2d9ff');
     const current=screen(m[flare&&move==='press'?'E':path]);
-    line([...pathPts.slice(0,1+Math.floor(u*(pathPts.length-1))),current],violet,2.7);
+    line([...pathPts.slice(0,1+Math.floor(u*(pathPts.length-1))),current],'#ac8aff',3.4);
     const i=Math.floor(pathPts.length*.64),tip=pathPts[i],v=unit(sub(tip,pathPts[i-Math.ceil(i/8)]).slice(0,2)),r=[-v[1],v[0]];
     line([at(at(tip,v,-6),r,4),tip,at(at(tip,v,-6),r,-4)],violet,2.5);
     ring(a,3.2,violet);ring(b,4,violet,violet);
@@ -505,12 +508,30 @@ const formView=(()=>{
     const bottom=move==='press'&&d.bench!=null&&key!=='incline',point=bottom?a:b;
     if(!flare)label(point,stop,violet,point[0]<200?-1:1,move==='front'&&detail?-68:move==='raise'&&detail?-47:point[1]<150?-17:17);
     const pivot=screen(m[axis]);
-    ring(pivot,m.delt?4.4:6.3,mint);ring(pivot,1.4,mint,mint);
+    ring(pivot,10,'#81ffe066','#18243adb');ring(pivot,6,mint);ring(pivot,1.6,mint,mint);
     ctx.restore()
    }
    // A close-up of the working hand shows the grip: thumb direction and back of the hand.
    const grip=guides&&detail&&!hand&&!lower&&!['neck','crunch'].includes(move)&&key!=='latM';
-   const insetRight=grip&&[...tracks.flat(),...start.anchors.map(screen)].some(([x,y])=>x<114&&y>h/px-114);
+   const gripName=key==='dbcurl'?'Rotate up':({sup:'Underhand',neu:'Neutral',up:'Thumb up',down:'Palm down',fwd:'Thumb fwd'})[d.grip]||'Overhand';
+   // Pick a stable corner for the entire rep, including both alternating arms.
+   let insetRight=false,insetTop=false;
+   if(grip){
+    const avoid=[...tracks.flat(),...start.anchors.map(screen)];
+    for(const m of samples){
+     avoid.push(screen(m.N),screen(m.C));
+     for(const l of m.limbs)if(!l.off||swapped)avoid.push(screen(l.E),screen(l.G),screen(l.S))
+    }
+    let best=Infinity;
+    for(const top of [false,true])for(const right of [false,true]){
+     let cost=top?1:0;
+     for(const [x,y] of avoid){
+      const dx=right?400-x:x,dy=top?y:h/px-y;
+      cost+=Math.max(0,132-Math.max(dx,dy))
+     }
+     if(cost<best){best=cost;insetRight=right;insetTop=top}
+    }
+   }
    if(grip&&!inset){
     const c=document.createElement('canvas');c.width=c.height=Math.round(w*.234);
     inset=[c,camera(c,key,true)(d.gripView||[0,12])]
@@ -522,9 +543,12 @@ const formView=(()=>{
     for(const item of m.gear)if(!hand||!item[6])g.tube(...item);
     g.finish();
     if(grip){
-     const [c,draw]=inset,sz=c.width,x=insetRight?w-sz-10*px:10*px,y=h-sz-10*px;draw(u,swap,m);
+     const [c,draw]=inset,sz=c.width,x=insetRight?w-sz-10*px:10*px,y=insetTop?10*px:h-sz-10*px;draw(u,swap,m);
      ctx.save();ctx.beginPath();ctx.roundRect(x,y,sz,sz,12*px);ctx.fillStyle='#1b1c2b';ctx.fill();ctx.clip();
-     ctx.drawImage(c,x,y);ctx.restore();
+     ctx.drawImage(c,x,y);
+     ctx.fillStyle='#101423e8';ctx.fillRect(x,y+sz-21*px,sz,21*px);
+     ctx.fillStyle='#f4f1ff';ctx.font='600 '+13*px+'px system-ui';ctx.textAlign='center';
+     ctx.fillText(gripName,x+sz/2,y+sz-6*px);ctx.restore();
      ctx.beginPath();ctx.roundRect(x,y,sz,sz,12*px);ctx.strokeStyle='#c4b2ff55';ctx.lineWidth=1.5*px;ctx.stroke()
     }
     if(guides)overlay(m,swap,u)
@@ -552,16 +576,18 @@ const formView=(()=>{
     <canvas width="800" height="680" tabindex="0" role="img" aria-label="${esc(EX[key].n)}. ${d.stop}.${d.cable?' '+d.cable+' pulley.':''} Drag or use arrow keys to rotate. Home resets."></canvas>
    </div>
    <div class="dmOrbit">${icon('orbit',18)}<span>Drag to rotate</span></div>
-   <div class="dmKey"><span class="dmTarget">${target}</span>${other?`<span class="dmTarget dmOther">${other}</span>`:''}<span class="dmAxis">${names[d.axis]}</span><span class="dmPath">${names[d.path]} path</span></div>
-   <div class="dmTempo" aria-hidden="true"><i></i></div>
+   <div class="dmKey"><span class="dmTarget">${target}</span>${other?`<span class="dmTarget dmOther">${other}</span>`:''}<span class="dmAxis">${names[d.axis]} axis</span><span class="dmPath">${names[d.path]} path</span></div>
   </section>`
  }
  function cadence(key){
   const [e,p,c,q]=[...EX[key].tempo].map(Number),lift=c||.9,hold=q||.52,lower=e||1;
-  return {period:lift+hold+lower+(p||.55),phase(time){
-   const t=time-lift-hold,x=time<lift?time/lift:t<0?1:t<lower?1-t/lower:0;
-   return x*x*(3-2*x)
-  }}
+  // Quintic easing brings velocity and acceleration to zero at each stop.
+  const period=lift+hold+lower+(p||.55);
+  function phase(time){
+   const x=time<lift?time/lift:Math.max(0,Math.min(1,1-(time-lift-hold)/lower));
+   return x*x*x*(10+x*(-15+6*x))
+  }
+  return {period,phase}
  }
  let dispose;
  function start(){
@@ -582,8 +608,7 @@ const formView=(()=>{
   }
   let scene=resize(pixelWidth(canvas.clientWidth)),slowFrames=0,limited=false;
   const main=el.querySelector('.dmMain'),view=el.querySelector('.dmView'),guides=el.querySelector('.dmGuides'),
-   orbit=el.querySelector('.dmOrbit span'),progress=el.querySelector('.dmTempo i'),
-   {period,phase}=cadence(key);
+   orbit=el.querySelector('.dmOrbit span'),{period,phase}=cadence(key);
   let time=0,swap=false,show=true,frame,last=performance.now(),draw,prev,visible=true;
   let angle=d.view,preset=0,drag=null,flight=null,dirty=true;
   const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting});
@@ -619,7 +644,6 @@ const formView=(()=>{
      }
     }
    }
-   progress.style.transform='scaleX('+(time/period)+')'
   }
   function tick(now){
    if(!el.isConnected||!panel.open){dispose();return}

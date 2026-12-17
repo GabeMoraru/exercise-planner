@@ -319,8 +319,7 @@ dialog:has(.studio){max-width:min(580px,100%);background:#191920}
 .dmAngles{gap:2px}
 .dmAngles [aria-pressed=true]{color:#e8e0ff;background:#322950}
 .dmTop .dmGuides[aria-pressed=true]{color:var(--violet)}
-.dmStage{position:relative;background:radial-gradient(ellipse at 50% 46%,#38394f 0%,#242637 46%,#161721 85%)}
-.dmStage:before{content:'';position:absolute;inset:0;background:radial-gradient(#e1dfff1c .8px,transparent 1px) center/18px 18px;pointer-events:none}
+.dmStage{position:relative;background:radial-gradient(ellipse at 48% 38%,#36425a,#1b2436 64%,#111723)}
 .dmStage canvas{display:block;width:100%;height:auto;aspect-ratio:20/17;position:relative;touch-action:none;cursor:grab;outline-offset:-4px}
 .dmStage canvas:active{cursor:grabbing}
 .dmOrbit{gap:6px;color:#b7b6cb;font-size:12px;justify-content:center;padding:5px;background:#161721}
@@ -331,8 +330,6 @@ dialog:has(.studio){max-width:min(580px,100%);background:#191920}
 .dmKey .dmAxis:before{width:7px;height:7px;border:2px solid #81ffe0;background:none}
 .dmKey .dmPath:before{width:16px;height:0;border-top:2px dashed var(--violet);border-radius:0;background:none}
 .clean .dmKey span:not(.dmTarget){display:none}
-.dmTempo{height:3px;background:#242332}
-.dmTempo i{display:block;height:100%;transform-origin:left;background:var(--violet)}
 .sheetBody:has(.studio)>.note:first-of-type{margin-bottom:8px}
 .cueHead{font-size:16px;margin:20px 0 8px;font-weight:650}
 .cues{padding:0;margin:0 0 16px;list-style:none;color:#d3d2e0;font-size:15px;line-height:1.45}

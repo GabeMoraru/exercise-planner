@@ -359,6 +359,7 @@ main.setup section{margin-bottom:26px}
 .cd.done{background:var(--mint);color:#0d2a22}
 .cd.off{background:#ff6b6b;color:#2b0b0b}
 .cd.rest{background:#ff6b6b;color:#2b0b0b}
+.cd small{display:flex;align-items:center;gap:2px}
 .cd.dead{background:transparent;color:var(--muted);position:relative;overflow:visible}
 .cd.dead::after{content:'';position:absolute;left:-3px;right:-3px;top:42%;height:2px;background:var(--muted);opacity:.7}
 .cd.free:not(:disabled) small{color:var(--muted)}
@@ -1756,7 +1757,7 @@ function calHTML(p,dead){
  for(let k=0;k<n;k++){const d=add(m,k),done=doneList().find(x=>x.date===d),active=live?.date===d,it=done||(active?live:p.find(x=>x.date===d));
   const st2=it?(done?'done':'lift'):st.cfg.skip[d]?'off':dead(d)?'dead':dayMode(d)==='pref'||st.cfg.on[d]?'free':'rest';
   const fixed=d<t||done||active;
-  cells.push(`<button class="cd ${st2}${d===t?' now':''}" ${fixed?'disabled':''} data-day="${d}" data-w="${it?1:''}" aria-label="${nice(d)}${it?', '+TPL[it.tpl].name:''}"><b>${k+1}</b><small>${it?it.tpl:st2==='off'?'Off':st2==='free'&&d>=t?'Rest':''}</small></button>`)}
+  cells.push(`<button class="cd ${st2}${d===t?' now':''}" ${fixed?'disabled':''} data-day="${d}" data-w="${it?1:''}" aria-label="${nice(d)}${it?', '+TPL[it.tpl].name+', '+gymName(it.gym):''}"><b>${k+1}</b><small>${it?it.tpl+icon(gymIcon(it.gym),10):st2==='off'?'Off':st2==='free'&&d>=t?'Rest':''}</small></button>`)}
  const label=first.toLocaleDateString('en-US',{month:'long',year:'numeric'}),m1=t.slice(0,8)+'01';
  return `<section class="cal">${heading(label,`<span class="calNav"><button class="round" id="calPrev" ${m<=m1?'disabled':''} aria-label="Previous month">${icon('left',18)}</button><button class="round" id="calNext" aria-label="Next month">${icon('right',18)}</button></span>`)}
  <div class="surface"><div class="calHead">${['M','T','W','T','F','S','S'].map(x=>`<span>${x}</span>`).join('')}</div><div class="calGrid">${cells.join('')}</div>

@@ -1331,17 +1331,20 @@ const formView=(()=>{
     block(at(p,Y,-15),at(p,Y,9),2.5,9)
    }
    if(is('incline','convpress','shoulderPress','rowW','row90','kelsoW','preacher','preacherU','revFly','pecfly','uniPecFly')){
-    const fly=has('fly'),row=has('row')||has('shrug'),pre=has('curl'),p=at(G,R,fly?0:11);
+    const flatH=is('revFly'),fly=has('fly'),row=has('row')||has('shrug'),pre=has('curl'),
+     p=flatH?at(G,th,-12):at(G,R,fly?0:11);
     // Pec decks carry a vertical and a horizontal handle: the pec fly grips the vertical one,
     // the reverse fly the horizontal one (palms down).
-    const flatH=is('revFly');
-    disc(G,fly?(flatH?th:Y):X,fly?2.6:1.9,fly?(flatH?9:17):11,fly?trim:steel);
-    if(fly){
-     if(flatH)disc(at(G,Y,-15),Y,1.9,9,steel);
-     else{const q=at(G,Y,15),t=sub(C,G);t[1]=0;bar(q,at(q,unit(t),13),1.7,steel);disc(at(q,unit(t),13),unit(t),2.3,1,trim)}
+    if(flatH){
+     // Each machine arm is an upright post; the horizontal handle sticks out from it
+     // into the hand, and the post's lower sleeve is the vertical handle.
+     bar(at(p,Y,-17),p,2.15,steel);disc(at(p,Y,-9),Y,2.5,7,trim);
+     bar(p,at(G,th,4),1.5,steel);disc(at(G,th,-1),th,2.6,6,trim);disc(at(G,th,5),th,3,.8,trim)
+    }else disc(G,fly?Y:X,fly?2.6:1.9,fly?17:11,fly?trim:steel);
+    if(fly&&!flatH){{const q=at(G,Y,15),t=sub(C,G);t[1]=0;bar(q,at(q,unit(t),13),1.7,steel);disc(at(q,unit(t),13),unit(t),2.3,1,trim)}
     }
     const pv=pivots.find(v=>v[0]===s)?.[1],
-     end=fly?at(G,Y,30):pre?at(E,R,11):row?[s*55,-27,76]:
+     end=fly?at(p,Y,30):pre?at(E,R,11):row?[s*55,-27,76]:
      is('shoulderPress')?[s*54,48,-55]:pv||[s*54,6,74];
     bar(p,end,2.15,steel);
     if(!fly&&!pre)bar(end,at(end,unit(sub(p,end)),Math.min(len(sub(p,end))*.8,row?48:52)),3.5,frame);

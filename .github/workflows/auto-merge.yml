@@ -1,0 +1,47 @@
+# Merges a PR as soon as it is opened, but only if GabeMoraru opened it
+# from a branch in this repo. PRs from anyone else are left alone.
+# pull_request_target runs this file from main, so a PR cannot change it
+# for itself, and no PR code is checked out or run.
+name: Auto-merge
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review]
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  merge:
+    if: >-
+      github.event.pull_request.user.login == 'GabeMoraru' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - name: Syntax-check index.html
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Reads the file without running it, so a broken app never lands on main.
+          gh api "repos/$REPO/contents/index.html?ref=$SHA" -H "Accept: application/vnd.github.raw" > index.html
+          node -e 'const h=require("fs").readFileSync("index.html","utf8");const m=[...h.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(x=>x[1]);require("fs").writeFileSync("app.js",m.join("\n;\n"))'
+          node --check app.js
+      - name: Merge
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          # GitHub needs a moment to work out mergeability; retry a few times.
+          for i in 1 2 3 4 5 6; do
+            if gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$SHA"; then
+              gh api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH" || true
+              exit 0
+            fi
+            sleep $((i * 5))
+          done
+          echo "::error::Could not merge PR #$PR (conflict or not mergeable)"
+          exit 1

@@ -3,7 +3,7 @@
 - One file: `index.html`. Keep it dependency-free; no build step.
 - Key consts: `EX` (exercises, `g` = muscle group), `TPL` (Meso 4 workouts), `BASE` (starting loads), `M4`.
 - Blocks are auto-planned: `blocks()` = M4 (ends at `cfg.m4len`, default 10) + rotating `ROT` focus blocks of `LEN` micros, `AHEAD` planned. A block's `tpl` freezes in `cfg.frozen` on its first session. Sessions store `blk` + `micro`. `slotAt()` resolves sets and per-set RIR via `plan1()`.
-- Exercise selection: `autoTpl(k)` fills each day's `ROLES` from `PAIRS[role][k % n]` ([A day, B day]); pairs rotate per block so movements change between mesocycles. `VAR` maps gym-specific picks. Order: neck last, then 1°, 2°, other; compounds (`c:1`) first within a tier.
+- Exercise selection: `autoTpl()` fills each day's `ROLES` via `pickPair()`: options from `POOL[role]` (best first), A/B days on different `REG` regions/heads, avoiding the previous block's exercises. `VAR` expands an option into a per-gym preference list. Order: neck last, then 1°, 2°, other; compounds (`c:1`) first within a tier. Compounds never go below 0-1 RIR.
 - Form: every `EX` key needs `HOW` (muscles, setup, cues; own words, repo is public) and `DEMO` (stick-figure poses a=stretch, b=squeeze; `v:"t"` top view, `inset` for a top-view angle).
 - Prescription: strength = load × (1 + 0.025 × (reps + RIR)). RIR values: +1=-1, 0-1=0.5, 2-1=1.5.
 - Gyms: `cfg.gyms` (≤3, each `eq` = ids from `EQ`, `db` = heaviest dumbbell). `EX[k].q` lists needed equipment (inner array = any of). `dayEx()` resolves a day's slots per gym: first available preference (`VAR` lists), else a same-role fill-in (`ROLEX`) never repeated that day, else the slot is dropped. Logging pins the exercise in `s.ex`.

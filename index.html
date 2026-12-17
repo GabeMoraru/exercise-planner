@@ -422,7 +422,7 @@ const EX={
  revFly:{g:'delts',n:'Reverse pec deck',eq:'stack',m:'Rear delts',tempo:'2000'},
  cableRear:{g:'delts',n:'Cable rear delt fly',eq:'cable',m:'Rear delts',tempo:'2000'},
  crossExt:{g:'triceps',n:'Cable cross-body extension',eq:'cable',m:'Triceps',tempo:'2000',uni:1},
- cableCurl:{g:'biceps',n:'Cable EZ-bar curl',eq:'cable',m:'Biceps',tempo:'2000'},
+ cableCurl:{g:'biceps',n:'Standing face-forward cable curl',eq:'cable',m:'Biceps (long head)',tempo:'2000'},
  toepressB:{g:'calves',n:'Bilateral toe press (leg press, straight leg)',eq:'plate',m:'Calves',tempo:'4100'},
  smithSquat:{c:1,g:'quads',n:'Smith machine squat (feet forward)',eq:'smith',m:'Quads',tempo:'3000'},
  uniPecFly:{g:'chest',n:'Seated unilateral pec fly machine',eq:'stack',m:'Chest',tempo:'3100',uni:1},
@@ -531,7 +531,7 @@ function blocks(){if(_bc)return _bc;queueMicrotask(()=>_bc=null);return _bc=bloc
 function blocks0(){
  const lg=st.cfg.legacy;M4.len=st.cfg.m4len||10;const out=lg?[M4]:[];let start=lg?(M4.len-M4.startMicro+1)*4:0;const d=doneList().length;
  for(let k=0;k<40;k++){const r=ROT[k%ROT.length],id='a'+(k+1);
-  const tpl=st.cfg.frozen?.[id]||autoTpl(k,r.f1,r.f2);
+  const tpl=st.cfg.frozen?.[id]||autoTpl(k,r.f1,r.f2,out[out.length-1].tpl);
   out.push({id,name:'Mesocycle '+((lg?5:1)+k),gen:1,len:LEN,deload:true,f1:r.f1,f2:r.f2,start,startMicro:1,tpl});
   if(start>d&&out.filter(b=>b.start>d).length>=AHEAD)break;start+=LEN*4}
  return out}
@@ -551,7 +551,9 @@ function plan1(b,m,sl){
   if(ph.acc||ph.del)return 2;
   const top=1+Math.round(ph.p*3);let v=LADDER[Math.max(0,top-Math.min(1,n-1-k))];
   if(k===0&&n>1)v=Math.max(v,1);
-  if(k===n-1&&pr===1&&ph.last)v=-1;
+  const comp=sl.ex&&EX[ex0(sl)]?.c;// compounds stop at 0-1: failure there costs too much fatigue
+  if(k===n-1&&pr===1&&ph.last&&!comp)v=-1;
+  if(comp)v=Math.max(v,.5);
   return v});
  return{n,rir}}
 function slotAt(s,i){
@@ -666,37 +668,51 @@ function orderSlots(slots,f1,f2){
  const pri=sl=>f1.includes(gOf(sl))?1:f2.includes(gOf(sl))?2:0,rank=p=>p===1?0:p===2?1:2;
  return slots.map((sl,i)=>({...sl,pri:pri(sl),i})).sort((a,b)=>(gOf(a)==='neck')-(gOf(b)==='neck')||rank(a.pri)-rank(b.pri)||!!EX[ex0(b)].c-!!EX[ex0(a)].c||a.i-b.i).map(({i,...x})=>x)}
 /* Exercise selection for auto blocks.
- Each role gets a pair [A day, B day] per block: the two days hit different regions of the muscle (no redundancy),
- and the pair rotates every block so movements change between mesocycles (avoids normalization).
- Picks are machine/cable/supported first (stability). Gym-specific options resolve via VAR. */
+ POOL lists each role's options, best first (machines, cables, supported = stability). REG tags the region or head each biases.
+ pickPair() picks one option for the A day and one for the B day so that:
+  - A and B hit different regions/heads (e.g. long + short head), so the week has no redundant movement,
+  - nothing used in the previous block repeats when avoidable (variation between mesocycles, no normalization),
+  - otherwise higher in the list wins. VAR expands an option into a preference list resolved per gym. */
 const VAR={rowTW:['rowH','rowW','cableRow'],row90:['row90','row90C'],ezPush:['pushEZs','pushEZ'],kelso:['kelsoH','kelsoW','smithShrug'],lat:['latM','latC'],preach:['preacher','elbowDB'],curlSL:['curlS','curlL'],preachU:['preacherU','cableCurl'],crunch:['crunchM','crunchC'],
  // stable machines first; free-weight versions fill in where a gym lacks them
  incline:['incline','smithInc','inclineDB','inclineBB'],convpress:['convpress','cableChest','dbBench','bbBench'],smithInc:['smithInc','inclineBB','inclineDB'],
  legpress:['legpress','plateLP','hack'],legpressM:['legpressM','plateLP','hack'],smithSquat:['hack','smithSquat','plateLP']};
 const ROLES={U:['chest','rowH','vert','traps','side','delt2','tri','bi','fore'],L:['calves','quadI','hams','quadC','add','abs','wrist','neck']};
-const PAIRS={
- chest:[['incline','pecfly'],['convpress','cableFly'],['smithInc','uniPecFly']],
- rowH:[['rowTW','uniRow'],['row90','rowTW'],['cableRow','row90']],
- vert:[['pulldown','pulldownN'],['pulldownN','uniPull']],
- traps:[['kelso','kelso'],['smithShrug','smithShrug']],
- side:[['lat','latDB'],['latC','lat']],
- delt2:[['revFly','shoulderPress'],['cableRear','frontraise']],
- tri:[['ohext','pushdown'],['crossExt','ohext'],['ezPush','crossExt']],
- bi:[['preach','cableCurl'],['elbowDB','dbcurl'],['preachU','cableCurl']],
- fore:[['revcurl','revcurl']],
- calves:[['toepress','toepressB'],['toepressB','toepress']],
- quadI:[['legext','legextU'],['legextU','legext']],
- hams:[['curlSL','curlL'],['curlL','curlSL']],
- quadC:[['legpressM','legpress'],['smithSquat','legpressM'],['legpress','smithSquat']],
- add:[['adduct','adduct']],abs:[['crunch','crunchC'],['crunchC','crunch']],wrist:[['wrist','wrist']],neck:[['neck','neck']]};
+const POOL={
+ chest:['incline','convpress','pecfly','smithInc','uniPecFly','cableFly'],
+ rowH:['rowTW','row90','cableRow','uniRow'],
+ vert:['pulldown','pulldownN','uniPull'],
+ traps:['kelso','smithShrug'],
+ side:['lat','latC','latDB'],
+ delt2:['revFly','shoulderPress','cableRear','frontraise'],
+ tri:['ohext','pushdown','crossExt','ezPush'],
+ bi:['preach','cableCurl','preachU','elbowDB','dbcurl'],
+ fore:['revcurl'],calves:['toepress','toepressB'],quadI:['legext','legextU'],hams:['curlSL','curlL'],
+ quadC:['legpressM','legpress','smithSquat'],add:['adduct'],abs:['crunch','crunchC'],wrist:['wrist'],neck:['neck']};
+const REG={incline:'upper',smithInc:'upper',cableFly:'upper',convpress:'mid',pecfly:'mid',uniPecFly:'mid',
+ rowTW:'mid back',cableRow:'mid back',row90:'upper back',uniRow:'lats',pulldown:'wide',pulldownN:'neutral',uniPull:'neutral',
+ revFly:'rear',cableRear:'rear',shoulderPress:'front',frontraise:'front',
+ ohext:'long head',crossExt:'lateral head',pushdown:'lateral head',ezPush:'lateral head',
+ preach:'short head',preachU:'short head',elbowDB:'short head',cableCurl:'long head',dbcurl:'both heads',
+ curlSL:'lengthened',curlL:'shortened'};
 const SIDES=new Set(['toepress','legextU']);
 // role of each exercise, for fill-ins when a gym lacks every listed option
 const ROLEX={},ROLEOF={};
-Object.entries(PAIRS).forEach(([r,ps])=>ps.flat().flatMap(v=>VAR[v]||[v]).forEach(e=>{(ROLEX[r]??=[]).includes(e)||ROLEX[r].push(e);ROLEOF[e]??=r}));
+Object.entries(POOL).forEach(([r,ps])=>ps.flatMap(v=>VAR[v]||[v]).forEach(e=>{(ROLEX[r]??=[]).includes(e)||ROLEX[r].push(e);ROLEOF[e]??=r}));
 ROLEX.chest.push('bbBench','dbBench','cableChest');
-function autoTpl(k,f1,f2){const tpl={};ORDER.forEach(d=>{const t=TPL[d].type,ab=d[1]==='A'?0:1;
- const slots=ROLES[t].map(r=>{const ps=PAIRS[r],v=ps[k%ps.length][ab],ex=VAR[v]||v,e=EX[ex0({ex})],sd=SIDES.has(v);
-  return{ex,range:r==='neck'?[6,10]:e.c?[5,8]:[5,10],rest:sd||r==='neck'?90:e.c?180:150,sides:sd?1:undefined}});
+const optEx=v=>(VAR[v]||[v]).filter(x=>EX[x]);
+function pickPair(r,used){
+ const c=POOL[r].filter(v=>optEx(v).length),fresh=v=>!optEx(v).some(x=>used.has(x));let best=[c[0],c[0]],bs=-1e9;
+ c.forEach((a,i)=>c.forEach((b,j)=>{
+  const sc=(a===b?-1:REG[a]&&REG[b]&&REG[a]!==REG[b]?4:0)+(fresh(a)?2:0)+(a!==b&&fresh(b)?2:0)-.3*(i+j);
+  if(sc>bs){bs=sc;best=[a,b]}}));
+ return best}
+function autoTpl(k,f1,f2,prev){
+ const used=new Set();Object.values(prev||{}).forEach(d=>d.slots.forEach(sl=>used.add(ex0(sl))));
+ const pairs={};Object.values(ROLES).flat().forEach(r=>pairs[r]=pickPair(r,used));
+ const tpl={};ORDER.forEach(d=>{const t=TPL[d].type,ab=d[1]==='A'?0:1;
+ const slots=ROLES[t].map(r=>{const v=pairs[r][ab],ex=optEx(v),e=EX[ex[0]],sd=SIDES.has(v);
+  return{ex:ex.length>1?ex:ex[0],role:r,reg:REG[v],range:r==='neck'?[6,10]:e.c?[5,8]:[5,10],rest:sd||r==='neck'?90:e.c?180:150,sides:sd?1:undefined}});
  tpl[d]={name:TPL[d].name,type:t,slots:orderSlots(slots,f1,f2)}});return tpl}
 /* Inline artwork keeps the planner usable without a network connection. */
 const paths={

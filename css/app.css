@@ -821,7 +821,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
  select,input,textarea,label,summary,a{transition:color .18s,background-color .18s,border-color .18s,box-shadow .2s,opacity .2s,transform .19s var(--curve)}
  select:active{transform:scale(.98)}
 }
-.sheetBody .target{margin-top:0}.sheetBody .target+.histBox{border-top:1px solid var(--line);padding-top:14px}
+.sheetBody .target{margin-top:0}.sheetBody .target+.histBox{margin-top:0;border-top:1px solid var(--line);padding-top:14px}
 /* supersets: one card holds both exercises (A then B, no rest between) */
 .ssCard{align-items:center;margin:6px 0;padding:13px 14px!important;border-radius:22px!important;background:linear-gradient(135deg,#beaaff1c,#beaaff08 70%)!important;box-shadow:inset 0 0 0 1px #beaaff2e}
 .ssCard:before,.ssCard+.row:before{display:none}

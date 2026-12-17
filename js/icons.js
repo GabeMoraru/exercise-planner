@@ -15,6 +15,7 @@ const paths={
  play:'M6 4Q6 2 8 3l13 8q1 1 0 2L8 21q-2 1-2-1Z',
  clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',lock:'M6 11h12v10H6ZM8 11V8a4 4 0 0 1 8 0v3',
  list:'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1',
+ link:'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1m2 4a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
  today:'m2 15 7 7M5 12l7 7M12 5l7 7M15 2l7 7M3 19l2 2M19 3l2 2M9 15l6-6',
  home:'M3 10l9-7 9 7v10H3ZM9 20v-7h6v7',
  work:'M4 21V4h11v17m0-11h5v11M2 21h20M8 8h3m-3 4h3m-3 4h3'

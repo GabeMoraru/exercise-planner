@@ -101,7 +101,21 @@ function sparkPts(h,w=90,hh=34){const ys=h.map(e=>{const x=e.sets[0];return stre
 const gOf=sl=>EX[ex0(sl)].g;
 function orderSlots(slots,f1,f2){
  const pri=sl=>f1.includes(gOf(sl))?1:f2.includes(gOf(sl))?2:0,rank=p=>p===1?0:p===2?1:2;
- return slots.map((sl,i)=>({...sl,pri:pri(sl),i})).sort((a,b)=>(gOf(a)==='neck')-(gOf(b)==='neck')||rank(a.pri)-rank(b.pri)||!!EX[ex0(b)].c-!!EX[ex0(a)].c||a.i-b.i).map(({i,...x})=>x)}
+ // a superset's second exercise rides along right after its partner, whatever the order
+ const rides=sl=>sl.sup&&slots.some(x=>x.role===SUPER[sl.role]);
+ return slots.filter(sl=>!rides(sl)).map((sl,i)=>({...sl,pri:pri(sl),i})).sort((a,b)=>(gOf(a)==='neck')-(gOf(b)==='neck')||rank(a.pri)-rank(b.pri)||!!EX[ex0(b)].c-!!EX[ex0(a)].c||a.i-b.i)
+  .flatMap(({i,...x})=>[x,...slots.filter(y=>rides(y)&&SUPER[y.role]===x.role).map(y=>({...y,pri:pri(y)}))])}
+/* Supersets: role -> the role it follows with no rest. Kelso shrugs go straight after the row (same machine when the gym has it).
+ The pair is set by role in the plan, so it holds through block rotation and per-gym swaps; it breaks only if a gym drops either one. */
+const SUPER={traps:'rowH'};
+const supAt=(slots,i)=>{const sl=slots[i],p=slots[i-1];return!!p&&(sl.role?SUPER[sl.role]===p.role:!!sl.sup)};
+// a session's screens: one exercise, or a superset pair [A,B]
+function pagesOf(s){
+ const sl=TT(s)[s.tpl].slots,out=[];
+ slotsOf(s).forEach(x=>{const last=out.at(-1);if(last?.length===1&&last[0].i===x.i-1&&supAt(sl,x.i))last.push(x);else out.push([x])});
+ return out}
+// set order on a screen: A1, B1, A2, B2… for a pair
+function setSeq(pg){const out=[],n=Math.max(...pg.map(x=>x.sl.sets));for(let k=0;k<n;k++)pg.forEach((x,e)=>{if(k<x.sl.sets)out.push({e,k})});return out}
 /* Exercise selection for auto blocks.
  POOL lists each role's options, best first (machines, cables, supported = stability). REG tags the region or head each biases.
  pickPair() picks one option for the A day and one for the B day so that:
@@ -147,5 +161,5 @@ function autoTpl(k,f1,f2,prev){
  const pairs={};Object.values(ROLES).flat().forEach(r=>pairs[r]=pickPair(r,used));
  const tpl={};ORDER.forEach(d=>{const t=TPL[d].type,ab=d[1]==='A'?0:1;
  const slots=ROLES[t].map(r=>{const v=pairs[r][ab],ex=optEx(v),e=EX[ex[0]],sd=SIDES.has(v);
-  return{ex:ex.length>1?ex:ex[0],role:r,reg:REG[v],range:r==='neck'?[6,10]:e.c?[5,8]:[5,10],rest:sd||r==='neck'?90:e.c?180:150,sides:sd?1:undefined}});
+  return{ex:ex.length>1?ex:ex[0],role:r,sup:SUPER[r]?1:undefined,reg:REG[v],range:r==='neck'?[6,10]:e.c?[5,8]:[5,10],rest:sd||r==='neck'?90:e.c?180:150,sides:sd?1:undefined}});
  tpl[d]={name:TPL[d].name,type:t,slots:orderSlots(slots,f1,f2)}});return tpl}

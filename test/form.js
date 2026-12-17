@@ -1,0 +1,77 @@
+// Run with Playwright + Chromium. Exercise the actual player and its view controls.
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright'),open=require('./app');
+
+(async()=>{
+ const browser=await chromium.launch();
+ try{
+  const p=await browser.newPage({viewport:{width:375,height:812},deviceScaleFactor:3,reducedMotion:'reduce'});
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  await open(p,'EX,DEMO,demoSheet,closeSheet');
+  await p.evaluate(()=>T.demoSheet('dbcurl'));
+  const size=()=>p.locator('.studio canvas').evaluate(c=>[c.width,c.clientWidth,!!studioGPU()]);
+  const [widthBefore,cssWidth,accelerated]=await size();
+  if(accelerated)assert(Math.abs(widthBefore-cssWidth*3)<=2);
+  await p.setViewportSize({width:490,height:812});
+  await p.waitForFunction(w=>document.querySelector('.studio canvas').width>w,widthBefore);
+  await p.setViewportSize({width:375,height:812});
+  const count=await p.evaluate(async()=>{
+   const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+   const keys=Object.keys(T.EX);
+   for(const key of keys){
+    T.demoSheet(key);
+    const canvas=document.querySelector('.studio canvas');
+    const ctx=canvas.getContext('2d');
+    for(const selector of ['.dmMain','.dmView']){
+     document.querySelector(selector).click();
+     await frame();
+     const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+     let opaque=0;
+     for(let i=3;i<pixels.length;i+=4)if(pixels[i]>200)opaque++;
+     if(opaque<canvas.width*canvas.height*.025)
+      throw Error('Empty demo '+key+' '+selector)
+    }
+   }
+   return keys.length
+  });
+  console.log('Rendered both preset views for '+count+' exercises');
+  await p.evaluate(()=>T.demoSheet('incline'));
+  assert.equal(await p.locator('.studio input,.studio button:not(.dmTop button)').count(),0);
+  const first=await p.locator('.studio canvas').evaluate(c=>c.toDataURL());
+  await p.waitForFunction(image=>document.querySelector('.studio canvas').toDataURL()!==image,first);
+  await p.locator('.dmView').click();
+  await p.waitForSelector('.dmPath:text("Elbow path")');
+  const canvas=p.locator('.studio canvas');
+  const {x,y,width,height}=await canvas.boundingBox();
+  await p.mouse.move(x+width*.3,y+height*.5);
+  await p.mouse.down();
+  await p.mouse.move(x+width*.8,y+height*.6,{steps:5});
+  await p.mouse.up();
+  await p.waitForSelector('.dmOrbit span:text("°")');
+  assert.equal(await p.locator('.dmAngles [aria-pressed=true]').count(),0);
+  await canvas.press('Home');
+  await p.waitForSelector('.dmMain[aria-pressed=true]');
+  await p.locator('.dmGuides').click();
+  assert.equal(await p.locator('.dmPath').isVisible(),false);
+  await p.locator('.dmGuides').click();
+  await p.waitForSelector('.dmPath:text("Hand path")');
+  await p.locator('#shClose').click();
+  await p.waitForSelector('.studio',{state:'hidden'});
+  // Embedded browsers can disallow WebGL. Keep the loop and controls usable.
+  await p.addInitScript(()=>{
+   const get=HTMLCanvasElement.prototype.getContext;
+   HTMLCanvasElement.prototype.getContext=function(type,...args){
+    return type.startsWith('webgl')?null:get.call(this,type,...args)
+   }
+  });
+  await open(p,'demoSheet');
+  await p.evaluate(()=>T.demoSheet('dbcurl'));
+  assert.equal((await size())[2],false);
+  await p.locator('.dmGuides').click();
+  await p.waitForSelector('.studio.clean');
+  assert(await canvas.evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(Boolean)));
+  assert.deepEqual(errors,[]);
+  console.log('Passed rotation, preset reset and guide toggling');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

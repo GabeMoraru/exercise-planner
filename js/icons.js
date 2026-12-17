@@ -1,5 +1,8 @@
 /* Inline artwork keeps the planner usable without a network connection. */
 const paths={
+ homeView:"M12 2 3 7v10l9 5 9-5V7zm0 20V12L3 7m9 5 9-5",
+ guides:"M3 18C3 4 21 20 21 6m-4 3 4-4 1 5M5 19a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
+ orbit:"M16 7c4 1 6 3 6 5s-4 5-10 5S2 15 2 12s2-4 6-5m-3-3 3 3-2 4M12 3v18",
  week:'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 14h1m3 0h1m3 0h1M8 17h1m3 0h1',
  hist:'M3 4v16h18M6 14l5-5 4 3 6-7m-5 0h5v5',
  gear:'M3 5h3m4 0h11M3 12h11m4 0h3M3 19h5m4 0h9M10 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0m8 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0m-6 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0',

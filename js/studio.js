@@ -1,0 +1,273 @@
+/* Offline 3D studio. Coordinates in cm, with +x lateral, +y up and +z forward.
+   The exercise presets and movement guides live in form.js. */
+const formStudio=(()=>{
+ const X=[1,0,0],Y=[0,1,0],Z=[0,0,1],O=[0,0,0],rad=Math.PI/180;
+ const sin=a=>Math.sin(a*rad),cos=a=>Math.cos(a*rad),
+  mul=(a,s)=>a.map(v=>v*s),plus=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),
+  dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(...a),unit=a=>mul(a,1/(len(a)||1)),
+  cross=([a,b,c],[d,e,f])=>[b*f-c*e,c*d-a*f,a*e-b*d],
+  at=(a,b,s)=>plus(a,mul(b,s)),mix=(a,b,u)=>at(a,sub(b,a),u),
+  arc=(a,b,t)=>at(mul(a,cos(t)),b,sin(t)),up=t=>arc(Y,Z,t),front=t=>up(t+90),
+  perp=(d,v)=>unit(at(v,d,-dot(d,v)));
+ // Two-link inverse kinematics. The pole fixes the plane of elbow/knee flexion.
+ function bend(a,b,l,r,pole){
+  const d=sub(b,a),n=unit(d),k=len(d),x=(l*l-r*r+k*k)/(2*k);
+  return at(at(a,n,x),perp(n,pole),Math.sqrt(Math.max(0,l*l-x*x)))
+ }
+ const cloth=0x2e324b,trim=0x847aad,
+  pad=0x393d58,frame=0x535975,steel=0x9eaac4,rubber=0x25283c,
+  wire=0xfdb863,seam=0x171927;
+ // Precompute local positions and smooth normals for the durag.
+ function sculpt(rows,cols,section){
+  const rings=Array.from({length:rows+1},(_,j)=>Array.from({length:cols},(_,i)=>section(j/rows,i*360/cols)));
+  for(const [j,ring] of rings.entries())for(const [i,node] of ring.entries()){
+   const horizontal=sub(ring[(i+1)%cols].p,ring[(i+cols-1)%cols].p);
+   const vertical=sub(rings[Math.min(rows,j+1)][i].p,rings[Math.max(0,j-1)][i].p);
+   node.normal=unit(cross(horizontal,vertical))
+  }
+  return rings
+ }
+ // A tied durag sits above the brows and sweeps down to the nape.
+ function capPoint(t,a,extra=0){
+  const y=1+4*cos(a),h=y+(13.6-y)*t;
+  const r=Math.sqrt(Math.max(.0001,1-(Math.max(0,h-3)/10.61)**2));
+  const fold=.14*sin(t*175+sin(a*3)*24)*(1-t)+extra;
+  return [(8.75+fold)*r*sin(a),h,(10.8+fold)*r*cos(a)]
+ }
+ const crown=sculpt(28,64,(t,a)=>({p:capPoint(t,a),color:0x514878}));
+ const bandMesh=sculpt(8,64,(t,a)=>({p:capPoint(t*.19,a,.24),color:t<.125?0x9686cb:seam}));
+ const previewMeshes=new Map([crown,bandMesh].map(rings=>[
+  rings,rings.filter((_,i)=>!(i%2)).map(row=>row.filter((_,i)=>!(i%2)))
+ ]));
+ // A small depth-buffered renderer keeps the artifact offline and works without GPU access.
+ // Profiles are rings [distance along segment, radius across, radius in depth].
+ function renderer(ctx,w,h){
+  let project,zoom,hotColor;
+  let gpu,img,data,depth;
+  const sides=w<320?12:w<=540?16:24,cs=Array.from({length:sides},(_,i)=>[cos(i*360/sides),sin(i*360/sides)]);
+  function tri(a,b,c,color){
+   if(gpu)return gpu.tri(a,b,c,color);
+   const x=a[0],y=a[1],bx=b[0]-x,by=b[1]-y,cx=c[0]-x,cy=c[1]-y,D=bx*cy-by*cx;
+   if(Math.abs(D)<.001)return;
+   const x0=Math.max(0,Math.ceil(Math.min(x,b[0],c[0]))),x1=Math.min(w-1,Math.max(x,b[0],c[0])),
+    y0=Math.max(0,Math.ceil(Math.min(y,b[1],c[1]))),y1=Math.min(h-1,Math.max(y,b[1],c[1]));
+   const ux=cy/D,vx=-by/D,uy=-cx/D,vy=bx/D,dz=b[2]-a[2],ez=c[2]-a[2],dl=b[3]-a[3],el=c[3]-a[3],
+    R=color>>16,G=(color>>8)&255,B=color&255,
+    ds=b[4]-a[4],es=c[4]-a[4];
+   for(let j=y0;j<=y1;j++){
+    let u=(x0-x)*ux+(j-y)*uy,v=(x0-x)*vx+(j-y)*vy,i=j*w+x0;
+    for(let k=x0;k<=x1;k++,u+=ux,v+=vx,i++){
+     if(u<-.00001||v<-.00001||u+v>1.00001)continue;
+     const z=a[2]+dz*u+ez*v;
+     if(z<=depth[i])continue;
+     depth[i]=z;
+     const l=a[3]+dl*u+el*v,p=i*4;
+     const spec=a[4]+ds*u+es*v;
+     data[p]=R*l+spec;data[p+1]=G*l+spec*1.04;data[p+2]=B*l+spec*1.25;
+     data[p+3]=255
+    }
+   }
+  }
+  function mesh(rings,base,up,front){
+   if(w<=540)rings=previewMeshes.get(rings);
+   const origin=project(base),r=project(X,true),n=project(up,true),f=project(front,true);
+   function transform(x,y,z){
+    return [x*r[0]+y*n[0]+z*f[0],x*r[1]+y*n[1]+z*f[1],x*r[2]+y*n[2]+z*f[2]]
+   }
+   let prev;
+   for(const row of rings){
+    const ring=row.map(({p,normal})=>{
+     const [x,y,z]=transform(...p),[nx,ny,nz]=transform(...normal);
+     const key=Math.max(0,(-.52*nx-.72*ny+.46*nz)/zoom);
+     const l=.36+.71*key+.14*Math.max(0,(nx-.35*ny)/zoom);
+     const rim=65*(1-Math.min(1,Math.abs(nz/zoom)))**3;
+     return [origin[0]+x,origin[1]+y,origin[2]+z,l,rim+23*key**9]
+    });
+    if(prev)for(let i=0;i<ring.length;i++){
+     const j=(i+1)%ring.length,paint=row[i].color;
+     tri(prev[i],ring[i],ring[j],paint);tri(prev[i],ring[j],prev[j],paint)
+    }
+    prev=ring
+   }
+  }
+  function loft(a,b,profile,color,axis=X,box=false,bow=null){
+   const d=sub(b,a),L=len(d);if(L<.001)return;
+   const n=unit(d),r=perp(n,Math.abs(dot(n,axis))>.999?Math.abs(n[1])<.9?Y:Z:axis),f=cross(r,n);
+   const A=project(a),end=project(b),radius=zoom*profile.reduce((r,p)=>Math.max(r,p[1],p[2]||0),0);
+   if(Math.max(A[0],end[0]) < -radius||Math.min(A[0],end[0])>w+radius||
+      Math.max(A[1],end[1]) < -radius||Math.min(A[1],end[1])>h+radius)return;
+   const metal=color===steel||color===frame,matte=color===cloth||color===pad||color===rubber;
+   const N=project(n,true),R=project(r,true),F=project(f,true),curve=bow&&project(bow,true);
+   let prev;
+   profile.forEach(([t,rx,ry=rx],i)=>{
+    const lo=profile[Math.max(i-1,0)],hi=profile[Math.min(i+1,profile.length-1)],
+     ds=L*(hi[0]-lo[0]),dx=hi[1]-lo[1],dy=(hi[2]??hi[1])-(lo[2]??lo[1]);
+    const ring=cs.map(([u,v])=>{
+     const x=box?Math.sign(u)*Math.abs(u)**.32:u,y=box?Math.sign(v)*Math.abs(v)**.32:v;
+     const nx=(box?x**5:x)/rx,ny=(box?y**5:y)/ry,nz=-(dx*x*nx+dy*y*ny)/ds,q=Math.hypot(nx,ny,nz)*zoom;
+     const lx=(R[0]*nx+F[0]*ny+N[0]*nz)/q,ly=(R[1]*nx+F[1]*ny+N[1]*nz)/q,lz=(R[2]*nx+F[2]*ny+N[2]*nz)/q;
+     // Diffuse clay under a high left key, with a cool edge light.
+     const key=-.48*lx-.72*ly+.5*lz,edge=1-Math.min(1,Math.abs(lz));
+     const lit=(color===hotColor ? .82 : matte ? .61 : .69)+.34*Math.tanh(1.8*key);
+     const spec=(metal?65:14)*edge**3+(metal?60*Math.max(0,1-6*Math.abs(lz-.78)):0);
+     const z=L*t,r=rx*x,f=ry*y;
+     const p=[A[0]+N[0]*z+R[0]*r+F[0]*f,A[1]+N[1]*z+R[1]*r+F[1]*f,A[2]+N[2]*z+R[2]*r+F[2]*f,lit,spec];
+     if(curve)for(let k=0;k<3;k++)p[k]+=curve[k]*4*t*(1-t);
+     return p
+    });
+    if(prev)for(let k=0;k<sides;k++){
+     const j=(k+1)%sides;
+     tri(prev[k],ring[k],ring[j],color);tri(prev[k],ring[j],prev[j],color)
+    }
+    prev=ring
+   })
+  }
+  function tube(a,b,x,color,y=x,axis=X,box=false){
+   const e=Math.min(.2,Math.min(x,y)*.26/(len(sub(a,b))||1));
+   loft(a,b,[[0,.001,.001],[.01*e,x*.88,y*.88],[e,x,y],[1-e,x,y],[1-.01*e,x*.88,y*.88],[1,.001,.001]],color,axis,box)
+  }
+  const count=w<320?7:14,ellipse=Array.from({length:count+1},(_,i)=>[(1-cos(i*180/count))/2,Math.max(.001,sin(i*180/count))]);
+  function oval(a,b,x,color,y=x,axis=X){
+   loft(a,b,ellipse.map(([t,r])=>[t,r*x,r*y]),color,axis)
+  }
+  function finish(){
+   if(gpu)return gpu.finish(ctx);
+   if(w<=400){ctx.putImageData(img,0,0);return}
+   // Depth-aware contact shading. Nearby surfaces occlude one another,
+   // while objects far in front (e.g. a grip) do not cast an outline.
+   const p=Math.max(1,Math.round(zoom*.72)),row=p*w;
+   const occlude=delta=>{
+    const t=delta/p;
+    return t>1.6&&t<19?Math.min(1,(t-1.6)*.65,(19-t)*.1):0
+   };
+   for(let i=0;i<depth.length;i++){
+    const z=depth[i];if(!z)continue;
+    const shade=occlude(depth[i+p]-z)+occlude(depth[i-p]-z)+
+     occlude(depth[i+row]-z)+occlude(depth[i-row]-z)+
+     occlude(depth[i+p+row]-z)+occlude(depth[i-p-row]-z)+
+     occlude(depth[i+p-row]-z)+occlude(depth[i-p+row]-z);
+    const k=i*4,l=1-.068*shade;
+    data[k]=data[k]*l;data[k+1]=data[k+1]*l;data[k+2]=data[k+2]*l+3
+   }
+   ctx.putImageData(img,0,0)
+  }
+  function clear(projection,scale,u){
+   hotColor=accent(u);
+   project=projection;zoom=scale;
+   gpu=w>=560&&studioGPU();
+   if(gpu)return gpu.start(w,h);
+   if(!img){img=ctx.createImageData(w,h);data=img.data;depth=new Float32Array(w*h)}
+   depth.fill(0);data.fill(0)
+  }
+  return {mesh,loft,tube,oval,finish,clear}
+ }
+ // Matte study model. The same local coordinate frames drive the full
+ // figure and the macro camera. Dimensions are radii in centimetres.
+ const accent=u=>0xff794e-Math.round(32*u)*256;
+ function athlete(m,g,grip=false){
+  const {loft,oval,tube}=g,{H,B,C,U,F,N,D,face,limbs,muscle,effort,delt}=m;
+  const clay=0xdce4ee,skin=0xced9e6,ink=0x29334d,hot=accent(effort);
+  const sphere=(p,r,c)=>oval(at(p,Y,-r),at(p,Y,r),r,c);
+  const target=(zone,base=clay)=>muscle===zone?hot:base;
+  for(const {s,S,E,W,G,th,off} of limbs){
+   if(grip&&s!==m.s)continue;
+   const paint=(zone,base=clay)=>off?base:target(zone,base);
+   const arm=unit(sub(E,S)),fore=unit(sub(W,E)),side=mul(X,s);
+   if(!grip){
+    // Flexor side follows the plane of the elbow even near extension.
+    const ref=m.reference[s===1?0:1],hint=unit(sub(ref.W,ref.E));
+    const flex=perp(arm,Math.abs(dot(arm,fore))<.998?fore:Math.abs(dot(arm,hint))<.998?hint:F);
+    const belly=(t,z)=>at(mix(S,E,t),flex,z);
+    loft(S,E,[[0,6],[.18,7],[.38,6.4],[.61,6.1],[.82,5.2],[1,4.6]],skin);
+    oval(belly(.16,2.3),belly(.94,2.6),4.8,paint('biceps'),4.1+.85*(1-dot(arm,fore)),cross(arm,flex));
+    oval(belly(.09,-2.7),belly(.91,-2.5),5.6,paint('triceps',skin),4.9,cross(arm,flex));
+    sphere(E,4.65,skin);
+    const shoulder=at(S,side,.8),cap=at(mix(S,E,.39),side,2);
+    // The lateral head wraps over the upper arm as it rises.
+    const lateral=unit(at(side,U,Math.max(0,dot(arm,side))*1.9));
+    oval(at(C,side,6),shoulder,6.5,skin,7,U);
+    sphere(shoulder,8,clay);
+    for(const [part,v] of [['front',F],['rear',mul(F,-1)],['side',lateral]]){
+     if(off||delt!==part)continue;
+     oval(at(at(shoulder,U,3),v,4.3),at(cap,v,3),6.45,hot,5.9,part==='side'?F:X)
+    }
+   }
+   loft(E,W,[[0,4.5],[.09,5.1],[.22,5.65],[.36,5.35],[.65,4],[.92,3.1],[1,3.2]],paint('forearms'));
+   const along=unit(sub(G,W)),back=mul(cross(along,th),-s);
+   const palm=(h,z,x=0)=>at(at(at(G,along,h),back,z),th,x);
+   sphere(W,3.15,skin);
+   loft(palm(-7,0),palm(1,2.4),[[0,3,2.4],[.46,4.3,2.2],[.85,4.5,1.65],[1,4,1.4]],clay,th);
+   for(let j=0;j<4;j++){
+    const x=(j-1.5)*2.1,l=j===0?2.25:3;
+    const a=palm(-.6,2.45,x),b=palm(l,1.4,x),c=palm(l-.7,-1.9,x);
+    tube(a,b,1.08,clay);sphere(b,1.08,clay);tube(b,c,1.04,clay);
+    sphere(c,1.04,clay);tube(c,palm(-.8,-2.5,x),.98,skin)
+   }
+   oval(palm(-7,1,2),palm(-2,-2.9,4.6),1.9,clay);
+   tube(palm(-3,-2.2,4.25),palm(.2,-3,1.2),1.38,grip?0x70ebd8:clay)
+  }
+  if(grip)return;
+  const body=(x,y,z)=>at(at(at(B,X,x),U,y),F,z);
+  loft(H,B,[[0,15,10],[.44,14,10],[.8,12.9,9],[1,13,9]],skin);
+  loft(body(0,-6,0),body(0,37,0),[[0,12.8,9],[.24,13.5,9.5],[.46,16,10.6],[.67,19,11],[.82,20,10],[.91,18,8],[1,6,5]],skin);
+  for(const {s,S,off} of limbs){
+   const zone=(id,color=clay)=>off?color:target(id,color);
+   const p=(x,y,z)=>body(s*x,y,z);
+   loft(p(8,14,6.5),p(10,32,6),[[0,4,1],[.1,7,3.3],[.28,8.6,5.4],[.59,9.5,5.7],[.85,9,4.3],[1,5,2]],zone('chestM'),X);
+   oval(p(.4,26,8.5),at(S,F,4.5),5.4,delt==='front'&&muscle==='chestU'?0xffd08c:zone('chestU'),muscle==='chestU'?6:3.7,U);
+   oval(p(5,1,-5),p(15,28,-4),7,zone('lats',skin),6.5);
+   oval(p(3,10,-7),at(S,F,-4),7.4,delt==='rear'&&muscle==='back'?0xffd08c:zone('back'),5.4);
+   oval(at(C,U,7),at(S,F,-2),5.4,zone('traps'),5.8);
+   oval(p(1,6,-8),p(5,35,-5),4.7,zone('traps',skin),4);
+   for(let i=0;i<3;i++){
+    const y=i*6-4;
+    const z=(muscle==='abs'?7.7:6.7)+i*.5;
+    loft(p(4.4,y,z),p(4.4,y+6.4,z),[[0,3,1.6],[.22,4,2.7],[.55,4.2,3],[.85,4,2.8],[1,3,1.8]],target('abs'),X,true)
+   }
+  }
+  const head=(h,z,x=0)=>at(at(at(N,D,h),face,z),X,x);
+  loft(C,N,[[0,7],[.55,5.7],[1,6]],target('neck',skin));
+  for(const s of [-1,1])oval(at(C,F,5),head(-2,0,5*s),2.7,target('neck',skin));
+  loft(head(-9,3),head(13,0),[[0,3,4],[.09,5.6,6],[.29,7,8.5],[.45,7.6,9.2],[.5,7.8,9.4],[.62,7.65,8.55],[.7,7.3,7.75],[.85,5.7,6],[.95,3.2,3.3],[1,.1,.1]],clay);
+  oval(head(-2.8,10.2),head(2,9.2),1.35,clay,1.65);
+  for(const s of [-1,1])oval(head(-3,0,s*7.3),head(2.1,0,s*7.3),1.2,skin,1.55);
+  const {mesh}=g;
+  mesh(crown,N,D,face);mesh(bandMesh,N,D,face);
+  // Crown piping, knot, folded flap and two slim ties. Keep the ends close
+  // to the neck on a pad, and let them hang under gravity when upright.
+  const cap=(t,a)=>{const [,h,z]=capPoint(t,a,.18);return head(h,z)};
+  for(const a of [0,180])for(let j=2;j<10;j++)tube(cap(j/10,a),cap((j+1)/10,a),.19,0x9186bf);
+  const knot=head(-2.8,-10);
+  oval(head(-5.7,-9.7),head(-1.4,-10.6),2.65,cloth,2.2);
+  const down=unit(at(mul(D,-1),Y,-.45)),tail=at(knot,down,14);
+  loft(knot,tail,[[0,2,.9],[.25,4.8,1.25],[.82,6,.85],[1,5.6,.5]],0x514878);
+  for(const {s} of limbs){
+   const R=mul(X,s);
+   const tie=at(at(knot,R,4),face,-1),tip=at(at(tail,R,s===1?6.3:4.5),down,s===1?1.4:4.6);
+   oval(knot,tie,1.5,seam);
+   loft(tie,at(tip,face,-1.6),[[0,1.5,1],[.4,1.2,.65],[.9,1.64,.42],[1,1.4,.34]],0x625588);
+  }
+  const waist=unit(sub(B,H));
+  loft(at(H,waist,-10),at(H,waist,11),[[0,10,8],[.25,16.8,11.5],[.52,17.5,12],[.9,15,10.6],[1,14.5,10.5]],ink);
+  tube(at(H,waist,9),at(H,waist,11),14.9,cloth,11);
+  for(const {s,J,K,A,T,off} of limbs){
+   const side=mul(X,s),shin=unit(sub(A,K)),q=unit(cross(sub(K,J),X)),front=unit(cross(shin,X));
+   const leg=(t,z)=>at(mix(J,K,t),q,z);
+   const paint=id=>off?clay:target(id);
+   loft(J,K,[[0,9],[.31,10.1],[.58,9],[.84,6.6],[1,5.8]],skin);
+   oval(leg(.15,4),leg(.97,2),8.6,paint('quads'),7.4);
+   oval(leg(.11,-4),leg(.93,-2.6),8,paint('hams'),6.7);
+   oval(at(leg(.12,0),side,-6),at(leg(.82,0),side,-4),4.8,paint('adductors'));
+   loft(at(J,waist,4),leg(.33,0),[[0,9.6,11],[.36,10.7,12],[1,10.6,12]],ink);
+   sphere(K,5.9,clay);
+   loft(K,A,[[0,5.7],[.24,6.4],[.43,5.9],[.74,3.8],[1,3.7]],skin);
+   oval(at(mix(K,A,.06),front,-2),at(mix(K,A,.79),front,-2.4),6.5,paint('calves'),6.1);
+   const sole=unit(cross(X,T)),foot=(t,z)=>at(at(A,T,t),sole,z);
+   tube(at(A,shin,-7),A,4.1,clay);
+   loft(foot(-6,1),foot(19,4),[[0,3.6,4],[.15,5,7],[.38,5,6],[.75,5.7,4],[.94,5,3],[1,3,2]],ink);
+   tube(foot(-6,7),foot(19,7),5.6,clay,1.45,X,true);
+   tube(foot(-5,8.6),foot(18,8.6),5.4,rubber,.55,X,true)
+  }
+ }
+ return {X,Y,Z,O,rad,sin,cos,mul,plus,sub,dot,len,unit,cross,at,mix,arc,up,front,perp,bend,cloth,trim,pad,frame,steel,rubber,wire,seam,renderer,athlete}
+})();

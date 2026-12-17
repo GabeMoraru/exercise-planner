@@ -35,25 +35,23 @@ function renderSess(){
  const {sl,i,ex}=slots[sx.i],e=EX[ex],key=ex+'@'+s.gym;
  const lg=s.log[s.tpl+':'+i]||[];
  const next=Array.from({length:sl.sets},(_,n)=>n).find(n=>!lg[n]);
- const k=Math.min(sx.k??next??sl.sets-1,sl.sets-1),id=i+'_'+k,done=lg[k],p=prescribe(s,i,k),prev=prevEntry(key,k,s.id);
+ const k=Math.min(sx.k??next??sl.sets-1,sl.sets-1),id=i+'_'+k,done=lg[k],p=prescribe(s,i,k);
  const L=draft[id+'L']??done?.load??p.load??'',R=draft[id+'R']??done?.reps??p.reps,rv=draft[id+'I']??done?.rir;
  const stepper=(field,label,value)=>`<div class="step">
   <button data-t="${field}" data-add="-1" aria-label="Decrease ${label}">${icon('minus')}</button>
   <label><span>${label}</span><input name="${field}" id="${field}" inputmode="${field==='L'?'decimal':'numeric'}" autocomplete="off" value="${esc(value)}" placeholder="—"></label>
   <button data-t="${field}" data-add="1" aria-label="Increase ${label}">${icon('plus')}</button></div>`;
  const count=totalLogged(s),total=countSets(s),last=sx.i===slots.length-1,all=count===total;
- const vd=done?verdict(done,prev):null;
  v.className='session';
  v.innerHTML=`<header class="sbar"><button class="round" id="back" aria-label="Back to Today">${icon('left')}</button>
  <button id="jump">${TT(s)[s.tpl].name} ${icon('down',16)}</button><button class="text" id="finish">Finish</button></header>
  <div class="track">${slots.map(({sl:x,i:j},n)=>`<i class="${n===sx.i?'on':''} ${logged(s,j)>=x.sets?'ok':''}"><span style="width:${100*logged(s,j)/x.sets}%"></span></i>`).join('')}</div>
  <article id="exercise">
- <div class="exerciseHead">${muscle(e.g,e.delt)}<div><h1>${e.n}</h1><div class="meta">${e.m} · <button id="gym">${gymName(s.gym)}${icon(totalLogged(s)?'lock':'down',13)}</button> · ${timeLabel(sl.rest)} rest</div></div></div>
+ <div class="exerciseHead">${muscle(e.g,e.delt)}<div><h1>${e.n}</h1><div class="meta">${e.m} · ${gymName(s.gym)} · ${timeLabel(sl.rest)} rest</div></div></div>
  ${e.uni&&!sl.sides?'<p class="note">Train both sides. Log the weaker side.</p>':''}
  <div class="surface logger">
  <div class="pair setTabs">${Array.from({length:sl.sets},(_,j)=>`<button data-set="${j}" aria-pressed="${j===k}">${lg[j]?icon('check',16):''}${setName(sl,j)}</button>`).join('')}</div>
  <div id="entry">
- <button id="target" class="text">${done?(vd?({up:'Improved',same:'Matched',down:'Below last'})[vd]:'Logged'):'Target'} · ${(done||p).load==null?'Choose load':fmtL((done||p).load)+' lb'} × ${(done||p).reps} @ ${rirLabel((done||p).rir)} RIR ${icon('down',15)}</button>
  <div class="steps">${stepper('L','Weight (lb)',L)}${stepper('R','Reps',R)}</div>
  <div class="hint">Reps in reserve</div>
  <div class="choices" id="rir">${RIRS.map(r=>`<button data-rir="${r.v}" aria-label="RIR ${r.l}" aria-pressed="${rv===r.v}" class="${p.rir===r.v?'goal':''}">${r.l}</button>`).join('')}</div>
@@ -73,15 +71,10 @@ function renderSess(){
   motion($(dir?'exercise':'entry'),[{opacity:.25,transform:dir?`translateX(${Math.sign(dir)*38}px) rotateY(${-7*Math.sign(dir)}deg)`:'translateY(8px)'},{opacity:1,transform:'none'}])
  }
  $('back').onclick=()=>goTo('today');
- $('exSetup').onclick=()=>setupSheet(key);$('gym').onclick=()=>chooseGym(s,true);if($('form'))$('form').onclick=()=>demoSheet(ex);
+ $('exSetup').onclick=()=>setupSheet(key);if($('form'))$('form').onclick=()=>demoSheet(ex);
  $('jump').onclick=$('list').onclick=()=>{
   sheet(TT(s)[s.tpl].name,slots.map(({sl:x,i:j},n)=>`<button class="row" data-jump="${n}" aria-current="${n===sx.i}"><span class="name">${EX[exAt(s,j)].n}</span><small>${logged(s,j)}/${x.sets}</small>${icon('right',16)}</button>`).join(''));
   panel.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{closeSheet();move(+b.dataset.jump)})
- };
- $('target').onclick=()=>{
-  sheet(e.n,`<p class="note">${sl.range.join('–')} reps · ${timeLabel(sl.rest)} rest</p>
-   <div class="target">Target <strong>${rx(p)} RIR</strong></div><p class="note">${esc(p.why)}</p>
-   ${prev?'<div class="target">Previous <strong>'+rx(prev)+' RIR</strong></div>':''}`)
  };
  $('prev').onclick=()=>move(sx.i-1);
  $('next').onclick=()=>all?finish(s):move(last?slots.findIndex(x=>logged(s,x.i)<x.sl.sets):sx.i+1);

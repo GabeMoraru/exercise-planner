@@ -1018,7 +1018,7 @@ const formView=(()=>{
    // Upper arm bulk follows the elbow plane, including at full extension.
    const a=unit(sub(E,S)),v=unit(sub(W,E)),curl=perp(a,dot(a,v)>.99995?F:v);
    loft(S,E,[[0,5],[.25,5.9],[.5,5.5],[.77,4.5],[1,4],[1.09,1.6]],skin);
-   oval(at(S,a,-6.8),at(S,a,13),7.6,tint('delts',tint('back',light)),7.8);
+   oval(at(S,a,-6.8),at(S,a,13),7.6,muscle==='rear'?active:tint('delts',tint('back',light)),7.8);
    oval(at(mix(S,E,.2),curl,3),at(mix(S,E,.92),curl,2),4,tint('biceps',light),3.7,curl);
    oval(at(mix(S,E,.16),curl,-3),at(mix(S,E,.9),curl,-2.6),4.1,tint('triceps'),4,curl);
    loft(E,W,[[-.12,.4],[0,4.1],[.18,5],[.36,4.6],[.61,3.4],[.84,2.65],[1,2.6]],tint('forearms'));
@@ -1113,7 +1113,7 @@ const formView=(()=>{
    face=cross(X,D),N=at(at(C,D,18),face,1.5),gear=[],anchors=[],limbs=[],pivots=[];
   let muscle=EX[key].g;
   if(is('pulldown','pulldownN','uniPull','uniRow'))muscle='lats';
-  if(is('revFly','cableRear'))muscle='back';
+  if(is('revFly','cableRear'))muscle='rear';
   if(muscle==='chest')muscle=is('incline','smithInc','inclineBB','inclineDB','cableFly')?'chestU':'chestM';
   if(is('frontraise'))muscle='chestU';
   const bar=(a,b,r=2,c=frame)=>gear.push([a,b,r,c]),

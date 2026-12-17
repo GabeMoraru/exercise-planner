@@ -1,10 +1,11 @@
 # Merges a PR as soon as it is opened, but only if GabeMoraru opened it
 # from a branch in this repo. PRs from anyone else are left alone.
-# pull_request_target runs this file from main, so a PR cannot change it
-# for itself, and no PR code is checked out or run.
+# Uses pull_request (GitHub blocks pull_request_target on public repos by
+# default). Fork PRs only get a read-only token here, so they can't merge,
+# and the job is skipped for them anyway. No PR code is checked out or run.
 name: Auto-merge
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, ready_for_review]
 permissions:
   contents: write

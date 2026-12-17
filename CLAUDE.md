@@ -6,7 +6,9 @@
 - Exercise selection: `autoTpl(k)` fills each day's `ROLES` from `PAIRS[role][k % n]` ([A day, B day]); pairs rotate per block so movements change between mesocycles. `VAR` maps gym-specific picks. Order: neck last, then 1°, 2°, other; compounds (`c:1`) first within a tier.
 - Form: every `EX` key needs `HOW` (muscles, setup, cues; own words, repo is public) and `DEMO` (stick-figure poses a=stretch, b=squeeze; `v:"t"` top view, `inset` for a top-view angle).
 - Prescription: strength = load × (1 + 0.025 × (reps + RIR)). RIR values: +1=-1, 0-1=0.5, 2-1=1.5.
-- Schedule: queue UA→LA→UB→LB; never 3 training days in a row; Tue–Thu = work gym, else home.
+- Gyms: `cfg.gyms` (≤3, each `eq` = ids from `EQ`, `db` = heaviest dumbbell). `EX[k].q` lists needed equipment (inner array = any of). `dayEx()` resolves a day's slots per gym: first available preference (`VAR` lists), else a same-role fill-in (`ROLEX`) never repeated that day, else the slot is dropped. Logging pins the exercise in `s.ex`.
+- New users get a setup screen and start at Mesocycle 1. A saved cfg without `gyms` is migrated by `norm()` to the original two gyms with `legacy:1` (Meso 4, `SEED`, `BASE`).
+- Schedule: queue UA→LA→UB→LB; `cfg.days[dow]` = {g, s: pref|alt|ask|off}; `cfg.maxRow` days in a row; `cfg.skip`/`cfg.on` per-date overrides.
 - Check: extract the `<script>` and run `node --check`.
 - PRs opened by GabeMoraru auto-merge (`.github/workflows/auto-merge.yml`) once that check passes. Republishing the artifact is still a manual step.
 - Publish: republish `index.html` to artifact slug `82db8d23-80ff-4cab-a019-1c035e03d23f` (capabilities db, user, ui).

@@ -123,6 +123,8 @@ canvas{width:100%;height:100%;object-fit:contain;filter:drop-shadow(3px 13px 8px
 [role=switch][aria-checked=true] i{left:24px}
 .tools{margin:24px 0 18px}
 .tools>*{flex:1}
+.tools>.text{flex:none}
+.fam{display:flex;flex-wrap:wrap;gap:6px 14px}.fam span{display:inline-flex;align-items:center;gap:4px}#visitForm .pair{margin-bottom:14px}
 .pair,.choices,.steps,.fields{display:flex;gap:8px}
 .pair button,.choices button,.round,#rest button,.nextBar button:last-child{background:var(--raised);border-radius:14px;font-size:15px}
 .pair button,.choices button{flex:1;min-width:0;min-height:46px}
@@ -505,7 +507,7 @@ const BASE=[
 ];
 
 /* ---------- state + storage ---------- */
-const CFG0={skip:{},on:{},gym:{},keep:{},steps:{},setup:{}};
+const CFG0={skip:{},on:{},gym:{},keep:{},steps:{},setup:{},visits:{},ver:{}};
 let st={cfg:{...CFG0},sess:{}},known=false,pending=true;
 let db=null,uid=null,col=null,view='today',sx={id:null,i:0},draft={};
 const $=id=>document.getElementById(id);
@@ -540,7 +542,9 @@ const saveCfg=()=>save('cfg'),saveSess=id=>save(id);
 
 /* ---------- scheduling ---------- */
 const gyms=()=>st.cfg.gyms||[];
-const gymById=id=>gyms().find(g=>g.id===id);
+// a one-off visit to another gym is stored per date ('x_'+date) with its own equipment; its sets never feed your gyms' history
+const gymById=id=>gyms().find(g=>g.id===id)||st.cfg.visits?.[id];
+const isVisit=id=>!!st.cfg.visits?.[id];
 const gymFor=d=>{const g=st.cfg.gym[d]||st.cfg.days?.[dow(d)]?.g;return gymById(g)?g:gyms()[0]?.id};
 const dayMode=d=>st.cfg.days?.[dow(d)]?.s==='pref'?'pref':'rest';
 // sessions done before the app (no logs; they only set the queue and the rest-day rule)
@@ -628,16 +632,32 @@ const ex0=sl=>cands(sl.ex)[0];
 const hasEq=(G,r)=>Array.isArray(r)?r.some(x=>G.eq.includes(x)):G.eq.includes(r);
 const avail=(ex,G)=>(EX[ex].q||[]).every(r=>hasEq(G,r));
 const exOf=(slot,g)=>dayEx([slot],g)[0];
-function fillIn(x,G,used){
- const e=EX[x],pool=[...(ROLEX[ROLEOF[x]]||[]),...Object.keys(EX).filter(k=>EX[k].g===e.g)];
- return pool.find(k=>!used.has(k)&&avail(k,G)&&!!EX[k].c===!!e.c)||null}
+function fillIn(x,G,used,avoid){
+ const e=EX[x],pool=[...(ROLEX[ROLEOF[x]]||[]),...Object.keys(EX).filter(k=>EX[k].g===e.g)],ok=k=>!used.has(k)&&avail(k,G)&&!!EX[k].c===!!e.c;
+ return pool.find(k=>ok(k)&&!avoid?.has(k))||pool.find(ok)||null}
 // a day's slots resolve together so fill-ins never repeat an exercise already in that day
-function dayEx(slots,g){
+function dayEx(slots,g,avoid){
  const G=gymById(g),cs=slots.map(sl=>cands(sl.ex,g));if(!G)return cs.map(c=>c[0]);
  const out=cs.map(c=>c.find(e=>avail(e,G))||null),used=new Set(out);
- return out.map((x,i)=>{if(x)return x;const f=fillIn(cs[i][0],G,used);used.add(f);return f})}
+ return out.map((x,i)=>{if(x)return x;const f=fillIn(cs[i][0],G,used,avoid);used.add(f);return f})}
+/* Each workout has one version per gym: what that gym's equipment allows. Fill-ins avoid what the previous block used
+ at the same gym, so variation between mesocycles holds at every gym. A block's versions freeze on its first session;
+ a frozen exercise the gym can no longer do falls back to the live pick. One-off visits are never frozen. */
+let _vc=null;
+function verLive(b,g){
+ const bs=blocks(),pb=bs[bs.indexOf(b)-1],avoid=isVisit(g)?null:new Set(pb?Object.values(verOf(pb,g)).flat():[]);
+ return Object.fromEntries(Object.keys(b.tpl).map(d=>[d,dayEx(b.tpl[d].slots,g,avoid)]))}
+function verOf(b,g){
+ if(!_vc){_vc=new Map();queueMicrotask(()=>_vc=null)}
+ const k=b.id+'@'+g;if(_vc.has(k))return _vc.get(k);
+ const f=isVisit(g)?null:st.cfg.ver?.[b.id]?.[g],G=gymById(g);let live=null;const L=()=>live??=verLive(b,g);
+ const out=f&&G?Object.fromEntries(Object.keys(b.tpl).map(d=>[d,(f[d]||[]).length===b.tpl[d].slots.length?f[d].map((x,i)=>x&&EX[x]&&avail(x,G)?x:L()[d][i]):L()[d]])):L();
+ _vc.set(k,out);return out}
+function freezeVer(b){let ch=0;st.cfg.ver??={};const v=st.cfg.ver[b.id]??={};
+ gyms().forEach(({id})=>{if(!v[id]){v[id]=verLive(b,id);ch=1}});_vc=null;return ch}
+const sessEx=s=>verOf(blkOf(s),s.gym)[s.tpl]||dayEx(TT(s)[s.tpl].slots,s.gym);
 // exercise a session actually used for a slot (pinned when the first set is logged)
-const exAt=(s,i)=>s.ex?.[i]||dayEx(TT(s)[s.tpl].slots,s.gym)[i];
+const exAt=(s,i)=>s.ex?.[i]||sessEx(s)[i];
 const stepOf=key=>st.cfg.steps[key]??STEP[EX[key.split('@')[0]].eq];
 const dbMax=g=>gymById(g)?.db||1e9;
 const strength=(l,r,i)=>l*(1+.025*(r+i));
@@ -650,7 +670,7 @@ function history(key){
    const templates=TT(s);
    for(const [k,arr] of Object.entries(s.log||{})){
     const [tpl,si]=k.split(':'),sl=templates[tpl]?.slots[+si],sets=arr.filter(Boolean);
-    const ex=sl&&(s.ex?.[si]||dayEx(templates[tpl].slots,s.gym)[+si]);
+    const ex=sl&&(s.ex?.[si]||(tpl===s.tpl?sessEx(s):dayEx(templates[tpl].slots,s.gym))[+si]);
     if(!ex||!sets.length)continue;
     const station=ex+'@'+s.gym;
     if(!stationIndex.has(station))stationIndex.set(station,[]);
@@ -660,7 +680,7 @@ function history(key){
  }
  if(!stationIndex.has(key)){
   const ex=key.split('@')[0];
-  stationIndex.set(key,BASE.filter(b=>st.cfg.legacy&&b[1]===ex).map(b=>({
+  stationIndex.set(key,BASE.filter(b=>st.cfg.legacy&&!isVisit(key.split('@')[1])&&b[1]===ex).map(b=>({
    date:b[2],sets:b[3].map(([load,reps,rir])=>({load,reps,rir})),base:1
   })))
  }
@@ -686,6 +706,10 @@ function prescribe(sess,slotIdx,setIdx){
   let why=p.load>last.load?'Top of range hit: add weight':p.load<last.load?'Lighter to stay in range':'Same weight, beat last time';
   if(t<last.rir&&p.load===last.load)why='Harder RIR target this week';
   return{...p,why,last}}
+ if(isVisit(sess.gym)){
+  // one-off gym: start 10% under your latest set at one of your gyms, and let today's sets correct it
+  const src=gyms().map(({id})=>({id,e:history(ex+'@'+id).at(-1)})).filter(x=>x.e).sort((a,b)=>b.e.date.localeCompare(a.e.date))[0];
+  if(src){const x=src.e.sets[setIdx]||src.e.sets[0];return{...choose(strength(x.load,x.reps,x.rir)*.9,t,lo,hi,step,x.load,mx),why:'Estimate: 10% under '+gymName(src.id)}}}
  return{load:null,reps:Math.min(hi,lo+3),rir:Math.max(t,1.5),why:'First set on this machine. Choose a starting weight.',feeler:1}}
 function verdict(cur,prev){if(!prev)return null;const a=strength(cur.load,cur.reps,cur.rir),b=strength(prev.load,prev.reps,prev.rir);const q=a/b;return q>1.004?'up':q<.99?'down':'same'}
 
@@ -695,7 +719,7 @@ function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 const fmtL=l=>l==null?'—':(Math.round(l*10)/10)+'';
 const rx=p=>p.load==null?`${p.reps} reps @ ${rirLabel(p.rir)}`:`${fmtL(p.load)} × ${p.reps} @ ${rirLabel(p.rir)}`;
 function slotsOf(s){return TT(s)[s.tpl].slots.map((_,i)=>({sl:slotAt(s,i),i,ex:exAt(s,i)})).filter(({sl,ex})=>ex&&!(sl.ask&&st.cfg.keep[ex.replace(/[MC]$/,'')]==='drop'))}
-function stations(){const out=new Map();blocks().flatMap(b=>Object.values(b.tpl)).forEach(t=>gyms().forEach(({id:g})=>dayEx(t.slots,g).forEach(ex=>{if(ex)out.set(ex+'@'+g,{ex,g})})));
+function stations(){const out=new Map();blocks().forEach(b=>gyms().forEach(({id:g})=>Object.values(verOf(b,g)).flat().forEach(ex=>{if(ex)out.set(ex+'@'+g,{ex,g})})));
  for(const s of Object.values(st.sess))for(const i in s.ex||{})out.set(s.ex[i]+'@'+s.gym,{ex:s.ex[i],g:s.gym});return[...out.entries()]}
 function sparkPts(h,w=90,hh=34){const ys=h.map(e=>{const x=e.sets[0];return strength(x.load,x.reps,x.rir)});if(ys.length<2)return'';const mn=Math.min(...ys),mx=Math.max(...ys)||1;return ys.map((y,i)=>`${(i/(ys.length-1)*(w-6)+3).toFixed(1)},${(hh-4-(mx===mn?.5:(y-mn)/(mx-mn))*(hh-8)).toFixed(1)}`).join(' ')}
 const gOf=sl=>EX[ex0(sl)].g;
@@ -760,7 +784,7 @@ const paths={
  close:'m6 6 12 12M6 18 18 6',check:'m4 12 5 5L20 6',plus:'M5 12h14m-7-7v14',minus:'M5 12h14',
  search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5',
  play:'M6 4Q6 2 8 3l13 8q1 1 0 2L8 21q-2 1-2-1Z',
- clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+ clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',lock:'M6 11h12v10H6ZM8 11V8a4 4 0 0 1 8 0v3',
  list:'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1',
  today:'m2 15 7 7M5 12l7 7M12 5l7 7M15 2l7 7M3 19l2 2M19 3l2 2M9 15l6-6',
  home:'M3 10l9-7 9 7v10H3ZM9 20v-7h6v7',
@@ -1680,7 +1704,7 @@ function vToday(){
   <div class="copy">
    <div class="kicker"><i></i>${live?'In progress':now?'Today’s workout':'Next · '+nice(s.date)}</div>
    <h2>${TT(s)[s.tpl].name}</h2>
-   <button class="place" id="place">${icon('pin',17)}${gymName(s.gym)}${icon('down',15)}</button>
+   ${live||now?`<button class="place" id="place">${icon('pin',17)}${gymName(s.gym)}${icon(live&&totalLogged(s)?'lock':'down',15)}</button>`:`<span class="place">${icon('pin',17)}${gymName(s.gym)}</span>`}
    <div class="counts">${slotsOf(s).length} exercises <i></i> ${live?totalLogged(s)+'/':''}${all} sets</div>
   </div>
   <button class="start" id="start">${icon('play',18)}${live?'Resume session':early?'Start early':'Start session'}</button>
@@ -1692,31 +1716,36 @@ function vToday(){
  <div class="surface">${exerciseRows(s)}</div></section>`;
  weight(v.querySelector('canvas'));bindRows(v,s);syncWidget(s);
  $('date').onclick=$('openWeek').onclick=()=>goTo('week');
- $('place').onclick=()=>chooseGym(s,live);
- $('start').onclick=()=>{
-  if(early){
-   sheet('Start early?',`<p class="note">Where are you training today?</p>
-   <div class="pair">${gyms().map(({id:g})=>`<button data-loc="${g}" aria-pressed="${gymFor(today())===g}">${gymName(g)}</button>`).join('')}</div>
-   <button class="primary" id="confirmStart">Start session</button>`);
-   let g=gymFor(today());
-   panel.querySelectorAll('[data-loc]').forEach(b=>b.onclick=()=>{g=b.dataset.loc;selectOne(b)});
-   $('confirmStart').onclick=()=>{st.cfg.gym[today()]=g;saveCfg();closeSheet();startSess(nx)};
-  }else startSess(nx)
- };
+ if($('place'))$('place').onclick=()=>chooseGym(s,live);
+ $('start').onclick=()=>early?chooseGym({gym:gymFor(today())},null,()=>startSess(nx)):startSess(nx);
  if($('skipT'))$('skipT').onclick=()=>{st.cfg.skip[today()]=1;saveCfg();render();toast('Moved to the next available day')};
  v.querySelectorAll('[data-next]').forEach(b=>b.onclick=()=>{
   const n=+b.dataset.next,x=preview(upcoming[n],n+1);
   sheet(TT(x)[x.tpl].name,`<p class="note">${nice(x.date)} · ${gymName(x.gym)} · ${countSets(x)} sets</p>${exerciseRows(x)}`);bindRows(panel,x)
  })
 }
-function chooseGym(s,live){
- sheet('Training location',`<p class="note">${nice(s.date)}${live&&totalLogged(s)?' · Logged sets will move to this gym.':''}</p>
- ${gyms().map(({id:g})=>`<button class="row" data-gym="${g}">${icon(gymIcon(g))}<span class="name">${gymName(g)}</span>${s.gym===g?icon('check'):''}</button>`).join('')}`);
- panel.querySelectorAll('[data-gym]').forEach(b=>b.onclick=()=>{
-  const g=b.dataset.gym;
+/* Today's location only: later sessions follow Usual week. Locked once a set is logged, so sets stay with the machine they were done on. */
+function chooseGym(s,live,then){
+ if(live&&totalLogged(s))return toast('Location is locked after the first logged set');
+ sheet(then?'Start early?':'Training location',`<p class="note">${then?'Where are you training today?':'Today only'}</p>
+ ${gyms().map(({id:g})=>`<button class="row" data-gym="${g}">${icon(gymIcon(g))}<span class="name">${gymName(g)}</span>${s.gym===g?icon('check'):''}</button>`).join('')}
+ <button class="row" data-gym="">${icon('pin')}<span class="name">Other gym<small>One-off. Its sets stay separate.</small></span>${isVisit(s.gym)?icon('check'):''}</button>`);
+ const pick=g=>{
   if(live&&s.gym!==g){s.gym=g;delete s.ex;draft={};saveSess(s.id)}
-  st.cfg.gym[s.date]=g;saveCfg();closeSheet();render();toast(gymById(g).name+' selected')
- })
+  st.cfg.gym[today()]=g;saveCfg();closeSheet();render();toast(gymName(g)+' today');then?.()};
+ panel.querySelectorAll('[data-gym]').forEach(b=>b.onclick=()=>b.dataset.gym?pick(b.dataset.gym):visitSheet(pick))
+}
+const eqChecks=eq=>EQ.map(([h,o])=>`<h3 class="cueHead">${h}</h3><div class="checks">${Object.entries(o).map(([k,l])=>`<label><input type="checkbox" name="eq" value="${k}" ${eq.includes(k)?'checked':''}>${l}</label>`).join('')}</div>`).join('');
+function visitSheet(done){
+ const id='x_'+today(),old=st.cfg.visits[id],src=gymById(gymFor(today()))||gyms()[0],g=old||{eq:[...src.eq],db:src.db};
+ sheet('Other gym',`<form id="visitForm"><p class="note">Untick what it lacks. Missing equipment swaps to an equivalent.</p>
+ ${gyms().length?`<div class="pair">${gyms().map(x=>`<button type="button" data-copy="${x.id}">Copy ${esc(x.name)}</button>`).join('')}</div>`:''}
+ <label>Heaviest dumbbell (lb)<input name="db" type="number" min="5" step="5" inputmode="numeric" value="${g.db}"></label>
+ ${eqChecks(g.eq)}<button class="primary">Use for today</button></form>`);
+ panel.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{const G=gymById(b.dataset.copy);
+  panel.querySelectorAll('[name=eq]').forEach(c=>c.checked=G.eq.includes(c.value));panel.querySelector('[name=db]').value=G.db;selectOne(b)});
+ $('visitForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);
+  st.cfg.visits={...st.cfg.visits,[id]:{id,name:'Other gym',ic:'pin',db:Number(f.get('db'))||50,eq:f.getAll('eq')}};_vc=null;done(id)}
 }
 function selectOne(b){for(const x of b.parentNode.children)x.setAttribute('aria-pressed',x===b);buzz(6)}
 function sheet(title,html){
@@ -1819,7 +1848,7 @@ function gymSheet(id){
  const old=gymById(id),g=old||{id:'g'+Date.now().toString(36),name:'Gym '+(gyms().length+1),ic:'pin',db:100,eq:[...EQALL]};
  sheet(old?'Edit gym':'New gym',`<form id="gymForm"><label for="gName">Name</label><div class="nameIc"><button type="button" id="gIc" aria-label="Change icon">${icon(g.ic)}</button><input id="gName" name="name" required maxlength="30" autocomplete="off" value="${esc(g.name)}"></div>
  <label>Heaviest dumbbell (lb)<input name="db" type="number" min="5" step="5" inputmode="numeric" value="${g.db}"></label>
- ${EQ.map(([h,o])=>`<h3 class="cueHead">${h}</h3><div class="checks">${Object.entries(o).map(([k,l])=>`<label><input type="checkbox" name="eq" value="${k}" ${g.eq.includes(k)?'checked':''}>${l}</label>`).join('')}</div>`).join('')}
+ ${eqChecks(g.eq)}
  <button class="primary">Save gym</button>${old&&gyms().length>1?'<button type="button" class="text" id="rmGym">Remove gym</button>':''}</form>`);
  let ic=g.ic;
  // tap the icon in the name field to cycle it
@@ -1842,10 +1871,10 @@ const SETUPL={Seat:'Seat height',Cable:'Cable height',Back:'Back pad',Pad:'Leg o
 const setupText=k=>Object.entries(st.cfg.setup[k]||{}).filter(([,v])=>v).map(([a,b])=>(SETUPL[a]||a)+' '+b).join(' · ');
 // gyms an exercise is planned or logged at, most recently trained first
 function exGyms(ex){const gs=stations().filter(([,o])=>o.ex===ex).map(([k,o])=>({k,g:o.g,h:history(k)}));
- return gs.sort((a,b)=>(b.h.at(-1)?.date||'').localeCompare(a.h.at(-1)?.date||''))}
+ return gs.sort((a,b)=>isVisit(a.g)-isVisit(b.g)||(b.h.at(-1)?.date||'').localeCompare(a.h.at(-1)?.date||''))}
 function vLibrary(){
  v.innerHTML=`<h1>${tabs.hist}</h1>
- <div class="tools"><label class="search">${icon('search')}<input id="query" autocomplete="off" type="search" placeholder="Find an exercise…" aria-label="Find an exercise" value="${esc(query)}"></label></div>
+ <div class="tools"><label class="search">${icon('search')}<input id="query" autocomplete="off" type="search" placeholder="Find an exercise…" aria-label="Find an exercise" value="${esc(query)}"></label><button class="text" id="fams">${icon('layer',17)}Families</button></div>
  <div id="matches" class="surface"></div>`;
  function populate(){
   const q=query.toLowerCase().trim(),seen=new Set();
@@ -1859,14 +1888,25 @@ function vLibrary(){
   $('matches').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>exSheet(b.dataset.x))
  }
  populate();
- $('query').oninput=e=>{query=e.target.value;populate()}
+ $('query').oninput=e=>{query=e.target.value;populate()};$('fams').onclick=famSheet
+}
+/* Families: read-only. Each role's substitutes, best first, with the gyms that can do each one,
+ and where this block's workouts differ by gym. The order is set by the block planner, not edited here. */
+const ROLEN={chest:'Chest',rowH:'Row',vert:'Vertical pull',traps:'Traps',side:'Side delts',delt2:'Rear or front delts',tri:'Triceps',bi:'Biceps',fore:'Forearms',
+ calves:'Calves',quadI:'Quad isolation',hams:'Hamstrings',quadC:'Quad compound',add:'Adductors',abs:'Abs',wrist:'Wrist',neck:'Neck'};
+function famSheet(){
+ const b=curBlock(),G=gyms(),V=G.map(g=>verOf(b,g.id)),exN=x=>esc(names[x]||EX[x]?.n||'None');
+ const diff=G.length>1?ORDER.map(d=>{const rows=V[0][d].map((_,i)=>i).filter(i=>V.some(v=>v[d][i]!==V[0][d][i]));
+  return rows.length?`<h3 class="cueHead">${TPL[d].name}</h3>`+rows.map(i=>`<p class="note fam">${G.map((g,j)=>`<span>${icon(g.ic,15)}${exN(V[j][d][i])}</span>`).join('')}</p>`).join(''):''}).join(''):'';
+ sheet('Families',`${diff?`<p class="note">${esc(b.name)}: where your gyms differ</p>${diff}`:''}
+ ${Object.values(ROLES).flat().map(r=>`<h3 class="cueHead">${ROLEN[r]||r}</h3><p class="note fam">${(ROLEX[r]||[]).filter(x=>EX[x]).map(x=>`<span>${exN(x)}${G.filter(g=>avail(x,g)).map(g=>icon(g.ic,13)).join('')}</span>`).join('')}</p>`).join('')}`)
 }
 function exSheet(ex,g){
  const e=EX[ex],gs=exGyms(ex),cur=gs.find(x=>x.g===g)||gs[0];
  const k=cur?.k||ex+'@'+(g||gyms()[0].id),h=history(k).slice().reverse(),back=()=>exSheet(ex,cur?.g);
  sheet(e.n,`<p class="note">${esc(HOW[ex]?.w||e.m)} · Tempo ${e.tempo}</p>${demoPlayer(ex)}
  ${cueList(HOW[ex]?.s,'Setup')}${cueList(HOW[ex]?.d,'Do')}
- ${gs.length>1?`<div class="pair exGym">${gs.map(x=>`<button data-xg="${x.g}" aria-pressed="${x===cur}">${icon(gymIcon(x.g),18)}${gymName(x.g)}</button>`).join('')}</div>`:`<p class="note">${gymName(cur?.g)}</p>`}
+ ${gs.length>1?`<div class="pair exGym">${gs.map(x=>`<button data-xg="${x.g}" aria-pressed="${x===cur}">${icon(gymIcon(x.g),18)}${gymName(x.g)}${isVisit(x.g)?' '+shortDate(x.g.slice(2)):''}</button>`).join('')}</div>`:`<p class="note">${gymName(cur?.g)}</p>`}
  <button class="row setupRow" id="exSetup">${icon('gear')}<span class="name">Machine setup<small>${esc(setupText(k)||'Not set')} · +${stepOf(k)} lb steps</small></span>${icon('right',17)}</button>
  ${trend(history(k))}
  ${h.length?`<table><thead><tr><th>Date</th><th>lb × reps @ RIR</th><th>Est. lb</th></tr></thead><tbody>
@@ -1919,6 +1959,7 @@ function startSess(nx){
   if(st.sess[id]?.done)return toast('Already logged today');
   s=st.sess[id]={id,tpl:nx.tpl,date:today(),gym:gymFor(today()),log:{},started:Date.now(),blk:b.id,micro:microNo()};
   if(b.gen&&!st.cfg.frozen?.[b.id]){st.cfg.frozen={...st.cfg.frozen,[b.id]:b.tpl};saveCfg()}
+  if(freezeVer(b))saveCfg()
   if(st.cfg.skip[today()]){delete st.cfg.skip[today()];saveCfg()}
   saveSess(id)
  }

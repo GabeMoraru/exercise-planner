@@ -271,7 +271,7 @@ const saveCfg=()=>save('cfg'),saveSess=id=>save(id);
 /* ---------- scheduling ---------- */
 const gymFor=d=>st.cfg.gym[d]||([2,3,4].includes(dow(d))?'work':'home');
 // sessions done in TrainHeroic before the switch (no logs; they only set the queue and the rest-day rule)
-const SEED=[{id:'th1',tpl:'UA',date:'2026-12-14',gym:'home',done:true,log:{},blk:'m4',micro:9},{id:'th2',tpl:'LA',date:'2026-12-16',gym:'work',done:true,log:{},blk:'m4',micro:9}];
+const SEED=[{id:'th1',tpl:'UA',date:'2026-12-15',gym:'work',done:true,log:{},blk:'m4',micro:9},{id:'th2',tpl:'LA',date:'2026-12-16',gym:'work',done:true,log:{},blk:'m4',micro:9}];
 const doneList=()=>[...SEED,...Object.values(st.sess)].filter(s=>s.done).sort((a,b)=>a.date<b.date?-1:1);
 function nextTpl(){const d=doneList();if(!d.length)return'UA';return ORDER[(ORDER.indexOf(d[d.length-1].tpl)+1)%4]}
 // auto plan: focus rotates each mesocycle; 12 micros = easy week + 10 + deload. A block's tpl freezes on its first session.

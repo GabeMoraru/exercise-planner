@@ -586,7 +586,12 @@ function plan(n=8){
   const target=Math.min(4,days.filter(e=>lift(e)&&e>=fl).length);
   const have=doneList().filter(x=>inWk(x.date,m)).length+out.filter(x=>inWk(x.date,m)).length;
   const left=days.filter(e=>e>d&&lift(e)&&allowed(e)&&!trained.has(e)).length;
-  return have+left<target};
+  if(have+left>=target)return false;
+  // a make-up must not push a later lift day past 2 in a row
+  const t2=new Set(trained).add(d);
+  for(const e of [add(d,1),add(d,2)]){if(!lift(e)||!allowed(e)||t2.has(e))continue;
+   if(t2.has(add(e,-1))&&t2.has(add(e,-2)))return false;t2.add(e)}
+  return true};
  for(let k=out.length;k<n;k++){
   let best=null,score=1e9;
   if(starts.has(nd+k)){const last=k?out[k-1].date:doneList().at(-1)?.date;if(last&&cur<add(last,DEAD+1)){cur=add(last,DEAD+1);fl=cur}}

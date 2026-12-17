@@ -34,7 +34,7 @@ nav.tabs button[aria-current=true]{background:var(--ink);color:var(--bg)}
 /* hero */
 .hero{position:relative;border-radius:28px;background:var(--ink);color:var(--bg);padding:22px 20px 20px;overflow:hidden;margin-top:6px}
 .hero .kick{font-size:15px;opacity:.75}
-.hero h1{font-size:clamp(52px,14vw,88px);line-height:.92;margin:6px 0 4px}
+.hero h1{font-size:clamp(52px,14vw,88px);line-height:.92;margin:6px 0 20px}
 .hero .meta{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;background:color-mix(in srgb,currentColor 12%,transparent)}
 .plates{position:absolute;right:-34px;top:-18px;width:190px;height:190px;pointer-events:none;opacity:.95}
@@ -382,18 +382,17 @@ function vToday(){
  const cb=live?blkOf(live):curBlock();const fake={id:'preview',tpl:nx.tpl,gym:nx.gym,date:nx.date,log:{},blk:cb.id,micro:live?.micro||microNo()};const TP=cb.tpl;
  const items=slotsOf(fake).map(({sl,i},n)=>{const e=EX[exOf(sl,nx.gym)];const p0=prescribe(fake,i,0);return`<li style="animation-delay:${n*45}ms"><span>${esc(e.n)}</span><span>${sl.sets}× · ${esc(p0.load==null?'find weight':fmtL(p0.load)+' lb')}</span></li>`}).join('');
  v.innerHTML=`<section class="hero">${plateSvg}<div class="kick">${isToday?'Today':esc(nice(nx.date))} · ${esc(GYMS[nx.gym])}</div><h1>${esc(TP[nx.tpl].name)}</h1>
- <div class="meta"><span class="pill">Micro ${fake.micro}${cb.gen&&fake.micro===1?' · easy week':cb.gen&&cb.deload&&fake.micro>=cb.len?' · deload':''}</span><span class="pill">Session ${ORDER.indexOf(nx.tpl)+1} of 4</span><span class="pill">${slotsOf(fake).length} exercises</span></div>
+
  <button class="go" id="start">${live?'Resume session':isToday?'Start session':'Start early'}</button><ul class="prev">${items}</ul></section>
  <h2>Up next</h2><div class="list">${p.slice(1,4).map(x=>`<div class="item"><span class="tag ${TP[x.tpl].type}">${esc(TP[x.tpl].name)}</span><span class="nm">${esc(nice(x.date))}<small>${esc(GYMS[x.gym])}</small></span></div>`).join('')}</div>
- ${isToday&&!live?'<div class="row"><button class="btn" id="skipT">Can\'t train today</button></div><p class="note">Skipping moves the rest of the week forward and keeps the Upper, Lower order.</p>':''}`;
+ ${isToday&&!live?'<div class="row"><button class="btn" id="skipT">Can\'t train today</button></div>':''}`;
  $('start').onclick=()=>startSess(nx);
  if($('skipT'))$('skipT').onclick=()=>{st.cfg.skip[today()]=1;saveCfg();toast('Moved. Plan updated.');render()}}
 function vWeek(){
  const v=$('v');const p=plan(10);const m0=monday(today());
  const weeks=[m0,add(m0,7)];
  v.innerHTML=weeks.map((m,wi)=>`<h2>${wi?'Next week':'This week'}</h2><div class="week">${[0,1,2,3,4,5,6].map(k=>{const d=add(m,k);const done=doneList().find(s=>s.date===d);const pl=p.find(x=>x.date===d);const it=done||pl;const off=!allowed(d);
-  return`<div class="day ${d===today()?'today':''} ${off?'off':''}" style="animation:rise .4s ${k*40}ms var(--out) both"><small>${DAYS[dow(d)]}</small><span class="d">${pd(d).getDate()}</span>${it?`<span class="tag ${(done?TT(done):curBlock().tpl)[it.tpl].type} ${done?'done':''}">${esc((done?TT(done):curBlock().tpl)[it.tpl].name.replace('pper ','').replace('ower ',''))}</span><span class="gym">${it.gym==='work'?'Work':'Home'}</span>`:''}${dow(d)===5&&d>=today()?`<button class="fri" data-m="${m}">${st.cfg.fri[m]?'Can train':'Off'}</button>`:''}${d>=today()&&dow(d)!==5&&!done?`<button class="fri" data-s="${d}">${st.cfg.skip[d]?'Blocked':'Block'}</button>`:''}</div>`}).join('')}</div>`).join('')+
- `<p class="note">Blue is an upper day, red is a lower day. Tue to Thu use the work gym, other days the personal gym. Fridays are off unless you turn them on for that week. Never three days in a row.</p>`;
+  return`<div class="day ${d===today()?'today':''} ${off?'off':''}" style="animation:rise .4s ${k*40}ms var(--out) both"><small>${DAYS[dow(d)]}</small><span class="d">${pd(d).getDate()}</span>${it?`<span class="tag ${(done?TT(done):curBlock().tpl)[it.tpl].type} ${done?'done':''}">${esc((done?TT(done):curBlock().tpl)[it.tpl].name.replace('pper ','').replace('ower ',''))}</span><span class="gym">${it.gym==='work'?'Work':'Home'}</span>`:''}${dow(d)===5&&d>=today()?`<button class="fri" data-m="${m}">${st.cfg.fri[m]?'Can train':'Off'}</button>`:''}${d>=today()&&dow(d)!==5&&!done?`<button class="fri" data-s="${d}">${st.cfg.skip[d]?'Blocked':'Block'}</button>`:''}</div>`}).join('')}</div>`).join('');
  v.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const m=b.dataset.m;st.cfg.fri[m]=!st.cfg.fri[m];saveCfg();buzz(10);render()});
  v.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const d=b.dataset.s;if(st.cfg.skip[d])delete st.cfg.skip[d];else st.cfg.skip[d]=1;saveCfg();buzz(10);render()})}
 function stations(){const out=new Map();blocks().flatMap(b=>Object.values(b.tpl)).forEach(t=>t.slots.forEach(sl=>['home','work'].forEach(g=>{const ex=exOf(sl,g);if(EX[ex].gym&&EX[ex].gym!==g)return;out.set(ex+'@'+g,{ex,g})})));return[...out.entries()]}

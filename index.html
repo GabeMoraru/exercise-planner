@@ -1742,7 +1742,7 @@ function vWeek(){
   const d=add(m,k),done=doneList().find(s=>s.date===d),active=live?.date===d;
   const it=done||(active?live:p.find(x=>x.date===d)),off=!allowed(d),fixed=done||d<today()||active;
   return `<div class="row day ${d===today()?'current':''}"><span class="datebox">${DAYS[dow(d)]}<b>${pd(d).getDate()}</b></span>
-   <span class="name">${it?TPL[it.tpl].name:dead(d)?'Dead week':off?'Unavailable':REST}${it?'<small>'+gymName(it.gym)+'</small>':''}</span>
+   <span class="name">${it?TPL[it.tpl].name:dead(d)?'Dead week':REST}${it?'<small>'+gymName(it.gym)+'</small>':''}</span>
    ${fixed?(done?icon('check'):active?'In progress':''):`<button role="switch" aria-checked="${!off}" data-day="${d}" aria-label="Available ${nice(d)}"><i></i></button>`}</div>`
  }).join('')}</div></section>`).join('')}</div>
  ${daysHTML()}

@@ -1774,14 +1774,16 @@ function vWelcome(){
 function offRanges(){
  const ds=Object.keys(st.cfg.skip).filter(d=>st.cfg.skip[d]&&d>=today()).sort(),out=[];
  ds.forEach(d=>{const r=out.at(-1);if(r&&add(r[1],1)===d)r[1]=d;else out.push([d,d])});return out}
+// would making weekday d a lift day give 3 lift days in a row (Sun wraps to Mon)?
+const run3=d=>{const L=i=>i===d||st.cfg.days[(i+7)%7].s==='pref';return [-2,-1,0].some(k=>L(d+k)&&L(d+k+1)&&L(d+k+2))};
 function daysHTML(){const G=gyms(),c=st.cfg;return `<section>${heading('Usual week')}<p class="note">A missed lift moves to the next free recovery day.</p>
  <div class="surface">${WEEK.map(d=>{const x=c.days[d],mode=c.days[d].s==='pref'?'pref':'rest';return `<div class="row wk"><span class="datebox">${DAYS[d]}</span><div class="wkBody">
-  <div class="choices">${MODES.map(([k,l])=>`<button data-wd="${d}" data-mode="${k}" aria-pressed="${mode===k}">${l}</button>`).join('')}</div>
+  <div class="choices">${MODES.map(([k,l])=>`<button data-wd="${d}" data-mode="${k}" aria-pressed="${mode===k}" ${k==='pref'&&mode!=='pref'&&run3(d)?'disabled title="Max 2 lift days in a row"':''}>${l}</button>`).join('')}</div>
   ${G.length>1?`<select data-wg="${d}" aria-label="${DAYS[d]} gym">${G.map(g=>`<option value="${g.id}" ${gymFor0(d)===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select>`:''}</div></div>`}).join('')}</div></section>
  <section>${heading('Time off')}<form id="off" class="fields"><label>From<input type="date" name="a" required min="${today()}"></label><label>To<input type="date" name="b" min="${today()}"></label><button class="primary">Add time off</button></form>
  <div class="surface">${offRanges().map(([a,b])=>`<div class="row"><span class="name">${a===b?nice(a):shortDate(a)+' – '+shortDate(b)}</span><button class="round" data-unoff="${a}|${b}" aria-label="Remove time off">${icon('close',18)}</button></div>`).join('')}</div></section>`}
 function daysWire(v){const c=st.cfg;
- v.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{{const x=c.days[+b.dataset.wd];if((x.s==='pref')!==(b.dataset.mode==='pref'))x.s=b.dataset.mode};saveCfg();buzz(6);vWeek()});
+ v.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{{const d=+b.dataset.wd,x=c.days[d];if(b.dataset.mode==='pref'&&x.s!=='pref'&&run3(d))return toast('Max 2 lift days in a row');if((x.s==='pref')!==(b.dataset.mode==='pref'))x.s=b.dataset.mode};saveCfg();buzz(6);vWeek()});
  v.querySelectorAll('[data-wg]').forEach(x=>x.onchange=()=>{c.days[+x.dataset.wg].g=x.value;saveCfg()});
  $('off').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),a=f.get('a'),b=f.get('b')||a;
   if(b<a)return toast('End date is before start');

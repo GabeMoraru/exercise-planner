@@ -575,7 +575,8 @@ const formView=(()=>{
    <div class="dmStage">
     <canvas width="800" height="680" tabindex="0" role="img" aria-label="${esc(EX[key].n)}. ${d.stop}.${d.cable?' '+d.cable+' pulley.':''} Drag or use arrow keys to rotate. Home resets."></canvas>
    </div>
-   <div class="dmOrbit">${icon('orbit',18)}<span>Drag to rotate</span></div>
+   <div class="repCycle" aria-hidden="true"><i></i></div>
+   <div class="dmOrbit"><button class="playback"></button>${icon('orbit',18)}<span>Drag to rotate</span></div>
    <div class="dmKey"><span class="dmTarget">${target}</span>${other?`<span class="dmTarget dmOther">${other}</span>`:''}<span class="dmAxis">${names[d.axis]} axis</span><span class="dmPath">${names[d.path]} path</span></div>
   </section>`
  }
@@ -609,6 +610,15 @@ const formView=(()=>{
   let scene=resize(pixelWidth(canvas.clientWidth)),slowFrames=0,limited=false;
   const main=el.querySelector('.dmMain'),view=el.querySelector('.dmView'),guides=el.querySelector('.dmGuides'),
    orbit=el.querySelector('.dmOrbit span'),{period,phase}=cadence(key);
+  const playback=el.querySelector('.playback'),cycle=el.querySelector('.repCycle i');
+  let playing=!reduce.matches;
+  function setPlayback(on){
+   playing=on;
+   playback.innerHTML=icon(on?'pause':'play',14)+(on?'Pause':'Play');
+   playback.setAttribute('aria-label',on?'Pause demonstration':'Play demonstration')
+  }
+  setPlayback(playing);
+  playback.onclick=()=>setPlayback(!playing);
   let time=0,swap=false,show=true,frame,last=performance.now(),draw,prev,visible=true;
   let angle=d.view,preset=0,drag=null,flight=null,dirty=true;
   const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting});
@@ -624,6 +634,7 @@ const formView=(()=>{
   catch{sizing.observe(canvas)}
   function paint(){
    const x=phase(time);
+   if(x!==prev)cycle.style.transform=`scaleX(${x})`;
    if(dirty){
     const alt=preset===1&&!flight;
     draw=scene(angle,alt,show,!flight&&preset!==-1);
@@ -653,7 +664,7 @@ const formView=(()=>{
      angle=mix(from,to,1-(1-t)**4);dirty=true;
      if(t===1)flight=null
     }
-    time+=Math.max(0,Math.min(200,now-last))/1000;
+    if(playing)time+=Math.max(0,Math.min(200,now-last))/1000;
     if(time>=period){time-=period;if(key==='dbcurl'){swap=!swap;prev=null}}
     last=now;paint()
    }
@@ -717,11 +728,13 @@ const formView=(()=>{
      draw(.7);
      if(reduce.matches)return;
      const {period,phase}=cadence(key);
-     let frame,last=0,prev;
+     let frame,last=0,prev,elapsed=0;
      function tick(now){
-      if(!canvas.isConnected||(!live&&!btn.matches(':hover,:focus-visible'))){frame=null;return}
-      if(panel.open===panel.contains(canvas)&&now-last>50){
-       const t=now/1000,x=phase(t%period);
+      if(reduce.matches||!canvas.isConnected||(!live&&!btn.matches(':hover,:focus-visible'))){frame=null;return}
+      if(btn.hasAttribute('data-paused')||panel.open!==panel.contains(canvas))last=now;
+      else if(now-last>50){
+       elapsed+=Math.min(150,now-last)/1000;
+       const t=elapsed,x=phase(t%period);
        if(x!==prev)draw(x,key==='dbcurl'&&Math.floor(t/period)%2===1);
        prev=x;last=now
       }

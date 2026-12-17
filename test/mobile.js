@@ -1,0 +1,52 @@
+// Run with Playwright. Check touch targets with an active rest timer.
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright'),open=require('./app');
+
+(async()=>{
+ const browser=await chromium.launch();
+ try{
+  for(const [width,height] of [[320,568],[390,844]]){
+   const p=await browser.newPage({viewport:{width,height},hasTouch:true,reducedMotion:width===320?'reduce':'no-preference'});
+   const errors=[];
+   p.on('pageerror',e=>errors.push(e.message));
+   await open(p,'today,dow');
+   const tap=selector=>p.locator(selector).first().tap();
+   const fits=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await fits();
+   await tap('#sampleNext');
+   assert.equal(await p.locator('#sample canvas').getAttribute('data-rep'),'hack');
+   await tap('#go');
+   await tap('[data-gid]');
+   await tap('#toggleEq');
+   assert.equal(await p.locator('[name=eq]:checked').count(),0);
+   await tap('#toggleEq');
+   await tap('#gymForm .primary');
+   await tap('#setupDone');
+   await fits();
+   const day=await p.evaluate(()=>T.dow(T.today()));
+   await tap(`[data-wd="${day}"][data-mode=pref]`);
+   await tap('[data-view=hist]');
+   await p.selectOption('#muscleFilter',{index:1});
+   await p.fill('#query','no such exercise');
+   await tap('#clearFilters');
+   assert(await p.locator('[data-x]').count()>0);
+   await tap('[data-view=today]');
+   await tap('#start');
+   await p.fill('#L','20');
+   await p.fill('#R','5');
+   await tap('[data-rir]');
+   await tap('#log');
+   await fits();
+   for(const id of ['#log','#next','#restAdd','#restSkip']){
+    await p.locator(id).tap({trial:true,timeout:5000})
+   }
+   await tap('#restSkip');
+   await tap('#back');
+   await tap('#start');
+   assert.match(await p.locator('#list').innerText(),/^1\//);
+   assert.deepEqual(errors,[]);
+   await p.close();
+   console.log('Passed mobile workout at '+width+' × '+height)
+  }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

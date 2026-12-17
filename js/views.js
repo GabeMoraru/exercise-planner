@@ -14,14 +14,19 @@ const heading=(title,extra='')=>`<div class="heading"><h2>${title}</h2>${extra}<
 function goTo(name){
  const old=view,previous=$('tabs').querySelector('[aria-current=true]');
  if(old!==name)$('toast').classList.remove('on');
- view=name;render();scrollTo(0,0);buzz(6);
+ view=name;render();v.scrollTop=0;scrollTo(0,0);buzz(6);
  if(old===view)return;
+ v.focus({preventScroll:true});
  const current=$('tabs').querySelector('[aria-current=true]');
  if(previous&&current&&old!=='sess'&&view!=='sess'){
   const dx=previous.offsetLeft-current.offsetLeft;
   motion(current.querySelector('.tabFill'),[{transform:`translateX(${dx}px)`},{transform:'none'}],360)
  }
- motion(v,[{opacity:.3,transform:'translateY(10px)'},{opacity:1,transform:'none'}])
+ const direction=Math.sign(Object.keys(tabs).indexOf(view)-Object.keys(tabs).indexOf(old));
+ motion(v,[{opacity:.5,transform:'translateY(9px)',clipPath:direction>0?'inset(0 5% 0 0)':'inset(0 0 0 5%)'},
+  {opacity:1,transform:'none',clipPath:'inset(0)'}]);
+ if(view==='today'&&v.querySelector('.plan'))revealRows(v.querySelector('.plan .surface'));
+ if(view==='setup')revealRows(v.querySelector('.surface'));
 }
 $('tabs').innerHTML=Object.entries(tabs).map(([k,name])=>`<button data-view="${k}"><i class="tabFill"></i>${icon(k,22)}${name}</button>`).join('');
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>goTo(b.dataset.view));
@@ -92,7 +97,7 @@ function vToday(){
  const early=!live&&!now;
  v.innerHTML=`<div class="overview">${title}
  <section class="hero">
-  <div class="orbit" aria-hidden="true"></div>
+  ${contours()}
   <button class="model" aria-label="Rotate dumbbell"><canvas width="912" height="768"></canvas></button>
   <div class="copy">
    <div class="kicker"><i></i>${live?'In progress':now?'Today’s workout':'Next · '+nice(s.date)}</div>
@@ -105,12 +110,16 @@ function vToday(){
  ${now&&!live?'<button class="text skipDay" id="skipT">Can’t train today?</button>':''}
  <section class="up">${heading('Up next','<button class="text" id="openWeek">Schedule '+icon('arrow',16)+'</button>')}
  <div class="surface">${upcoming.map((x,i)=>`<button class="row" data-next="${i}"><span class="datebox">${DAYS[dow(x.date)]}<b>${pd(x.date).getDate()}</b></span><span class="name">${TPL[x.tpl].name}<small>${gymName(x.gym)}</small></span><span class="tag ${x.tpl[0]}">${countSets(preview(x,i+1))} sets</span>${icon('right',17)}</button>`).join('')||'<p class="empty">No later sessions planned</p>'}</div></section></div>
- <section class="plan">${heading('Session plan',`<small>Week ${s.micro} of ${blkOf(s).len}</small>`)}
- <div class="surface">${exerciseRows(s)}</div></section>`;
+ <section class="plan">${heading('Session plan',`<small class="weekMeter">Week ${s.micro} of ${blkOf(s).len}<span aria-hidden="true">${Array.from({length:blkOf(s).len},(_,i)=>`<i style="--i:${i}" class="${i+1<s.micro?'elapsed':i+1===s.micro?'active':''}"></i>`).join('')}</span></small>`)}
+ <div class="surface">${exerciseRows(s)||'<p class="empty">No exercises match this gym’s equipment.<br><button class="text" id="fixGym">Edit equipment</button></p>'}</div></section>`;
  weight(v.querySelector('canvas'));bindRows(v,s);syncWidget(s);
  $('date').onclick=$('openWeek').onclick=()=>goTo('week');
  if($('place'))$('place').onclick=()=>chooseGym(s,live);
  $('start').onclick=()=>early?chooseGym({gym:gymFor(today())},null,()=>startSess(nx)):startSess(nx);
+ if($('fixGym')){
+  $('fixGym').onclick=()=>isVisit(s.gym)?chooseGym(s,live):gymSheet(s.gym);
+  if(!early){$('start').innerHTML='Change gym '+icon('arrow');$('start').onclick=()=>chooseGym(s,live)}
+ }
  if($('skipT'))$('skipT').onclick=()=>{st.cfg.skip[today()]=1;saveCfg();render();toast('Moved to the next available day')};
  v.querySelectorAll('[data-next]').forEach(b=>b.onclick=()=>{
   const n=+b.dataset.next,x=preview(upcoming[n],n+1);
@@ -178,22 +187,26 @@ function calHTML(p,dead){
  for(let k=0;k<n;k++){const d=add(m,k),done=doneList().find(x=>x.date===d),active=live?.date===d,it=done||(active?live:p.find(x=>x.date===d));
   const st2=it?(done?'done':'lift'):st.cfg.skip[d]?'off':dead(d)?'dead':dayMode(d)==='pref'||st.cfg.on[d]?'free':'rest';
   const fixed=d<t||done||active;
-  cells.push(`<button class="cd ${st2}${d===t?' now':''}" ${fixed?'disabled':''} data-day="${d}" data-w="${it?1:''}" aria-label="${nice(d)}${it?', '+TPL[it.tpl].name+', '+gymName(it.gym):''}"><b>${k+1}</b><small>${it?it.tpl+icon(gymIcon(it.gym),10):st2==='off'?'Off':st2==='free'&&d>=t?'Rest':''}</small></button>`)}
+  cells.push(`<button class="cd ${st2}${d===t?' now':''}" ${fixed?'disabled':''} data-day="${d}" data-w="${it?1:''}" aria-label="${nice(d)}${it?', '+TPL[it.tpl].name+', '+gymName(it.gym):', '+({rest:'Recovery',off:'Off',dead:'Dead week',free:'Open'})[st2]}"><b>${k+1}</b><small>${it?it.tpl+icon(gymIcon(it.gym),10):d<t?'':st2==='off'?'Off':st2==='rest'?'Rest':st2==='free'?'Open':''}</small></button>`)}
  const label=first.toLocaleDateString('en-US',{month:'long',year:'numeric'}),m1=t.slice(0,8)+'01';
  return `<section class="cal">${heading(label,`<span class="calNav"><button class="round" id="calPrev" ${m<=m1?'disabled':''} aria-label="Previous month">${icon('left',18)}</button><button class="round" id="calNext" aria-label="Next month">${icon('right',18)}</button></span>`)}
  <div class="surface"><div class="calHead">${['M','T','W','T','F','S','S'].map(x=>`<span>${x}</span>`).join('')}</div><div class="calGrid">${cells.join('')}</div>
- <p class="legend"><span class="k lift"></span>Workout<span class="k free"></span>Rest<span class="k off"></span>No lift<span class="k dead"></span>Dead week</p></div></section>`}
+ <p class="legend"><span class="k lift"></span>Workout<span class="k free"></span>Recovery<span class="k off"></span>Off<span class="k dead"></span>Dead week</p></div></section>`}
 function vWeek(){
  const t=today();if(!calM||calM<t.slice(0,8)+'01')calM=t.slice(0,8)+'01';
  const p=plan(70),tl=timeline(),dead=d=>tl.some(x=>x.dead&&d>=x.dead[0]&&d<=x.dead[1]);
  v.innerHTML=`<div class="heading"><h1>Schedule</h1></div>
- <div class="heading"><p class="note">Tap a day to switch it.</p><button class="text" id="gd">${icon('gear',16)}Gyms</button></div>
- ${calHTML(p,dead)}
- ${daysHTML()}
+ <div class="heading"><p class="note">Tap a date to change it.</p><button class="text" id="gd">${icon('gear',16)}Gyms</button></div>
+ <div class="calendarLayout">${calHTML(p,dead)}
+ ${daysHTML()}</div>
+ <button class="primary" id="viewPlan">View workout ${icon('arrow')}</button>
  <section>${heading('Training plan')}${timelineHTML(tl)}</section>`;
- daysWire(v);
+ daysWire(v);$('viewPlan').onclick=()=>goTo('today');
  $('gd').onclick=()=>goTo('setup');
- const shift=k=>{const f=pd(calM);const g=new Date(f.getFullYear(),f.getMonth()+k,1);calM=g.getFullYear()+'-'+String(g.getMonth()+1).padStart(2,'0')+'-01';vWeek()};
+ const shift=k=>{const f=pd(calM);const g=new Date(f.getFullYear(),f.getMonth()+k,1);calM=g.getFullYear()+'-'+String(g.getMonth()+1).padStart(2,'0')+'-01';vWeek();
+  motion(v.querySelector('.calGrid'),[{transform:`translateX(${k*28}px)`,opacity:.4},{transform:'none',opacity:1}],320);
+  $(k>0||$('calPrev').disabled?'calNext':'calPrev').focus({preventScroll:true})
+ };
  $('calPrev').onclick=()=>shift(-1);$('calNext').onclick=()=>shift(1);
  v.querySelectorAll('.cd[data-day]').forEach(b=>b.onclick=()=>{
   const d=b.dataset.day;toggleDay(d,!!b.dataset.w);
@@ -204,38 +217,95 @@ function vWeek(){
  })
 }
 /* Gyms & days: up to 3 gyms, each with its equipment; a gym and a mode per weekday; time off. */
-const MODES=[['pref','Lift allowed'],['rest','No lift allowed']];const REST='Recovery/Cardio';
+const MODES=[['pref','Lift'],['rest','Recovery']];const REST='Recovery/Cardio';
 const WEEK=[1,2,3,4,5,6,0];
 function vWelcome(){
  v.className='welcome';
- v.innerHTML=pending?'':`<div class="welcomeBody"><div class="welcomeMark"><svg viewBox="0 0 38 32" width="64" aria-hidden="true"><path fill="#c3b3ff" d="M0 29 12 4Q13 2 15 2H22L9 29Z"/><path fill="#a68bff" d="M13 29 25 4Q26 2 28 2H35L22 29Z"/><path fill="#8061ed" d="M26 29 32 16H38L32 29Z"/></svg>
- <h1>Forma</h1></div>
- <button id="sample" aria-label="Watch the lateral raise demo">
- <canvas width="720" height="540" data-rep="latM" data-live aria-hidden="true"></canvas>
- <span>${icon('play',14)} See exercise form</span></button>
- <p class="note">Upper/lower training that plans itself. Tell it where and when you lift.</p><button class="primary" id="go">Set up my gyms</button></div>`;
+ v.innerHTML=pending?'<p role="status">Loading your plan…</p>':`<div class="welcomeBody">
+ <div class="welcomeMark">${document.querySelector('.brand').innerHTML}</div>
+ <div class="intro"><h1>Plan your <em>next lift.</em></h1>
+ <p>Build an upper/lower split around your equipment and training days. Track each set as you go.</p></div>
+ <section class="showcase" aria-label="Exercise previews">
+ <button id="sample"></button>
+ <button id="freeze" aria-label="Pause preview">${icon('pause',18)}</button>
+ <div class="sampleTools"><button id="samplePrev" aria-label="Previous preview">${icon('left')}</button>
+ <div aria-live="polite" id="sampleName"></div>
+ <button id="sampleNext" aria-label="Next preview">${icon('right')}</button></div>
+ </section>
+ <button class="primary" id="go">Set up my gym ${icon('arrow',22)}</button></div>`;
  if(pending)return;
- formView.previews(v);$('sample').onclick=()=>demoSheet('latM');
+ const demos=[['latM','Lateral raise'],['hack','Hack squat'],['dbcurl','Dumbbell curl']];
+ let slide=0;
+ function show(dir){
+  slide=(slide+dir+demos.length)%demos.length;
+  const [key,label]=demos[slide],sample=$('sample');
+  sample.innerHTML=`<canvas width="720" height="540" data-rep="${key}" data-live aria-hidden="true"></canvas>
+   ${contours()}<span>${icon('play',12)} View form</span>`;
+  sample.setAttribute('aria-label','View '+label+' form');
+  $('sampleName').innerHTML=label+'<small>'+demos.map((_,i)=>`<i class="${i===slide?'selected':''}"></i>`).join('')+'</small>';
+  sample.onclick=()=>{if(!swiped)demoSheet(key)};
+  formView.previews(sample);
+  motion($('sampleName'),[{opacity:.4,transform:`translateX(${dir*12}px)`},{opacity:1,transform:'none'}],285);
+  motion(sample.firstChild,[{opacity:.2,transform:`translateX(${dir*45}px) scale(.93)`},{opacity:1,transform:'none'}],460)
+ }
+ let touch,swiped=false;
+ const stage=$('sample');
+ stage.onpointerdown=e=>{swiped=false;touch=e.pointerType==='touch'?[e.clientX,e.clientY]:null};
+ stage.onpointerup=e=>{
+  if(!touch)return;
+  const dx=e.clientX-touch[0],dy=e.clientY-touch[1];
+  if(Math.abs(dx)>Math.max(40,Math.abs(dy)*1.5)){
+   swiped=true;show(dx<0?1:-1)
+  }
+  touch=null
+ };
+ stage.onkeydown=()=>{swiped=false};
+ $('freeze').onclick=()=>{
+  const paused=$('sample').toggleAttribute('data-paused');
+  $('freeze').innerHTML=icon(paused?'play':'pause',18);
+  $('freeze').setAttribute('aria-label',paused?'Play preview':'Pause preview')
+ };
+ show(0);
+ $('samplePrev').onclick=()=>show(-1);
+ $('sampleNext').onclick=()=>show(1);
  $('go').onclick=()=>{
   st.cfg={...CFG0,gyms:[{id:'g'+Date.now().toString(36),name:'My gym',ic:'home',db:100,eq:[...EQALL]}],days:[0,1,2,3,4,5,6].map(d=>({g:null,s:[1,2,4,6].includes(d)?'pref':'rest'})),maxRow:2};
   saveCfg();goTo('setup')}
 }
-function daysHTML(){const G=gyms(),c=st.cfg;return `<section>${heading('Usual week')}<p class="note">Never more than 2 lift days in a row or 4 a week.</p>
+function daysHTML(){const G=gyms(),c=st.cfg;return `<section>${heading('Usual week')}<p class="note">Choose your usual lift days. Your plan allows up to 2 in a row and 4 per week.</p>
  <div class="surface">${WEEK.map(d=>{const x=c.days[d],mode=c.days[d].s==='pref'?'pref':'rest';return `<div class="row wk"><span class="datebox">${DAYS[d]}</span><div class="wkBody">
-  <div class="choices">${MODES.map(([k,l])=>`<button data-wd="${d}" data-mode="${k}" aria-pressed="${mode===k}">${l}</button>`).join('')}</div>
+  <div class="choices">${MODES.map(([k,l])=>`<button aria-label="${DAYS[d]} · ${l}" data-wd="${d}" data-mode="${k}" aria-pressed="${mode===k}">${l}</button>`).join('')}</div>
   ${G.length>1&&mode==='pref'?`<select data-wg="${d}" aria-label="${DAYS[d]} gym">${G.map(g=>`<option value="${g.id}" ${gymFor0(d)===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select>`:''}</div></div>`}).join('')}</div></section>
 `}
 function daysWire(v){const c=st.cfg;
- v.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{{const d=+b.dataset.wd,x=c.days[d];if((x.s==='pref')!==(b.dataset.mode==='pref'))x.s=b.dataset.mode};saveCfg();buzz(6);vWeek()});
- v.querySelectorAll('[data-wg]').forEach(x=>x.onchange=()=>{c.days[+x.dataset.wg].g=x.value;saveCfg()});
-
+ function redraw(selector){
+  const previous=[...v.querySelectorAll('.cd')].map(day=>day.className+day.innerHTML);
+  saveCfg();vWeek();
+  const field=v.querySelector(selector);
+  field.focus({preventScroll:true});
+  motion(field,[{scale:'.94'},{scale:'1'}],260);
+  v.querySelectorAll('.cd').forEach((day,i)=>{
+   if(previous[i]!==day.className+day.innerHTML)motion(day,[{opacity:.45,scale:'.88'},{opacity:1,scale:'1'}],390)
+  })
+ }
+ v.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{
+  const {wd,mode}=b.dataset;
+  if((c.days[wd].s==='pref')===(mode==='pref'))return;
+  c.days[wd].s=mode;buzz(6);
+  redraw(`[data-wd="${wd}"][data-mode="${mode}"]`)
+ });
+ v.querySelectorAll('[data-wg]').forEach(x=>x.onchange=()=>{
+  c.days[x.dataset.wg].g=x.value;
+  redraw(`[data-wg="${x.dataset.wg}"]`)
+ });
 }
 function vSetup(){
  const G=gyms(),c=st.cfg;
- v.innerHTML=`<div class="heading"><h1>Gyms</h1></div>
- <section>${heading('Gyms',G.length<3?`<button class="text" id="addGym">${icon('plus',16)}Add gym</button>`:'')}
+ v.innerHTML=`<div class="heading"><h1>Gym setup</h1></div>
+ <p class="note">Tap a gym to name it and check its equipment. New gyms start with everything selected.</p>
+ <section>${heading('Your gyms',G.length<3?`<button class="text" id="addGym">${icon('plus',16)}Add gym</button>`:'')}
  <div class="surface">${G.map(g=>`<button class="row" data-gid="${g.id}">${icon(g.ic)}<span class="name">${esc(g.name)}<small>${g.eq.length} of ${EQALL.length} items${g.eq.includes('db')?' · dumbbells to '+g.db+' lb':''}</small></span>${icon('right',17)}</button>`).join('')}</div></section>
- <button class="primary" id="setupDone">Done</button>`;
+ <button class="primary" id="setupDone">Review schedule ${icon('arrow')}</button>`;
  $('setupDone').onclick=()=>goTo('week');
  if($('addGym'))$('addGym').onclick=()=>gymSheet();
  v.querySelectorAll('[data-gid]').forEach(b=>b.onclick=()=>gymSheet(b.dataset.gid));
@@ -246,15 +316,25 @@ function gymSheet(id){
  const old=gymById(id),g=old||{id:'g'+Date.now().toString(36),name:'Gym '+(gyms().length+1),ic:'pin',db:100,eq:[...EQALL]};
  sheet(old?'Edit gym':'New gym',`<form id="gymForm"><label for="gName">Name</label><div class="nameIc"><button type="button" id="gIc" aria-label="Change icon">${icon(g.ic)}</button><input id="gName" name="name" required maxlength="30" autocomplete="off" value="${esc(g.name)}"></div>
  <label>Heaviest dumbbell (lb)<input name="db" type="number" min="5" step="5" inputmode="numeric" value="${g.db}"></label>
+ <div class="heading equipment"><h3>Equipment</h3><button class="text" type="button" id="toggleEq"></button></div>
  ${eqChecks(g.eq)}
  <button class="primary">Save gym</button>${old&&gyms().length>1?'<button type="button" class="text" id="rmGym">Remove gym</button>':''}</form>`);
+ const boxes=[...$('gymForm').querySelectorAll('[name=eq]')];
+ const updateEquipment=()=>{
+  const all=boxes.every(box=>box.checked);
+  $('toggleEq').textContent=all?'Clear all':'Select all';
+  $('toggleEq').onclick=()=>{boxes.forEach(box=>box.checked=!all);updateEquipment()}
+ };
+ $('gymForm').onchange=updateEquipment;updateEquipment();
  let ic=g.ic;
  // tap the icon in the name field to cycle it
  $('gIc').onclick=()=>{const I=['home','work','pin'];ic=I[(I.indexOf(ic)+1)%3];$('gIc').innerHTML=icon(ic);buzz(6);motion($('gIc'),[{transform:'scale(.7)'},{transform:'none'}],220)};
  $('gymForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);
   Object.assign(g,{name:f.get('name').trim()||'Gym',ic,db:Number(f.get('db'))||100,eq:f.getAll('eq')});
   if(!old){st.cfg.gyms.push(g);st.cfg.days.forEach(x=>{if(!gymById(x.g))x.g=gyms()[0].id})}
-  _bc=null;saveCfg();closeSheet();render();toast('Gym saved')};
+  _bc=null;saveCfg();closeSheet();render();
+  motion(v.querySelector(`[data-gid="${g.id}"]`)||$('place'),[{backgroundColor:'#85efd137'},{backgroundColor:'transparent'}],650);
+  toast('Gym saved')};
  if($('rmGym'))$('rmGym').onclick=()=>{
   sheet('Remove '+g.name+'?',`<p class="note">Its logged sets stay in your history.</p><button class="primary" id="rmYes">Remove gym</button>`);
   $('rmYes').onclick=()=>{

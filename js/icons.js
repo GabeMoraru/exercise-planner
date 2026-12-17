@@ -1,5 +1,6 @@
 /* Inline artwork keeps the planner usable without a network connection. */
 const paths={
+ pause:'M8 5v14M16 5v14',
  homeView:"M12 2 3 7v10l9 5 9-5V7zm0 20V12L3 7m9 5 9-5",
  guides:"M3 18C3 4 21 20 21 6m-4 3 4-4 1 5M5 19a2 2 0 1 1-4 0 2 2 0 0 1 4 0",
  orbit:"M16 7c4 1 6 3 6 5s-4 5-10 5S2 15 2 12s2-4 6-5m-3-3 3 3-2 4M12 3v18",
@@ -24,6 +25,25 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 function motion(el,frames,duration=300){
  if(!reduce.matches)el?.animate?.(frames,{duration,easing:'cubic-bezier(.18,.8,.25,1)'})
 }
+// Curves share a normalized length so each stroke lands in sequence.
+function contours(){
+ return `<svg class="contours" viewBox="0 0 400 320" preserveAspectRatio="none" aria-hidden="true">
+  ${Array.from({length:24},(_,i)=>`<path style="--i:${i}" pathLength="1" d="M-15 ${86+9*i} C100 ${-155+18*i} 286 ${428-18*i} 420 ${42+9*i}"/>`).join('')}
+ </svg>`
+}
+function revealRows(root){
+ if(reduce.matches)return;
+ [...root.children].slice(0,9).forEach((row,i)=>row.animate(
+  [{opacity:.45,transform:'translateY(9px)'},{opacity:1,transform:'none'}],
+  {duration:255,delay:i*22,easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'}))
+}
+// Also cover keyboard activation and taps too quick to paint :active.
+document.addEventListener('click',event=>{
+ const b=event.target.closest('button');
+ if(!b||b.disabled||reduce.matches)return;
+ const target=b.querySelector('svg:not(.contours)')||b;
+ motion(target,[{scale:target===b?'.96':'.82'},{scale:'1'}],210)
+},true);
 /* Orthographic lathe. Project rings along the weight axis and shade the exposed
    half of each cylinder. The end cap artwork lives in the rotating face plane. */
 function weight(canvas){

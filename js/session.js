@@ -12,6 +12,9 @@ function timelineHTML(tl){
 function startSess(nx){
  let s=Object.values(st.sess).find(x=>!x.done&&x.started&&x.tpl===nx.tpl);
  if(!s){
+  if(!slotsOf(preview({...nx,gym:gymFor(today())})).length){
+   render();return toast('No exercises available. Check gym equipment.')
+  }
   const id='s_'+today()+'_'+nx.tpl,b=curBlock();
   if(st.sess[id]?.done)return toast('Already logged today');
   s=st.sess[id]={id,tpl:nx.tpl,date:today(),gym:gymFor(today()),log:{},started:Date.now(),blk:b.id,micro:microNo()};
@@ -27,6 +30,7 @@ const setName=(sl,k)=>sl.sides?(k%2?'Right':'Left')+(sl.sets>2?' '+(1+(k>>1)):''
 function renderSess(){
  const s=st.sess[sx.id];if(!s||s.done)return goTo('today');
  const slots=slotsOf(s);
+ if(!slots.length){toast('Check gym equipment to resume');return goTo('today')}
  sx.i=Math.min(sx.i,slots.length-1);
  const {sl,i,ex}=slots[sx.i],e=EX[ex],key=ex+'@'+s.gym;
  const lg=s.log[s.tpl+':'+i]||[];
@@ -42,7 +46,7 @@ function renderSess(){
  v.className='session';
  v.innerHTML=`<header class="sbar"><button class="round" id="back" aria-label="Back to Today">${icon('left')}</button>
  <button id="jump">${TT(s)[s.tpl].name} ${icon('down',16)}</button><button class="text" id="finish">Finish</button></header>
- <div class="track">${slots.map(({sl:x,i:j},n)=>`<i class="${n===sx.i?'on':''} ${logged(s,j)>=x.sets?'ok':''}"></i>`).join('')}</div>
+ <div class="track">${slots.map(({sl:x,i:j},n)=>`<i class="${n===sx.i?'on':''} ${logged(s,j)>=x.sets?'ok':''}"><span style="width:${100*logged(s,j)/x.sets}%"></span></i>`).join('')}</div>
  <article id="exercise">
  <div class="exerciseHead">${muscle(e.g,e.delt)}<div><small>${sx.i+1} / ${slots.length} · ${e.m}</small><h1>${e.n}</h1></div></div>
  <div class="meta"><button id="setup">${icon('gear',17)} Setup</button><button id="gym">${icon('pin',16)} ${gymName(s.gym)}</button><button id="more">${icon('clock',16)} ${timeLabel(sl.rest)} ${icon('down',15)}</button></div>
@@ -65,7 +69,7 @@ function renderSess(){
  function move(n,j){
   if(n<0||n>=slots.length)return;
   const dir=n-sx.i;sx.i=n;sx.k=j;renderSess();buzz(5);
-  if(dir)scrollTo(0,0);
+  if(dir){v.scrollTop=0;scrollTo(0,0)}
   motion($(dir?'exercise':'entry'),[{opacity:.25,transform:dir?`translateX(${Math.sign(dir)*38}px) rotateY(${-7*Math.sign(dir)}deg)`:'translateY(8px)'},{opacity:1,transform:'none'}])
  }
  $('back').onclick=()=>goTo('today');
@@ -117,7 +121,7 @@ function renderSess(){
    move(logged(s,i)<sl.sets?sx.i:following<0?remaining:following)
   }else{renderSess();toast(done?'Set updated':'All sets logged')}
   if(!done){
-   motion(v.querySelectorAll('.track i')[completed],[{transform:'scaleX(.1)'},{transform:'none'}],420);
+   motion(v.querySelectorAll('.track i span')[completed],[{transform:'scaleX(.1)'},{transform:'none'}],420);
    motion($('list'),[{transform:'scale(1.15)'},{transform:'none'}])
   }
   motion($('log'),[{transform:'scale(.95)'},{transform:'scale(1.015)'},{transform:'none'}])

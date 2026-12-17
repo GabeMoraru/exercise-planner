@@ -1,5 +1,5 @@
 /* Exercises: one list across gyms. An exercise's sheet holds its form demo, and per gym its machine setup and history. */
-let hg='',query='';
+let hg='',query='',muscleFilter='';
 // field keys stay as saved; labels are display only
 const SETUPL={Seat:'Seat height',Cable:'Cable height',Back:'Back pad',Pad:'Leg or arm pad'};
 const setupText=k=>Object.entries(st.cfg.setup[k]||{}).filter(([,v])=>v).map(([a,b])=>(SETUPL[a]||a)+' '+b).join(' · ');
@@ -7,23 +7,36 @@ const setupText=k=>Object.entries(st.cfg.setup[k]||{}).filter(([,v])=>v).map(([a
 function exGyms(ex){const gs=stations().filter(([,o])=>o.ex===ex).map(([k,o])=>({k,g:o.g,h:exHistory(k)}));
  return gs.sort((a,b)=>isVisit(a.g)-isVisit(b.g)||(b.h.at(-1)?.date||'').localeCompare(a.h.at(-1)?.date||''))}
 function vLibrary(){
+ const exercises=[...new Set(stations().map(([,o])=>o.ex))];
+ const groups=Object.keys(MUSC).filter(g=>exercises.some(ex=>EX[ex].g===g));
+ if(!groups.includes(muscleFilter))muscleFilter='';
  v.innerHTML=`<h1>${tabs.hist}</h1>
- <div class="tools"><label class="search">${icon('search')}<input id="query" autocomplete="off" type="search" placeholder="Find an exercise…" aria-label="Find an exercise" value="${esc(query)}"></label></div>
+ <div class="tools"><label class="search">${icon('search')}<input id="query" autocomplete="off" type="search" placeholder="Search exercises" aria-label="Find an exercise" value="${esc(query)}"></label>
+ <select id="muscleFilter" aria-label="Filter by muscle"><option value="">All muscles</option>${groups.map(g=>`<option value="${g}" ${g===muscleFilter?'selected':''}>${MUSC[g]}</option>`).join('')}</select></div>
+ <p id="resultCount" role="status"></p>
  <div id="matches" class="surface"></div>`;
- function populate(){
-  const q=query.toLowerCase().trim(),seen=new Set();
-  const list=stations().map(([,o])=>o.ex).filter(ex=>!seen.has(ex)&&seen.add(ex)&&[names[ex],EX[ex].n,EX[ex].m,MUSC[EX[ex].g]].join(' ').toLowerCase().includes(q));
+ function populate(typing=false){
+  const q=query.toLowerCase().trim();
+  const list=exercises.filter(ex=>(!muscleFilter||EX[ex].g===muscleFilter)&&[names[ex],EX[ex].n,EX[ex].m,MUSC[EX[ex].g]].join(' ').toLowerCase().includes(q));
+  $('resultCount').textContent=list.length+' exercise'+(list.length===1?'':'s');
   $('matches').innerHTML=list.map(ex=>{
    const e=EX[ex],top=exGyms(ex)[0],h=top?.h||[],last=h.at(-1),pts=sparkPts(h);
    const info=last?last.sets.map(x=>fmtL(x.load)+' lb × '+x.reps).join(' / ')+' · '+shortDate(last.date):e.m+' · No sets yet';
    return `<button class="row" data-x="${ex}">${formView.thumbnail(ex)}<span class="name">${esc(names[ex]||e.n)}<small>${esc(info)}</small></span>
    ${pts?`<svg aria-label="Estimated strength" class="spark" viewBox="0 0 90 34"><polyline pathLength="1" points="${pts}" fill="none" stroke="currentColor" stroke-width="3"/></svg>`:''}${icon('right',17)}</button>`
-  }).join('')||'<p class="empty">No matches. Try a muscle or exercise.</p>';
+  }).join('');
+  if(!list.length){
+   $('matches').innerHTML='<div class="empty">No matching exercises.<br><button class="text" id="clearFilters">Clear search and filters</button></div>';
+   $('clearFilters').onclick=()=>{query=muscleFilter='';vLibrary();$('query').focus()}
+  }
+  if(typing)motion($('resultCount'),[{color:'#85efd1'},{color:'var(--muted)'}],320);
+  else revealRows($('matches'));
   formView.previews($('matches'));
   $('matches').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>exSheet(b.dataset.x))
  }
  populate();
- $('query').oninput=e=>{query=e.target.value;populate()}
+ $('muscleFilter').onchange=e=>{muscleFilter=e.target.value;populate()};
+ $('query').oninput=e=>{query=e.target.value;populate(true)}
 }
 function exSheet(ex,g){
  const e=EX[ex],gs=exGyms(ex),cur=gs.find(x=>x.g===g)||gs[0];

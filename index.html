@@ -374,7 +374,7 @@ const EQALL=EQ.flatMap(([,o])=>Object.keys(o));
 // the first user's two gyms (also the migration for data saved before gyms were editable)
 const WORK=['db','bench','smith','cable','cableRow','convpress','inclinePress','pecdeck','shoulder','pulldown','csrow','legpress','legext','curlLying','adduct'];
 const MYGYMS=[{id:'home',name:'Personal gym',ic:'home',db:100,eq:[...WORK.filter(x=>x!=='csrow'),'tbar','latRaise','preacher','crunch','curlSeated']},{id:'work',name:'Work gym',ic:'work',db:50,eq:WORK}];
-const MYDAYS=[['home','alt'],['home','pref'],['work','pref'],['work','alt'],['work','pref'],['home','off'],['home','pref']];
+const MYDAYS=[['home','rest'],['home','pref'],['work','pref'],['work','rest'],['work','pref'],['home','off'],['home','pref']];
 // equipment types: default load step in lb
 const STEP={stack:5,cable:2.5,plate:10,db:5,plateHand:5,smith:10,bar:5};
 // exercise catalog. eq: equipment type; per-gym names where machines differ
@@ -502,6 +502,7 @@ function norm(c){
  if(!c.gyms){
   c.gyms=JSON.parse(JSON.stringify(MYGYMS));c.days=MYDAYS.map(([g,s])=>({g,s}));c.maxRow=2;c.legacy=1;
   for(const m in c.fri||{})if(c.fri[m])c.on[add(m,4)]=1}
+ (c.days||[]).forEach(x=>{if(x.s==='alt')x.s='rest';else if(x.s==='ask')x.s='off'});
  delete c.fri;return c}
 function saveLocal(){
  stationIndex=null;
@@ -516,7 +517,7 @@ const saveCfg=()=>save('cfg'),saveSess=id=>save(id);
 const gyms=()=>st.cfg.gyms||[];
 const gymById=id=>gyms().find(g=>g.id===id);
 const gymFor=d=>{const g=st.cfg.gym[d]||st.cfg.days?.[dow(d)]?.g;return gymById(g)?g:gyms()[0]?.id};
-const dayMode=d=>{const m=st.cfg.days?.[dow(d)]?.s;return m==='pref'||m==='alt'?m:'off'};
+const dayMode=d=>st.cfg.days?.[dow(d)]?.s==='pref'?'pref':'rest';
 // sessions done in TrainHeroic before the switch (no logs; they only set the queue and the rest-day rule)
 const SEED=[{id:'th1',tpl:'UA',date:'2026-12-15',gym:'work',done:true,log:{},blk:'m4',micro:9},{id:'th2',tpl:'LA',date:'2026-12-16',gym:'work',done:true,log:{},blk:'m4',micro:9}];
 const doneList=()=>[...(st.cfg.legacy?SEED:[]),...Object.values(st.sess)].filter(s=>s.done).sort((a,b)=>a.date<b.date?-1:1);
@@ -558,11 +559,12 @@ function slotAt(s,i){
  const b=blkOf(s),sl=b.tpl[s.tpl].slots[i];if(!b.gen||!sl)return sl;
  const{n,rir}=plan1(b,s.micro||microOf(b,doneList().length),sl);
  return sl.sides?{...sl,sets:n*2,rir:rir.flatMap(v=>[v,v])}:{...sl,sets:n,rir}}
-// day modes: pref = usual, alt = backup, ask = off unless turned on that week, off = only if turned on
-function allowed(d){if(st.cfg.skip[d])return false;const m=dayMode(d);return m==='pref'||m==='alt'||!!st.cfg.on[d]}
+// day modes: pref = lift; rest = rest, free for a make-up; off = rest, free only if turned on that week
+const blocked=d=>st.cfg.days?.[dow(d)]?.s==='off';
+function allowed(d){if(st.cfg.skip[d])return false;return !blocked(d)||!!st.cfg.on[d]}
 function toggleDay(d){const was=allowed(d),m=dayMode(d);
  if(was){if(st.cfg.on[d])delete st.cfg.on[d];else st.cfg.skip[d]=1}
- else{delete st.cfg.skip[d];if(m==='ask'||m==='off')st.cfg.on[d]=1}}
+ else{delete st.cfg.skip[d];if(blocked(d))st.cfg.on[d]=1}}
 const DEAD=7;// rest days between mesocycles
 function plan(n=8){
  const trained=new Set(doneList().map(s=>s.date));
@@ -574,13 +576,21 @@ function plan(n=8){
  }
  if(trained.has(today()))cur=add(cur,1);
  const nd=doneList().length,starts=new Set(blocks().filter(b=>b.gen).map(b=>b.start));
+ let fl=nd?'':today();// lift days before this don't count toward a week's target
+ const inWk=(x,m)=>x>=m&&x<add(m,7),lift=e=>dayMode(e)==='pref';
+ const restOK=d=>{const m=monday(d),days=Array.from({length:7},(_,i)=>add(m,i));
+  const target=Math.min(4,days.filter(e=>lift(e)&&e>=fl).length);
+  const have=doneList().filter(x=>inWk(x.date,m)).length+out.filter(x=>inWk(x.date,m)).length;
+  const left=days.filter(e=>e>d&&lift(e)&&allowed(e)&&!trained.has(e)).length;
+  return have+left<target};
  for(let k=out.length;k<n;k++){
   let best=null,score=1e9;
-  if(starts.has(nd+k)){const last=k?out[k-1].date:doneList().at(-1)?.date;if(last&&cur<add(last,DEAD+1))cur=add(last,DEAD+1)}
+  if(starts.has(nd+k)){const last=k?out[k-1].date:doneList().at(-1)?.date;if(last&&cur<add(last,DEAD+1)){cur=add(last,DEAD+1);fl=cur}}
   for(let j=0;j<8;j++){const d=add(cur,j);if(!allowed(d))continue;
    const mr=2;let run=0;while(run<mr&&trained.has(add(d,-run-1)))run++;if(run>=mr)continue;
    if(trained.has(d))continue;
-   const sc=j+(dayMode(d)==='pref'?0:1.4);if(sc<score){score=sc;best=d}}
+   if(!lift(d)&&!restOK(d))continue;
+   const sc=j+(lift(d)?0:.5);if(sc<score){score=sc;best=d}}
   if(!best)break;
   out.push({tpl:t,date:best,gym:gymFor(best),micro:microNo()});
   trained.add(best);cur=add(best,1);t=ORDER[(ORDER.indexOf(t)+1)%4]}
@@ -1716,15 +1726,17 @@ function vWeek(){
  const p=plan(12),m0=monday(today()),live=liveSession();
  const tl=timeline(),dead=d=>tl.some(t=>t.dead&&d>=t.dead[0]&&d<=t.dead[1]);
  v.innerHTML=`<div class="heading"><h1>Schedule</h1></div>
- <div class="heading"><p class="note">Turn on the days you can train.</p><button class="text" id="gd">${icon('gear',16)}Gyms & days</button></div><div class="weeks">${[m0,add(m0,7)].map((m,wi)=>`<section>${heading(wi?'Next week':'This week',`<small>${shortDate(m)} – ${shortDate(add(m,6))}</small>`)}
+ <div class="heading"><p class="note">Turn on the days you can train.</p><button class="text" id="gd">${icon('gear',16)}Gyms</button></div><div class="weeks">${[m0,add(m0,7)].map((m,wi)=>`<section>${heading(wi?'Next week':'This week',`<small>${shortDate(m)} – ${shortDate(add(m,6))}</small>`)}
  <div class="surface">${Array.from({length:7},(_,k)=>{
   const d=add(m,k),done=doneList().find(s=>s.date===d),active=live?.date===d;
   const it=done||(active?live:p.find(x=>x.date===d)),off=!allowed(d),fixed=done||d<today()||active;
   return `<div class="row day ${d===today()?'current':''}"><span class="datebox">${DAYS[dow(d)]}<b>${pd(d).getDate()}</b></span>
-   <span class="name">${it?TPL[it.tpl].name:dead(d)?'Dead week':off?'Unavailable':'Rest'}${it?'<small>'+gymName(it.gym)+'</small>':''}</span>
+   <span class="name">${it?TPL[it.tpl].name:dead(d)?'Dead week':off?'Unavailable':REST}${it?'<small>'+gymName(it.gym)+'</small>':''}</span>
    ${fixed?(done?icon('check'):active?'In progress':''):`<button role="switch" aria-checked="${!off}" data-day="${d}" aria-label="Available ${nice(d)}"><i></i></button>`}</div>`
  }).join('')}</div></section>`).join('')}</div>
+ ${daysHTML()}
  <section>${heading('Training plan')}${timelineHTML(tl)}</section>`;
+ daysWire(v);
  $('gd').onclick=()=>goTo('setup');
  v.querySelectorAll('[data-block]').forEach(x=>x.onclick=()=>blockDetail(tl.find(t=>t.b.id===x.dataset.block).b));
  v.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{
@@ -1738,7 +1750,7 @@ function vWeek(){
  })
 }
 /* Gyms & days: up to 3 gyms, each with its equipment; a gym and a mode per weekday; time off. */
-const MODES=[['pref','Lift'],['alt','Make-up'],['off','Rest']];
+const MODES=[['pref','Lift'],['rest','Recovery/Cardio']];const REST='Recovery/Cardio';
 const WEEK=[1,2,3,4,5,6,0];
 function vWelcome(){
  v.className='welcome';
@@ -1746,33 +1758,36 @@ function vWelcome(){
  <h1>Forma</h1><p class="note">Upper/lower training that plans itself. Tell it where and when you lift.</p><button class="primary" id="go">Set up my gyms</button></div>`;
  if(pending)return;
  $('go').onclick=()=>{
-  st.cfg={...CFG0,gyms:[{id:'g'+Date.now().toString(36),name:'My gym',ic:'home',db:100,eq:[...EQALL]}],days:[0,1,2,3,4,5,6].map(d=>({g:null,s:[1,2,4,6].includes(d)?'pref':'alt'})),maxRow:2};
+  st.cfg={...CFG0,gyms:[{id:'g'+Date.now().toString(36),name:'My gym',ic:'home',db:100,eq:[...EQALL]}],days:[0,1,2,3,4,5,6].map(d=>({g:null,s:[1,2,4,6].includes(d)?'pref':'rest'})),maxRow:2};
   saveCfg();goTo('setup')}
 }
 function offRanges(){
  const ds=Object.keys(st.cfg.skip).filter(d=>st.cfg.skip[d]&&d>=today()).sort(),out=[];
  ds.forEach(d=>{const r=out.at(-1);if(r&&add(r[1],1)===d)r[1]=d;else out.push([d,d])});return out}
-function vSetup(){
- const G=gyms(),c=st.cfg;
- v.innerHTML=`<div class="heading"><h1>Gyms & days</h1></div>
- <section>${heading('Gyms',G.length<3?`<button class="text" id="addGym">${icon('plus',16)}Add gym</button>`:'')}
- <div class="surface">${G.map(g=>`<button class="row" data-gid="${g.id}">${icon(g.ic)}<span class="name">${esc(g.name)}<small>${g.eq.length} of ${EQALL.length} items${g.eq.includes('db')?' · dumbbells to '+g.db+' lb':''}</small></span>${icon('right',17)}</button>`).join('')}</div></section>
- <section>${heading('Week')}<p class="note">Make-up days are only used to catch up a missed session. Turn a rest day on for one week in Schedule.</p>
- <div class="surface">${WEEK.map(d=>{const x=c.days[d],mode=dayMode(add(monday(today()),(d+6)%7));return `<div class="row wk"><span class="datebox">${DAYS[d]}</span><div class="wkBody">
+function daysHTML(){const G=gyms(),c=st.cfg;return `<section>${heading('Usual week')}<p class="note">A missed lift moves to the next free recovery day.</p>
+ <div class="surface">${WEEK.map(d=>{const x=c.days[d],mode=c.days[d].s==='pref'?'pref':'rest';return `<div class="row wk"><span class="datebox">${DAYS[d]}</span><div class="wkBody">
   <div class="choices">${MODES.map(([k,l])=>`<button data-wd="${d}" data-mode="${k}" aria-pressed="${mode===k}">${l}</button>`).join('')}</div>
   ${G.length>1?`<select data-wg="${d}" aria-label="${DAYS[d]} gym">${G.map(g=>`<option value="${g.id}" ${gymFor0(d)===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select>`:''}</div></div>`}).join('')}</div></section>
  <section>${heading('Time off')}<form id="off" class="fields"><label>From<input type="date" name="a" required min="${today()}"></label><label>To<input type="date" name="b" min="${today()}"></label><button class="primary">Add time off</button></form>
- <div class="surface">${offRanges().map(([a,b])=>`<div class="row"><span class="name">${a===b?nice(a):shortDate(a)+' – '+shortDate(b)}</span><button class="round" data-unoff="${a}|${b}" aria-label="Remove time off">${icon('close',18)}</button></div>`).join('')}</div></section>
- <button class="primary" id="setupDone">Done</button>`;
- $('setupDone').onclick=()=>goTo('today');
- if($('addGym'))$('addGym').onclick=()=>gymSheet();
- v.querySelectorAll('[data-gid]').forEach(b=>b.onclick=()=>gymSheet(b.dataset.gid));
- v.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{c.days[+b.dataset.wd].s=b.dataset.mode;saveCfg();buzz(6);vSetup()});
+ <div class="surface">${offRanges().map(([a,b])=>`<div class="row"><span class="name">${a===b?nice(a):shortDate(a)+' – '+shortDate(b)}</span><button class="round" data-unoff="${a}|${b}" aria-label="Remove time off">${icon('close',18)}</button></div>`).join('')}</div></section>`}
+function daysWire(v){const c=st.cfg;
+ v.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{{const x=c.days[+b.dataset.wd];if((x.s==='pref')!==(b.dataset.mode==='pref'))x.s=b.dataset.mode};saveCfg();buzz(6);vWeek()});
  v.querySelectorAll('[data-wg]').forEach(x=>x.onchange=()=>{c.days[+x.dataset.wg].g=x.value;saveCfg()});
  $('off').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),a=f.get('a'),b=f.get('b')||a;
   if(b<a)return toast('End date is before start');
-  for(let d=a,n=0;d<=b&&n<370;d=add(d,1),n++)c.skip[d]=1;saveCfg();vSetup();toast('Time off added')};
- v.querySelectorAll('[data-unoff]').forEach(b=>b.onclick=()=>{const[a,z]=b.dataset.unoff.split('|');for(let d=a;d<=z;d=add(d,1))delete c.skip[d];saveCfg();vSetup()})
+  for(let d=a,n=0;d<=b&&n<370;d=add(d,1),n++)c.skip[d]=1;saveCfg();vWeek();toast('Time off added')};
+ v.querySelectorAll('[data-unoff]').forEach(b=>b.onclick=()=>{const[a,z]=b.dataset.unoff.split('|');for(let d=a;d<=z;d=add(d,1))delete c.skip[d];saveCfg();vWeek()})
+}
+function vSetup(){
+ const G=gyms(),c=st.cfg;
+ v.innerHTML=`<div class="heading"><h1>Gyms</h1></div>
+ <section>${heading('Gyms',G.length<3?`<button class="text" id="addGym">${icon('plus',16)}Add gym</button>`:'')}
+ <div class="surface">${G.map(g=>`<button class="row" data-gid="${g.id}">${icon(g.ic)}<span class="name">${esc(g.name)}<small>${g.eq.length} of ${EQALL.length} items${g.eq.includes('db')?' · dumbbells to '+g.db+' lb':''}</small></span>${icon('right',17)}</button>`).join('')}</div></section>
+ <button class="primary" id="setupDone">Done</button>`;
+ $('setupDone').onclick=()=>goTo('week');
+ if($('addGym'))$('addGym').onclick=()=>gymSheet();
+ v.querySelectorAll('[data-gid]').forEach(b=>b.onclick=()=>gymSheet(b.dataset.gid));
+
 }
 const gymFor0=d=>gymById(st.cfg.days[d].g)?st.cfg.days[d].g:gyms()[0].id;
 function gymSheet(id){

@@ -272,9 +272,9 @@ const saveCfg=()=>save('cfg'),saveSess=id=>save(id);
 const gymFor=d=>st.cfg.gym[d]||([2,3,4].includes(dow(d))?'work':'home');
 const doneList=()=>Object.values(st.sess).filter(s=>s.done).sort((a,b)=>a.date<b.date?-1:1);
 function nextTpl(){const d=doneList();if(!d.length)return'UA';return ORDER[(ORDER.indexOf(d[d.length-1].tpl)+1)%4]}
-// auto plan: focus rotates each mesocycle; 10 micros = easy week + 8 + deload. A block's tpl freezes on its first session.
+// auto plan: focus rotates each mesocycle; 12 micros = easy week + 10 + deload. A block's tpl freezes on its first session.
 const ROT=[{f1:['chest','back'],f2:['delts','triceps']},{f1:['quads','hams'],f2:['calves','biceps']},{f1:['delts','biceps','triceps'],f2:['traps','chest']}];
-const AHEAD=3,LEN=10;
+const AHEAD=3,LEN=12;
 let _bc=null;
 function blocks(){if(_bc)return _bc;queueMicrotask(()=>_bc=null);return _bc=blocks0()}
 function blocks0(){

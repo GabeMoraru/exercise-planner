@@ -309,7 +309,7 @@ const formView=(()=>{
    }
   }
   if(is('crunchC','ohext')){
-   const q=is('ohext')?[0,30,-78]:[0,82,46],p=at(handle,unit(sub(q,handle)),is('ohext')?22:15);
+   const q=is('ohext')?[0,22,-36]:[0,82,46],p=at(handle,unit(sub(q,handle)),is('ohext')?22:15);
    for(const l of limbs)bar(l.G,p,1.8,trim);
    pulley(q,p)
   }

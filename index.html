@@ -1165,12 +1165,17 @@ function exerciseRows(s){
   return `<button class="row" data-ex="${i}">${muscle(e.g)}<span class="name">${esc(names[ex]||e.n)}<small>${sl.sets} set${sl.sets===1?'':'s'} <span>·</span> ${sl.range.join('–')} reps</small></span><b class="load">${done?icon('check'):p.load==null?'Set load':fmtL(p.load)+' <small>lb</small>'}</b>${icon('right',17)}</button>`
  }).join('')
 }
-// The iPhone widget reads this doc (copied nightly): the next session and its first-set targets.
+// The iPhone widget reads this doc (copied nightly): the schedule as the app plans it, and the next session's first-set targets.
 let lastWidget='';
 function syncWidget(s){
  if(!col)return;
  const ex=slotsOf(s).map(({sl,i,ex:k})=>{const p=prescribe(s,i,0);return{n:names[k]||EX[k].n,sets:sl.sets,reps:sl.range.join('–'),load:p.load,rir:rirLabel(p.rir)}});
- const d={tpl:s.tpl,date:s.date,gym:s.gym,ex},j=JSON.stringify(d);
+ const b=curBlock(),t=today(),dw=timeline().find(x=>x.dead&&x.dead[1]>=t)?.dead,live=liveSession();
+ const d={tpl:s.tpl,date:s.date,gym:s.gym,ex,
+  plan:plan(8).map(x=>x.date+':'+x.tpl+':'+x.gym),live:live?1:0,
+  done:doneList().slice(-8).map(x=>x.date+':'+x.tpl),
+  dead:dw?dw[0]+':'+dw[1]:'',
+  meso:+b.name.replace(/\D/g,''),micro:microNo(),len:b.len,focus:b.gen?b.f1.map(g=>MUSC[g]):[]},j=JSON.stringify(d);
  if(j===lastWidget)return;lastWidget=j;
  db.doc(col+'/widget').set({...d,at:new Date().toISOString()}).catch(()=>{lastWidget=''})
 }

@@ -328,6 +328,13 @@ svg.demo{width:100%;display:block;background:#1b1b24;border-radius:14px}
 .demo .obj{fill:#bcabff;stroke:#bcabff}
 .demo text{fill:#bcabff;font:600 11px -apple-system,sans-serif}
 svg.demo.big{margin:4px 0 2px}
+.cueHead{font-size:15px;margin:16px 0 0;color:var(--muted);font-weight:600}
+.cues{margin-top:6px}
+.cueLine{min-height:36px;font-size:14px;font-weight:500;justify-content:flex-start;text-align:left;gap:8px}
+.demo .guide{stroke:#bcabff;stroke-width:2;stroke-dasharray:4 4;opacity:.8}
+.demo .inset>rect{fill:#24242f;stroke:#32323e;stroke-width:2}
+.demo .inset text,.demo .view{font-size:13px;fill:#a7a7b9;font-weight:500}
+.demo .view{font-size:10px}
 .cues{margin:14px 0 0;padding-left:20px;line-height:1.6;color:#dcd9ea}
 a.primary{display:flex;align-items:center;justify-content:center;text-decoration:none}
 .planEx{min-height:0;font-weight:450;text-align:left;justify-content:flex-start;padding:3px 0}
@@ -368,19 +375,19 @@ const EX={
  latM:{g:'delts',n:'Seated machine lateral raise',eq:'stack',m:'Side delts',tempo:'2000',gym:'home'},
  latC:{g:'delts',n:'Standing cable unilateral lateral raise (lengthened)',eq:'cable',m:'Side delts',tempo:'2000',uni:1},
  pulldown:{c:1,g:'back',n:'Seated wide-grip lat pulldown',eq:'stack',m:'Lats',tempo:'2000'},
- frontraise:{g:'delts',n:'Incline DB front raise',eq:'db',m:'Front delts',tempo:'2000'},
+ frontraise:{g:'delts',n:'Incline DB front raise',eq:'db',m:'Upper chest, front delts',tempo:'2000'},
  revcurl:{g:'forearms',n:'Standing EZ-bar reverse curl',eq:'cable',m:'Forearms',tempo:'2000'},
  toepress:{g:'calves',n:'Unilateral toe press (leg press, straight leg)',eq:'plate',m:'Calves',tempo:'4100',uni:1},
  legext:{g:'quads',n:'Bilateral leg extension',eq:'stack',m:'Quads',tempo:'3000'},
- legextU:{g:'quads',n:'Unilateral leg extension',eq:'stack',m:'Quads',tempo:'3000',uni:1},
+ legextU:{g:'quads',n:'Unilateral leg extension',eq:'stack',m:'Quads',tempo:'2000',uni:1},
  curlS:{g:'hams',n:'Seated leg curl (leaned back)',eq:'stack',m:'Hamstrings',tempo:'3000',gym:'home'},
  curlL:{g:'hams',n:'Lying leg curl',eq:'stack',m:'Hamstrings',tempo:'3000'},
  legpress:{c:1,g:'quads',n:'Decline leg press',eq:'plate',m:'Quads, glutes',tempo:'3000'},
- adduct:{g:'adductors',n:'Seated adduction machine',eq:'stack',m:'Adductors',tempo:'3000'},
+ adduct:{g:'adductors',n:'Seated adduction machine',eq:'stack',m:'Adductors',tempo:'4100'},
  legpressM:{c:1,g:'quads',n:'Machine leg press',eq:'plate',m:'Quads',tempo:'3000'},
  crunchM:{g:'abs',n:'Machine crunch',eq:'stack',m:'Abs',tempo:'2000',gym:'home'},
- crunchC:{g:'abs',n:'Cable crunch',eq:'cable',m:'Abs',tempo:'2000'},
- wrist:{g:'forearms',n:'Seated wrist curl',eq:'cable',m:'Forearms',tempo:'2000'},
+ crunchC:{g:'abs',n:'Cable crunch',eq:'cable',m:'Abs',tempo:'3001'},
+ wrist:{g:'forearms',n:'Seated wrist curl',eq:'cable',m:'Forearms',tempo:'3101'},
  neck:{g:'neck',n:'Lying neck curl (plate on forehead)',eq:'plateHand',m:'Neck flexors',tempo:'2000'},
  // added for later blocks (all available at both gyms)
  convpress:{c:1,g:'chest',n:'Converging seated chest press',eq:'stack',m:'Mid chest',tempo:'3100'},
@@ -748,38 +755,106 @@ const fk=(o,a,L)=>{const r=a*Math.PI/180;return[+(o[0]+L*Math.sin(r)).toFixed(1)
 const off=(p,a,l)=>fk(p,a,l);
 /* Two-link reach: joint angles that put the end of l1+l2 on target T; s picks the bend side. */
 function ik(O,T,l1,l2,s){const dx=T[0]-O[0],dy=T[1]-O[1],d=Math.min(Math.hypot(dx,dy),l1+l2-.01),th=Math.atan2(dx,-dy)*180/Math.PI,a=Math.acos(Math.max(-1,Math.min(1,(l1*l1+d*d-l2*l2)/(2*l1*d))))*180/Math.PI;const J=fk(O,th+s*a,l1);return[th+s*a,Math.atan2(T[0]-J[0],-(T[1]-J[1]))*180/Math.PI]}
+/* Form notes: w = muscles worked (main · also), s = setup, d = how to do it. First setup line shows in the session. */
+const HOW={
+ pecfly:{w:'Lower chest · upper chest, front delts',s:['Handles level with mid chest (set seat height)'],d:['Elbows soft as you open, straight as you squeeze','Hands meet in front of the chest']},
+ incline:{w:'Upper chest · front delts, triceps',s:['Shoulder blades back and down'],d:['Press up and slightly in','Lower until hands reach chest level']},
+ rowH:{w:'Rear delts, traps · lats',s:['Use straps; chest stays on the pad','Grip that lets elbows flare 45–60°'],d:['Pull until the elbow is bent 90° at the top','Lower to a full arm stretch']},
+ rowW:{w:'Rear delts, traps · lats',s:['Chest on the pad; use straps','Grip that lets elbows flare 45–60°'],d:['Pull until the elbow is bent 90°','Reach long at the bottom']},
+ kelsoH:{w:'Traps',s:['Right after the rows, same machine and straps'],d:['Arms straight; pinch shoulder blades together','A few reps is enough']},
+ kelsoW:{w:'Traps',s:['Right after the rows, same machine and straps'],d:['Arms straight; pinch shoulder blades together','A few reps is enough']},
+ pushdown:{w:'Triceps long head · other heads',s:['One arm; D-handle (or cuff)'],d:['Elbow pinned at your side','Lock out fully at the bottom']},
+ ohext:{w:'Triceps outer heads · long head',s:['Double rope; staggered stance, facing away'],d:['Deep stretch behind the head','Lock out fully overhead']},
+ preacher:{w:'Biceps · brachialis',s:['Seat so armpits sit tight on the pad'],d:['Full stretch at the bottom','Curl up without lifting off the pad']},
+ dbcurl:{w:'Biceps, brachioradialis · brachialis',s:['Stand tall, one arm at a time'],d:['Thumb up at the bottom, turn palm up early','Curl to about 90° or a bit higher, lower to straight']},
+ latM:{w:'Side delts',s:['Pads on the outside of the elbows'],d:['Lead with the elbows','Raise to shoulder height']},
+ latC:{w:'Side delts · front delts',s:['Cable at or just below knee height; cuff or D-handle','Start with the arm 30–40° out from your side'],d:['Raise until the arm is parallel to the floor','Missing 90° counts as 0 RIR']},
+ pulldown:{w:'Lats · traps',s:['Use straps; hands about 2× shoulder width'],d:['Stay almost upright, don’t row it','Pull the bar to mouth or eye level, same every rep']},
+ frontraise:{w:'Upper chest · front delts',s:['Back on a 45–60° bench, small arch'],d:['Raise up and slightly inward','Stop just above parallel to the floor']},
+ revcurl:{w:'Brachioradialis · biceps, brachialis',s:['Overhand grip, wrists in line with elbows'],d:['Curl to 90°','No swinging']},
+ toepress:{w:'Calves (gastrocnemius) · soleus',s:['One leg, knee straight, balls of the foot on the edge'],d:['Long stretch at the bottom, pause','Push only to a flat foot or slightly past']},
+ toepressB:{w:'Calves (gastrocnemius) · soleus',s:['Knees straight, balls of the feet on the edge'],d:['Long stretch at the bottom, pause','Push only to a flat foot or slightly past']},
+ legext:{w:'Quads',s:['Knee lined up with the machine’s pivot','Pull yourself into the seat with the handles'],d:['Toes pointed up','Squeeze at the top, slow down']},
+ legextU:{w:'Quads',s:['Knee lined up with the machine’s pivot','Pull yourself into the seat with the handles'],d:['One leg at a time, toes pointed up','Squeeze at the top, slow down']},
+ curlS:{w:'Hamstrings',s:['Lean back; feet turned out slightly'],d:['Toes pointed up','Curl fully, control the way back']},
+ curlL:{w:'Hamstrings',s:['Knees just off the pad’s edge, hips down'],d:['Toes pointed up','Curl heels to glutes, slow down']},
+ legpress:{w:'Quads · glutes, adductors',s:['Feet where you get the deepest knee bend'],d:['Lower back stays on the pad','Go deep, don’t lock out hard']},
+ legpressM:{w:'Quads · glutes, adductors',s:['Feet where you get the deepest knee bend'],d:['Lower back stays on the pad','Go deep, don’t lock out hard']},
+ adduct:{w:'Adductors',s:['Pull yourself into the seat with the handles','Open the range a bit more each warm-up set'],d:['Squeeze knees together','Slow stretch back out']},
+ crunchM:{w:'Abs',s:['Pads high on the chest'],d:['Round the spine, hips stay put','Exhale as you crunch']},
+ crunchC:{w:'Abs',s:['Rope by your head; kneel (facing either way)'],d:['Roll the spine down, don’t bend at the hips','Slow on the way up']},
+ wrist:{w:'Wrist flexors',s:['Forearms flat, wrists past the edge'],d:['Let the weight roll to your fingers','Curl the wrist up fully']},
+ neck:{w:'Neck flexors',s:['Lie face up, head off the bench end','Plate on the forehead, held with both hands'],d:['Tuck chin toward chest','Lower slowly to a stretch']},
+ convpress:{w:'Mid chest · front delts, triceps',s:['Handles level with mid chest; shoulder blades back'],d:['Press until hands come together','Lower to a deep stretch']},
+ smithInc:{w:'Upper chest · front delts, triceps',s:['Bench at 30–45°, bar over upper chest'],d:['Touch the upper chest','Press straight up']},
+ cableFly:{w:'Upper chest · front delts',s:['Cables low, step forward slightly'],d:['Sweep up and in to chest height','Slow stretch back down']},
+ cableRow:{w:'Upper back · rear delts, lats',s:['Wide grip, chest up'],d:['Elbows wide, pull to upper belly','Reach long, torso still']},
+ uniRow:{w:'Lats · upper back',s:['One arm, handle at belly height'],d:['Let the shoulder reach forward','Drive the elbow to the hip']},
+ pulldownN:{w:'Lats · upper back',s:['Close neutral grip, thighs locked in'],d:['Chest up, slight lean','Pull elbows down to the ribs']},
+ uniPull:{w:'Lats',s:['Cable high, one arm, kneel or sit'],d:['Full stretch overhead','Elbow down to your side']},
+ pullover:{w:'Lats',s:['Rope on a high cable; hinge forward'],d:['Arms almost straight','Sweep hands down to the thighs']},
+ smithShrug:{w:'Traps',s:['Bar at mid thigh, straps on'],d:['Shoulders straight up to the ears','Pause, then slow down']},
+ latDB:{w:'Side delts',s:['Chest on an incline bench'],d:['Raise out to the side to shoulder height','Slow on the way down']},
+ revFly:{w:'Rear delts · traps',s:['Chest on the pad, handles at shoulder height'],d:['Sweep arms back, wide','Don’t shrug']},
+ cableRear:{w:'Rear delts · traps',s:['Cables at shoulder height, crossed in front'],d:['Pull arms out wide','Shoulders stay down']},
+ crossExt:{w:'Triceps',s:['Cable at chest height on the other side'],d:['Elbow stays at shoulder height','Straighten the arm out to the side']},
+ cableCurl:{w:'Biceps · brachialis',s:['EZ bar on a low cable'],d:['Elbows at your sides','Squeeze at the top, slow down']},
+ bayes:{w:'Biceps (long head)',s:['Low cable behind you, face away'],d:['Arm starts behind your body','Elbow stays back while you curl']},
+ smithSquat:{w:'Quads · glutes, adductors',s:['Feet forward of the bar'],d:['Sit as deep as you can, back neutral','Drive up through the whole foot']},
+ uniPecFly:{w:'Chest · front delts',s:['Handle level with mid chest'],d:['One arm; sweep to the middle','Slow stretch back']},
+ shoulderPress:{w:'Front delts · triceps',s:['Back flat on the pad'],d:['Lower to about chin level','Press up, no hard lockout']},
+ cableY:{w:'Side delts · traps',s:['Lie on an incline, cables crossed low'],d:['Raise up and out into a Y','Slow on the way down']},
+ elbowDB:{w:'Biceps',s:['Elbow braced on a pad or thigh'],d:['Full stretch at the bottom','Curl to the top']},
+ preacherU:{w:'Biceps · brachialis',s:['One arm; armpit tight to the pad'],d:['Full stretch at the bottom','Curl up without lifting off the pad']}
+};
+const ROWTOP={guide:45,hl:['rd'],a:{ua:172,kua:.12,fa:0,kfa:.1},b:{ua:135,kua:.85,fa:20,kfa:.3}};
 const DEMO={
- pecfly:D(FSEAT,{ua:-96,fa:-92},{ua:-96,kua:-.35,fa:-92,kfa:-.28},{hand:'h',hl:['up'],gear:()=>`<rect x="78" y="36" width="44" height="64" rx="6"/>`,cue:['Elbows soft and high','Squeeze hands together, slow stretch back']}),
- incline:D(SEAT,{ua:-100,fa:40},{ua:65,fa:65},{p:{t:-25},hand:'h',hl:['up'],gear:()=>seat(80,104)+back(80,104,-25),cue:['Shoulder blades down and back','Press up and slightly in']}),
- rowH:D(STAND,{},{ua:-118,fa:178},{p:{hx:66,hy:70,t:52,th:168,sn:188},hand:'bar',hl:['up'],gear:P=>{const c=off(fk([66,70],52,30),142,8);return `<path class="pad" d="M${off(c,52,-14)}L${off(c,52,14)}"/><path d="M${P.W}L178 146"/><circle cx="${P.W[0]+12}" cy="${P.W[1]+4}" r="11"/>`},cue:['Chest stays on the pad','Elbows out ~45°, pull to the ribs']}),
- rowW:D(SEAT,{ua:84,fa:86},{ua:-108,fa:82},{p:{hx:70,t:4},hand:'h',hl:['up'],gear:P=>seat(70,104)+`<path class="pad" d="M${off(fk([70,104],4,30),94,9)}l0 -22"/>`,cue:['Chest on the pad','Reach long, drive elbows back']}),
- kelsoH:D(STAND,{sc:-3},{sc:6,ua:-172,fa:-172},{p:{hx:66,hy:70,t:52,th:168,sn:188},hand:'bar',hl:['tr'],gear:P=>{const c=off(fk([66,70],52,30),142,8);return `<path class="pad" d="M${off(c,52,-14)}L${off(c,52,14)}"/><path d="M${P.W}L178 146"/><circle cx="${P.W[0]+12}" cy="${P.W[1]+4}" r="11"/>`},cue:['Arms stay straight','Pinch shoulder blades together, hold']}),
- kelsoW:D(SEAT,{ua:84,fa:84,sc:-3},{ua:84,fa:84,sc:7},{p:{hx:70,t:4},hand:'h',hl:['tr'],gear:P=>seat(70,104)+`<path class="pad" d="M${off(fk([70,104],4,30),94,9)}l0 -22"/>`,cue:['Arms stay straight','Pinch shoulder blades together, hold']}),
- pushdown:D(STAND,{ua:176,fa:22},{ua:180,fa:176},{p:{t:8},hand:'h',hl:['ua'],cable:[136,-8],cue:['Elbow pinned to your side','Lock out fully, control up']}),
- ohext:D(STAND,{ua:8,fa:-145},{ua:24,fa:26},{p:{hx:105,t:30,th:172,sn:190},hand:'h',hl:['ua'],cable:[24,58],cue:['Face away from the cable','Deep stretch behind the head']}),
- preacher:D(SEAT,{fa:152},{fa:18},{p:{hx:70,t:14,ua:128},hand:'h',hl:['ua'],gear:P=>seat(70,104)+`<path class="pad" d="M${off(fk(P.S,128,4),218,7)}L${off(fk(P.S,128,26),218,7)}"/>`,cue:['Armpits tight to the pad','Full stretch at the bottom']}),
- dbcurl:D(STAND,{},{ua:172,fa:24},{hand:'db',hl:['ua'],cue:['One arm at a time','Elbow still, turn pinky up']}),
- latM:D(FSEAT,{ua:-172,fa:-150,kfa:.4},{ua:-92,fa:-62,kfa:.4},{hand:'h',hl:['dl'],gear:P=>`<rect x="78" y="36" width="44" height="64" rx="6"/><circle cx="${P.E[0]}" cy="${P.E[1]}" r="5"/><circle cx="${P.El[0]}" cy="${P.El[1]}" r="5"/>`,cue:['Lead with the elbows','Raise to shoulder height']}),
- latC:D(FSTAND,{ua:152,fa:150},{ua:-88,fa:-80},{p:{uaL:148,faL:118},one:1,hand:'h',hl:['dl'],cable:[146,142],cue:['Cable starts across the body','Raise out to the side, slow down']}),
- pulldown:D(FSEAT,{ua:-24,fa:-12},{ua:-128,fa:-8},{hand:'bar',hl:['torso'],gear:P=>`<path d="M${(P.W[0]+P.Wl[0])/2} ${P.W[1]}V0"/><rect x="82" y="94" width="36" height="7" rx="3"/>`,cue:['Chest up, slight lean back','Pull elbows down to your sides']}),
- frontraise:D(SEAT,{ua:172,fa:172},{ua:58,fa:58},{p:{t:-35},hand:'db',hl:['dl'],gear:()=>seat(80,104)+back(80,104,-35),cue:['Back flat on the incline','Raise to eye level, control down']}),
- revcurl:D(STAND,{ua:178,fa:178},{ua:170,fa:30},{hand:'bar',hl:['fa'],cable:[112,146],cue:['Overhand grip','Elbows still, wrists straight']}),
- toepress:D(SEAT,{ft:-40},{ft:14},{p:{hx:66,hy:110,t:-55,th:55,sn:55,ua:165,fa:110},hl:['sn'],gear:P=>seat(66,110)+back(66,110,-55,46)+`<path class="pad" d="M${off(P.T,-35,-16)}L${off(P.T,-35,16)}"/><path d="M${P.T}L${off(P.T,55,30)}"/>`,cue:['Knee straight, push through the big toe','Long pause in the stretch']}),
- legext:D(SEAT,{sn:188},{sn:96},{p:{hx:75,t:-10},hl:['th'],gear:P=>seat(75,104)+back(75,104,-10)+`<circle cx="${off(fk(P.K,P.sn,32),P.sn-90,6)[0]}" cy="${off(fk(P.K,P.sn,32),P.sn-90,6)[1]}" r="5"/>`,cue:['Back against the pad','Squeeze at the top, slow down']}),
- curlS:D(SEAT,{sn:96},{sn:205},{p:{hx:75,t:-25},hl:['th'],gear:P=>seat(75,104)+back(75,104,-25)+`<circle cx="${P.K[0]-6}" cy="${P.K[1]-7}" r="5"/><circle cx="${off(fk(P.K,P.sn,32),P.sn+90,6)[0]}" cy="${off(fk(P.K,P.sn,32),P.sn+90,6)[1]}" r="5"/>`,cue:['Lean back for a bigger stretch','Curl fully, slow up']}),
- curlL:D({hx:108,hy:96,t:-90,nk:-90,fc:-1,ua:180,fa:150,th:90},{sn:90,ft:180},{sn:-18,ft:72},{hl:['th'],gear:P=>`<rect x="40" y="102" width="102" height="8" rx="3"/><path d="M60 110V146M124 110V146"/><circle cx="${off(fk(P.K,P.sn,32),P.sn-90,6)[0]}" cy="${off(fk(P.K,P.sn,32),P.sn-90,6)[1]}" r="5"/>`,cue:['Hips pressed into the pad','Curl heels to glutes, slow down']}),
- legpress:D(SEAT,{fx:94,fy:73},{fx:118,fy:49},{p:{hx:66,hy:112,t:-50,ft:-45,ua:165,fa:110},hl:['th'],gear:P=>seat(66,112)+back(66,112,-50,46)+`<path class="pad" d="M${off(P.A,-45,-8)}L${off(P.A,-45,26)}"/><path d="M${off(P.A,-45,9)}L${off(off(P.A,-45,9),45,40)}"/>`,cue:['Lower back stays on the pad','Deep knees, don’t lock out']}),
- legpressM:D(SEAT,{fx:104,fy:98},{fx:130,fy:98},{p:{hx:58,t:-15,ft:2},hl:['th'],gear:P=>seat(58,104)+back(58,104,-15)+`<path class="pad" d="M${P.A[0]+4} ${P.A[1]+8}v-30"/><path d="M${P.A[0]+8} ${P.A[1]-6}H196"/>`,cue:['Feet mid-platform','Knees deep, smooth press']}),
- adduct:D(FSEAT,{th:-112,kth:.75,sn:-176},{th:-172,kth:.32,sn:178},{p:{ua:-170,fa:-150,kfa:.5},hl:['th'],gear:P=>`<rect x="78" y="36" width="44" height="64" rx="6"/><circle cx="${P.K[0]+6}" cy="${P.K[1]}" r="5"/><circle cx="${P.Kl[0]-6}" cy="${P.Kl[1]}" r="5"/>`,cue:['Sit tall','Squeeze knees together, slow open']}),
- crunchM:D(SEAT,{t:-5,ua:150,fa:-8},{t:42,ua:198,fa:44},{hand:'h',hl:['low'],gear:()=>seat(80,104),cue:['Round your spine, not your hips','Exhale and crunch down']}),
- crunchC:D({hx:88,hy:108,th:180,sn:-90,ft:180},{t:12,ua:170,fa:8},{t:72,ua:222,fa:62},{hand:'h',hl:['low'],cable:[118,4],cue:['Hips stay still','Curl ribs toward hips']}),
- wrist:D(SEAT,{hd:155},{hd:38},{p:{hx:75,t:40,ua:176,fa:92},hl:['fa'],cable:[156,146],gear:()=>seat(75,104),cue:['Forearms on thighs','Let the bar roll down, curl up']}),
- neck:D({hx:122,hy:112,t:-90,th:70,sn:178,grab:1},{nk:-128},{nk:-52},{hl:['nk'],plate:1,gear:()=>`<rect x="72" y="118" width="78" height="8" rx="3"/><path d="M82 126V146M140 126V146"/>`,cue:['Head off the bench end','Tuck chin to chest, slow down']})
+ pecfly:D({v:'t'},{ua:96,fa:84},{ua:-4,fa:-30},{hand:'h',hl:['up'],gear:()=>`<rect x="64" y="82" width="72" height="12" rx="5"/>`}),
+ incline:D(SEAT,{ua:-100,fa:40},{ua:65,fa:65},{p:{t:-25},hand:'h',hl:['up'],gear:()=>seat(80,104)+back(80,104,-25)}),
+ rowH:D(STAND,{},{ua:-118,fa:152},{p:{hx:66,hy:70,t:52,th:168,sn:188},hand:'bar',hl:['up'],inset:ROWTOP,gear:P=>{const c=off(fk([66,70],52,30),142,8);return `<path class="pad" d="M${off(c,52,-14)}L${off(c,52,14)}"/><path d="M${P.W}L178 146"/><circle cx="${P.W[0]+12}" cy="${P.W[1]+4}" r="11"/>`}}),
+ rowW:D(SEAT,{ua:84,fa:86},{ua:-115,fa:155},{p:{hx:70,t:4},hand:'h',hl:['up'],inset:ROWTOP,gear:P=>seat(70,104)+`<path class="pad" d="M${off(fk([70,104],4,30),94,9)}l0 -22"/>`}),
+ kelsoH:D(STAND,{sc:-3},{sc:6,ua:-172,fa:-172},{p:{hx:66,hy:70,t:52,th:168,sn:188},hand:'bar',hl:['tr'],gear:P=>{const c=off(fk([66,70],52,30),142,8);return `<path class="pad" d="M${off(c,52,-14)}L${off(c,52,14)}"/><path d="M${P.W}L178 146"/><circle cx="${P.W[0]+12}" cy="${P.W[1]+4}" r="11"/>`}}),
+ kelsoW:D(SEAT,{ua:84,fa:84,sc:-3},{ua:84,fa:84,sc:7},{p:{hx:70,t:4},hand:'h',hl:['tr'],gear:P=>seat(70,104)+`<path class="pad" d="M${off(fk([70,104],4,30),94,9)}l0 -22"/>`}),
+ pushdown:D(STAND,{ua:176,fa:22},{ua:180,fa:176},{p:{t:8},hand:'h',hl:['ua'],cable:[136,-8]}),
+ ohext:D(STAND,{ua:8,fa:-145},{ua:24,fa:26},{p:{hx:105,t:30,th:172,sn:190},hand:'h',hl:['ua'],cable:[24,58]}),
+ preacher:D(SEAT,{fa:152},{fa:18},{p:{hx:70,t:14,ua:128},hand:'h',hl:['ua'],gear:P=>seat(70,104)+`<path class="pad" d="M${off(fk(P.S,128,4),218,7)}L${off(fk(P.S,128,26),218,7)}"/>`}),
+ dbcurl:D(STAND,{},{ua:172,fa:58},{hand:'db',hl:['ua']}),
+ latM:D(FSEAT,{ua:-172,fa:-150,kfa:.4},{ua:-92,fa:-62,kfa:.4},{hand:'h',hl:['dl'],gear:P=>`<rect x="78" y="36" width="44" height="64" rx="6"/><circle cx="${P.E[0]}" cy="${P.E[1]}" r="5"/><circle cx="${P.El[0]}" cy="${P.El[1]}" r="5"/>`}),
+ latC:D(FSTAND,{ua:-146,fa:-146},{ua:-90,fa:-88},{p:{uaL:150,faL:128},one:1,hand:'h',hl:['dl'],cable:[150,104]}),
+ pulldown:D(FSEAT,{ua:-24,fa:-12},{ua:-120,fa:-15},{hand:'bar',hl:['torso'],gear:P=>`<path d="M${(P.W[0]+P.Wl[0])/2} ${P.W[1]}V-14"/><rect x="82" y="94" width="36" height="7" rx="3"/>`}),
+ frontraise:D(SEAT,{ua:172,fa:172},{ua:82,fa:82},{p:{t:-35},hand:'db',hl:['up'],gear:()=>seat(80,104)+back(80,104,-35)}),
+ revcurl:D(STAND,{ua:178,fa:178},{ua:174,fa:88},{hand:'bar',hl:['fa'],cable:[112,146]}),
+ toepress:D(SEAT,{ft:-62},{ft:-24},{p:{hx:66,hy:110,t:-55,th:55,sn:55,ua:165,fa:110},hl:['sn'],gear:P=>seat(66,110)+back(66,110,-55,46)+`<path class="pad" d="M${off(P.T,-35,-16)}L${off(P.T,-35,16)}"/><path d="M${P.T}L${off(P.T,55,30)}"/>`}),
+ legext:D(SEAT,{sn:188},{sn:96},{p:{hx:75,t:-10},hl:['th'],gear:P=>seat(75,104)+back(75,104,-10)+`<circle cx="${off(fk(P.K,P.sn,32),P.sn-90,6)[0]}" cy="${off(fk(P.K,P.sn,32),P.sn-90,6)[1]}" r="5"/>`}),
+ curlS:D(SEAT,{sn:96},{sn:205},{p:{hx:75,t:-25},hl:['th'],gear:P=>seat(75,104)+back(75,104,-25)+`<circle cx="${P.K[0]-6}" cy="${P.K[1]-7}" r="5"/><circle cx="${off(fk(P.K,P.sn,32),P.sn+90,6)[0]}" cy="${off(fk(P.K,P.sn,32),P.sn+90,6)[1]}" r="5"/>`}),
+ curlL:D({hx:108,hy:96,t:-90,nk:-90,fc:-1,ua:180,fa:150,th:90},{sn:90,ft:180},{sn:-18,ft:72},{hl:['th'],gear:P=>`<rect x="40" y="102" width="102" height="8" rx="3"/><path d="M60 110V146M124 110V146"/><circle cx="${off(fk(P.K,P.sn,32),P.sn-90,6)[0]}" cy="${off(fk(P.K,P.sn,32),P.sn-90,6)[1]}" r="5"/>`}),
+ legpress:D(SEAT,{fx:94,fy:73},{fx:118,fy:49},{p:{hx:66,hy:112,t:-50,ft:-45,ua:165,fa:110},hl:['th'],gear:P=>seat(66,112)+back(66,112,-50,46)+`<path class="pad" d="M${off(P.A,-45,-8)}L${off(P.A,-45,26)}"/><path d="M${off(P.A,-45,9)}L${off(off(P.A,-45,9),45,40)}"/>`}),
+ legpressM:D(SEAT,{fx:104,fy:98},{fx:130,fy:98},{p:{hx:58,t:-15,ft:2},hl:['th'],gear:P=>seat(58,104)+back(58,104,-15)+`<path class="pad" d="M${P.A[0]+4} ${P.A[1]+8}v-30"/><path d="M${P.A[0]+8} ${P.A[1]-6}H196"/>`}),
+ adduct:D(FSEAT,{th:-112,kth:.75,sn:-176},{th:-172,kth:.32,sn:178},{p:{ua:-170,fa:-150,kfa:.5},hl:['th'],gear:P=>`<rect x="78" y="36" width="44" height="64" rx="6"/><circle cx="${P.K[0]+6}" cy="${P.K[1]}" r="5"/><circle cx="${P.Kl[0]-6}" cy="${P.Kl[1]}" r="5"/>`}),
+ crunchM:D(SEAT,{t:-5,ua:150,fa:-8},{t:42,ua:198,fa:44},{hand:'h',hl:['low'],gear:()=>seat(80,104)}),
+ crunchC:D({hx:88,hy:108,th:180,sn:-90,ft:180},{t:12,ua:170,fa:8},{t:72,ua:222,fa:62},{hand:'h',hl:['low'],cable:[118,4]}),
+ wrist:D(SEAT,{hd:155},{hd:38},{p:{hx:75,t:40,ua:176,fa:92},hl:['fa'],cable:[156,146],gear:()=>seat(75,104)}),
+ neck:D({hx:122,hy:112,t:-90,th:70,sn:178,grab:1},{nk:-128},{nk:-52},{hl:['nk'],plate:1,gear:()=>`<rect x="72" y="118" width="78" height="8" rx="3"/><path d="M82 126V146M140 126V146"/>`})
 };
 DEMO.legextU=DEMO.legext;
 const ANG=new Set(['t','ua','fa','uaL','faL','th','sn','ft','nk','hd']),PDEF={kua:1,kfa:1,kth:1,ksn:1,sc:0,el:0};
 function pose(a,b,u){const o={};for(const k of new Set([...Object.keys(a),...Object.keys(b)])){const x=a[k]??PDEF[k]??b[k],y=b[k]??PDEF[k]??a[k];o[k]=typeof x==='number'?x+(ANG.has(k)?((y-x+540)%360-180):y-x)*u:x}return o}
+/* Top view (looking down, forward = up) for flys and the row inset. */
+const TOPC=[100,70];
+function rigTop(p,c=TOPC){
+ const [cx,cy]=c,side=s=>{const S=[cx+s*20,cy],ua=s<0?-p.ua:p.uaL??p.ua,fa=s<0?-p.fa:p.faL??p.fa,
+  E=fk(S,ua,34*((s<0?p.kua:p.kuaL??p.kua)??1)),W=fk(E,fa,30*((s<0?p.kfa:p.kfaL??p.kfa)??1));return{S,E,W}};
+ const r=side(-1),l=side(1);return{...p,top:1,c,r,l,W:r.W,Wl:l.W,E:r.E,El:l.E}}
+function bodyTop(P,d,ghost){
+ const [cx,cy]=P.c,h=k=>!ghost&&d.hl.includes(k)?'hl':'',arm=s=>seg(s.S,s.E,h('ua'),8)+seg(s.E,s.W,h('fa'),6.5);
+ let o=`<ellipse class="tor" cx="${cx}" cy="${cy+2}" rx="25" ry="11"/>`;
+ if(!ghost&&d.hl.includes('up'))o+=`<path class="hl" stroke-width="5" d="M${cx-17} ${cy-6}Q${cx} ${cy-13} ${cx+17} ${cy-6}"/>`;
+ if(!ghost&&d.hl.includes('rd'))o+=`<circle class="hl" cx="${cx-19}" cy="${cy+6}" r="5"/><circle class="hl" cx="${cx+19}" cy="${cy+6}" r="5"/>`;
+ if(h('tr'))o+=`<path class="hl" stroke-width="6" d="M${cx-14} ${cy+5}Q${cx} ${cy+11} ${cx+14} ${cy+5}"/>`;
+ o+=arm(P.r)+arm(P.l)+`<circle class="head" cx="${cx}" cy="${cy}" r="10"/>`+(ghost?'':`<path class="head" d="M${cx-4} ${cy-9}L${cx} ${cy-15}L${cx+4} ${cy-9}Z"/>`);
+ return o}
 function rig(p){
+ if(p.v==='t')return rigTop(p);
  const L={tor:44,ua:27,fa:25,th:38,sn:40},H=[p.hx,p.hy],P={...p};
  if(p.v==='f'){
   const S0=[p.hx,p.hy-44],m=(x,y)=>[x,y],side=s=>{
@@ -798,6 +873,7 @@ function rig(p){
 }
 const seg=(a,b,c='',w=7)=>`<path class="${c}" stroke-width="${w}" d="M${a}L${b}"/>`;
 function body(P,d,ghost){
+ if(P.top)return bodyTop(P,d,ghost);
  const h=k=>!ghost&&d.hl.includes(k)?'hl':'',o=[];
  if(P.f){
   const leg=s=>seg(s.H,s.K,h('th'),8)+seg(s.K,s.A,h('sn'),7)+seg(s.A,s.T,'',5),arm=(s,on)=>seg(s.S,s.E,h('ua')+(on?'':' far'),6.5)+seg(s.E,s.W,h('fa')+(on?'':' far'),5.5);
@@ -822,47 +898,51 @@ function body(P,d,ghost){
 function demoFrame(key,u){
  const d=DEMO[key];if(!d)return '';
  const P=rig(pose(d.a,d.b,u)),G=rig(d.a);
- const tip=P.Hd||P.W,hands=P.f?[P.W,P.Wl]:[P.W];
+ const tip=P.Hd||P.W,hands=P.f||P.top?[P.W,P.Wl]:[P.W];
  let s=`<g class="gear">${d.gear?d.gear(P):''}</g>`;
  if(d.cables)s+=d.cables.map((c,i)=>`<path class="cable" d="M${c}L${hands[i]}"/><circle class="pulley" cx="${c[0]}" cy="${c[1]}" r="3.5"/>`).join('');
  if(d.cable)s+=`<path class="cable" d="M${d.cable}L${tip}"/><circle class="pulley" cx="${d.cable[0]}" cy="${d.cable[1]}" r="3.5"/>`;
  if(u>.02)s+=`<g class="ghost">${body(G,d,1)}</g>`;
  s+=`<g class="fig">${body(P,d)}</g>`;
- if(d.hand==='bar'&&P.f)s+=`<path class="obj" stroke-width="3.5" d="M${P.W[0]-8} ${P.W[1]}H${P.Wl[0]+8}"/>`;
+ if(d.hand==='bar'&&(P.f||P.top))s+=`<path class="obj" stroke-width="3.5" d="M${P.W[0]-8} ${P.W[1]}H${P.Wl[0]+8}"/>`;
  else if(d.hand)s+=hands.map(w=>d.hand==='db'?`<circle class="obj" cx="${w[0]}" cy="${w[1]}" r="6"/>`:`<circle class="obj" cx="${w[0]}" cy="${w[1]}" r="${d.hand==='bar'?4:3.2}"/>`).join('');
  if(d.plate){const c=fk(P.C,P.nk+90,11);s+=`<circle class="obj" cx="${c[0]}" cy="${c[1]}" r="8"/>`}
+ if(P.top)s+=`<text class="view" x="8" y="143">From above</text>`;
+ if(d.inset){const I=d.inset,T=rigTop(pose(I.a,I.b,u),[100,70]),g=I.guide,
+  gl=[-1,1].map(s=>{const o=[100+s*20,70];return `<path class="guide" d="M${o}L${fk(o,s*(180-g),46)}"/>`}).join('');
+  s+=`<g class="inset" transform="translate(108 -20) scale(.55)"><rect x="40" y="12" width="120" height="112" rx="12"/>${gl}<g class="fig">${bodyTop(T,{hl:I.hl||[]})}</g>${[T.W,T.Wl].map(w=>`<circle class="obj" cx="${w[0]}" cy="${w[1]}" r="4"/>`).join('')}<text x="50" y="30">From above</text><text x="${100-g/2-26}" y="112">${g}°</text></g>`}
  return s}
 /* Exercises used by later mesocycles. */
 const rail=x=>`<path d="M${x} -14V146" stroke-dasharray="3 4"/>`,FPAD=()=>`<rect x="78" y="36" width="44" height="64" rx="6"/>`;
 Object.assign(DEMO,{
- convpress:D(SEAT,{ua:-100,fa:40},{ua:86,fa:86},{p:{t:-6},hand:'h',hl:['up'],gear:()=>seat(80,104)+back(80,104,-6),cue:['Shoulder blades pinned back','Press forward, hands come together']}),
- smithInc:D(SEAT,{ua:-158,fa:18},{ua:6,fa:6},{p:{t:-42},hand:'bar',hl:['up'],gear:P=>seat(80,104)+back(80,104,-42,54)+rail(P.W[0]),cue:['Bar touches upper chest','Press straight up, control down']}),
- cableFly:D(FSTAND,{ua:-158,fa:-162},{ua:60,kua:.5,fa:62,kfa:.4},{hand:'h',hl:['up'],cables:[[30,142],[170,142]],cue:['Start low and wide','Sweep up and in to chest height']}),
- cableRow:D(SEAT,{ua:84,fa:86},{ua:-108,fa:84},{p:{hx:62,th:82,sn:104},hand:'h',hl:['up'],cable:[198,98],gear:()=>seat(62,104),cue:['Chest up, torso still','Elbows wide, pull to upper belly']}),
- uniRow:D(SEAT,{ua:80,fa:84,t:8},{ua:-110,fa:84,t:-2},{p:{hx:62,th:82,sn:104},hand:'h',hl:['up'],cable:[198,98],gear:()=>seat(62,104),cue:['Let the shoulder reach forward','Drive the elbow to the hip']}),
- pulldownN:D(FSEAT,{ua:-8,fa:-3},{ua:-158,fa:-4},{hand:'h',hl:['torso'],gear:P=>`<path d="M${(P.W[0]+P.Wl[0])/2} ${P.W[1]}V-14"/><rect x="82" y="94" width="36" height="7" rx="3"/>`,cue:['Neutral grip, chest up','Pull elbows down to your ribs']}),
- uniPull:D(FSEAT,{ua:-14,fa:-8},{ua:-132,fa:-6},{p:{uaL:160,faL:150},hand:'h',hl:['torso'],cable:[68,-14],gear:()=>`<rect x="82" y="94" width="36" height="7" rx="3"/>`,cue:['Full stretch at the top','Elbow down to your side']}),
- pullover:D(STAND,{ua:38,fa:38},{ua:178,fa:178},{p:{t:42,th:172,sn:186},hand:'h',hl:['torso'],cable:[196,-12],cue:['Hinge forward, arms almost straight','Sweep hands down to your thighs']}),
- smithShrug:D(STAND,{el:-1},{el:10},{hand:'bar',hl:['tr'],gear:P=>rail(P.W[0]),cue:['Arms straight, stand tall','Shoulders up to ears, pause']}),
- latDB:D(FSTAND,{ua:-176,fa:-176},{ua:-94,fa:-94},{hand:'db',hl:['dl'],gear:FPAD,cue:['Chest on the incline pad','Raise out to the side, slow down']}),
- revFly:D(FSEAT,{ua:-96,kua:-.35,fa:-92,kfa:-.28},{ua:-96,fa:-92},{hand:'h',hl:['dl'],gear:FPAD,cue:['Chest on the pad','Sweep arms back wide, no shrug']}),
- cableRear:D(FSTAND,{ua:-96,kua:-.35,fa:-92,kfa:-.28},{ua:-96,fa:-92},{hand:'h',hl:['dl'],cables:[[176,52],[24,52]],cue:['Cables cross in front','Pull arms out wide, shoulders down']}),
- crossExt:D(FSTAND,{ua:-96,fa:70,kfa:.7},{ua:-96,fa:-96},{p:{uaL:172,faL:172},hand:'h',hl:['ua'],cable:[176,40],cue:['Elbow stays at shoulder height','Straighten the arm out to the side']}),
- cableCurl:D(STAND,{ua:178,fa:178},{ua:170,fa:28},{hand:'bar',hl:['ua'],cable:[112,146],cue:['Elbows at your sides','Squeeze at the top, slow down']}),
- bayes:D(STAND,{ua:-160,fa:-160},{ua:-162,fa:24},{p:{t:10,hx:100},hand:'h',hl:['ua'],cable:[22,140],cue:['Face away, arm behind you','Elbow stays back while you curl']}),
+ convpress:D(SEAT,{ua:-100,fa:40},{ua:86,fa:86},{p:{t:-6},hand:'h',hl:['up'],gear:()=>seat(80,104)+back(80,104,-6)}),
+ smithInc:D(SEAT,{ua:-158,fa:18},{ua:6,fa:6},{p:{t:-42},hand:'bar',hl:['up'],gear:P=>seat(80,104)+back(80,104,-42,54)+rail(P.W[0])}),
+ cableFly:D(FSTAND,{ua:-158,fa:-162},{ua:60,kua:.5,fa:62,kfa:.4},{hand:'h',hl:['up'],cables:[[30,142],[170,142]]}),
+ cableRow:D(SEAT,{ua:84,fa:86},{ua:-108,fa:84},{p:{hx:62,th:82,sn:104},hand:'h',hl:['up'],cable:[198,98],gear:()=>seat(62,104)}),
+ uniRow:D(SEAT,{ua:80,fa:84,t:8},{ua:-110,fa:84,t:-2},{p:{hx:62,th:82,sn:104},hand:'h',hl:['up'],cable:[198,98],gear:()=>seat(62,104)}),
+ pulldownN:D(FSEAT,{ua:-8,fa:-3},{ua:-158,fa:-4},{hand:'h',hl:['torso'],gear:P=>`<path d="M${(P.W[0]+P.Wl[0])/2} ${P.W[1]}V-14"/><rect x="82" y="94" width="36" height="7" rx="3"/>`}),
+ uniPull:D(FSEAT,{ua:-14,fa:-8},{ua:-132,fa:-6},{p:{uaL:160,faL:150},hand:'h',hl:['torso'],cable:[68,-14],gear:()=>`<rect x="82" y="94" width="36" height="7" rx="3"/>`}),
+ pullover:D(STAND,{ua:38,fa:38},{ua:178,fa:178},{p:{t:42,th:172,sn:186},hand:'h',hl:['torso'],cable:[196,-12]}),
+ smithShrug:D(STAND,{el:-1},{el:10},{hand:'bar',hl:['tr'],gear:P=>rail(P.W[0])}),
+ latDB:D(FSTAND,{ua:-176,fa:-176},{ua:-94,fa:-94},{hand:'db',hl:['dl'],gear:FPAD}),
+ revFly:D({v:'t'},{ua:-4,fa:-30},{ua:100,fa:100},{hand:'h',hl:['rd'],gear:()=>`<rect x="70" y="44" width="60" height="10" rx="5"/>`}),
+ cableRear:D({v:'t'},{ua:-4,fa:-30},{ua:100,fa:100},{hand:'h',hl:['rd'],cables:[[176,6],[24,6]]}),
+ crossExt:D(FSTAND,{ua:-96,fa:70,kfa:.7},{ua:-96,fa:-96},{p:{uaL:172,faL:172},hand:'h',hl:['ua'],cable:[176,40]}),
+ cableCurl:D(STAND,{ua:178,fa:178},{ua:170,fa:28},{hand:'bar',hl:['ua'],cable:[112,146]}),
+ bayes:D(STAND,{ua:-160,fa:-160},{ua:-162,fa:24},{p:{t:10,hx:100},hand:'h',hl:['ua'],cable:[22,140]}),
  toepressB:DEMO.toepress,
- smithSquat:D(STAND,{hx:66,hy:104,t:28},{hx:80,hy:69,t:2},{p:{fx:100,fy:144,ft:90,ua:150,fa:-20},hl:['th'],gear:P=>{const b=fk(P.S0,P.t-90,5);return rail(b[0])+`<circle class="obj" cx="${b[0]}" cy="${b[1]}" r="5"/>`},cue:['Feet forward of the bar','Sit deep, knees over toes']}),
- uniPecFly:D(FSEAT,{ua:-96,fa:-92},{ua:-96,kua:-.35,fa:-92,kfa:-.28},{p:{uaL:150,faL:150,kuaL:1,kfaL:1},hand:'h',hl:['up'],gear:FPAD,cue:['One arm at a time','Squeeze to the middle, slow stretch']}),
- shoulderPress:D(FSEAT,{ua:-118,fa:-6},{ua:-14,fa:-8},{hand:'h',hl:['dl'],gear:FPAD,cue:['Back flat on the pad','Press up, don’t lock out hard']}),
- cableY:D(FSTAND,{ua:162,fa:160},{ua:-38,fa:-38},{hand:'h',hl:['dl'],cables:[[150,142],[50,142]],cue:['Cables cross low','Raise arms up and out into a Y']}),
- elbowDB:{...DEMO.preacher,hand:'db',cue:['Elbow braced on the pad','Full stretch, curl to the top']},
- preacherU:{...DEMO.preacher,cue:['One arm, armpit tight to the pad','Full stretch at the bottom']}
+ smithSquat:D(STAND,{hx:66,hy:104,t:28},{hx:80,hy:69,t:2},{p:{fx:100,fy:144,ft:90,ua:150,fa:-20},hl:['th'],gear:P=>{const b=fk(P.S0,P.t-90,5);return rail(b[0])+`<circle class="obj" cx="${b[0]}" cy="${b[1]}" r="5"/>`}}),
+ uniPecFly:D({v:'t',uaL:150,faL:200},{ua:96,fa:84},{ua:-4,fa:-30},{hand:'h',hl:['up'],gear:()=>`<rect x="64" y="82" width="72" height="12" rx="5"/>`}),
+ shoulderPress:D(FSEAT,{ua:-118,fa:-6},{ua:-14,fa:-8},{hand:'h',hl:['dl'],gear:FPAD}),
+ cableY:D(FSTAND,{ua:162,fa:160},{ua:-38,fa:-38},{hand:'h',hl:['dl'],cables:[[150,142],[50,142]]}),
+ elbowDB:{...DEMO.preacher,hand:'db'},
+ preacherU:{...DEMO.preacher}
 });
 /* Tempo digits: lowering, pause in the stretch, lifting, pause at the top. 0 means quick. */
 function tempoPhases(t){const [e,p,c,q]=String(t||'2000').split('').map(Number);return[['Lift',c||.8,0,1],['Squeeze',q||.3,1,1],['Lower'+(e?' '+e+'s':''),e||1,1,0],['Stretch',p||.35,0,0]]}
 function demoSVG(ex,big){
  if(!DEMO[ex])return '';
- return `<svg class="demo${big?' big':''}" data-demo="${ex}" viewBox="0 -16 200 168" role="img" aria-label="${esc(EX[ex].n)} demonstration"><line class="floor" x1="0" y1="147" x2="200" y2="147"/><g class="dm">${demoFrame(ex,0)}</g>${big?'<text x="8" y="16"></text>':''}</svg>`}
+ return `<svg class="demo${big?' big':''}" data-demo="${ex}" viewBox="0 -16 200 168" role="img" aria-label="${esc(EX[ex].n)} demonstration"><line class="floor" x1="0" y1="147" x2="200" y2="147"/><g class="dm">${demoFrame(ex,0)}</g>${big?'<text class="phase" x="8" y="0"></text>':''}</svg>`}
 let demoRun=0;
 function demoTick(now){
  const els=[...document.querySelectorAll('svg[data-demo]')].filter(el=>el.getClientRects().length);
@@ -872,14 +952,15 @@ function demoTick(now){
   let t=(now/1000)%tot,i=0;while(t>ph[i][1]){t-=ph[i][1];i++}
   const [label,len,from,to]=ph[i],x=t/len,u=from+(to-from)*(x*x*(3-2*x));
   el.querySelector('.dm').innerHTML=demoFrame(ex,reduce.matches?1:u);
-  const tx=el.querySelector('text');if(tx)tx.textContent=reduce.matches?'Start (faint) → finish':label});
+  const tx=el.querySelector('text.phase');if(tx)tx.textContent=reduce.matches?'Start (faint) → finish':label});
  if(reduce.matches){demoRun=0;return}
  demoRun=requestAnimationFrame(demoTick)}
 function demoStart(){if(!demoRun)demoRun=requestAnimationFrame(demoTick)}
 function demoSheet(ex,back){
- const d=DEMO[ex],e=EX[ex];if(!d)return;
- sheet(e.n,`${back?`<button class="text" id="dmBack">${icon('left',16)}Back</button>`:''}<p class="note">${esc(e.m)} · Tempo ${e.tempo}</p>${demoSVG(ex,1)}
- <ul class="cues">${d.cue.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>
+ const d=DEMO[ex],e=EX[ex],w=HOW[ex];if(!d)return;
+ const list=(t,a)=>a?.length?`<h3 class="cueHead">${t}</h3><ul class="cues">${a.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:'';
+ sheet(e.n,`${back?`<button class="text" id="dmBack">${icon('left',16)}Back</button>`:''}<p class="note">${esc(w?.w||e.m)} · Tempo ${e.tempo}</p>${demoSVG(ex,1)}
+ ${list('Setup',w?.s)}${list('Do',w?.d)}
  <a class="primary" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.n)}" target="_blank" rel="noopener">${icon('play',18)} Watch a video</a>`);
  if(back)$('dmBack').onclick=back;
  demoStart()}
@@ -1205,7 +1286,8 @@ function renderSess(){
  <div class="track">${slots.map(({sl:x,i:j},n)=>`<i class="${n===sx.i?'on':''} ${logged(s,j)>=x.sets?'ok':''}"></i>`).join('')}</div>
  <article id="exercise">
  <div class="exerciseHead">${muscle(e.g)}<div><small>${sx.i+1} / ${slots.length} · ${e.m}</small><h1>${e.n}</h1></div></div>
- <div class="meta"><button id="form" ${DEMO[ex]?'':'hidden'}>${icon('play',15)} Form</button><button id="setup">${icon('gear',17)} Setup</button><button id="gym">${icon('pin',16)} ${gymName(s.gym)}</button><button id="more">${icon('clock',16)} ${timeLabel(sl.rest)} ${icon('down',15)}</button></div>
+ <div class="meta"><button id="setup">${icon('gear',17)} Setup</button><button id="gym">${icon('pin',16)} ${gymName(s.gym)}</button><button id="more">${icon('clock',16)} ${timeLabel(sl.rest)} ${icon('down',15)}</button></div>
+ ${DEMO[ex]?`<button class="text cueLine" id="form">${icon('play',14)}<span>${esc(HOW[ex]?.s[0]||'How to do it')}</span></button>`:''}
  ${setupText(key)?'<p class="note">'+esc(setupText(key))+'</p>':''}
  ${e.uni&&!sl.sides?'<p class="note">Train both sides. Log the weaker side.</p>':''}
  <div class="surface logger">
@@ -1227,7 +1309,7 @@ function renderSess(){
   motion($(dir?'exercise':'entry'),[{opacity:.25,transform:dir?`translateX(${Math.sign(dir)*38}px) rotateY(${-7*Math.sign(dir)}deg)`:'translateY(8px)'},{opacity:1,transform:'none'}])
  }
  $('back').onclick=()=>goTo('today');
- $('setup').onclick=()=>setupSheet(key);$('gym').onclick=()=>chooseGym(s,true);$('form').onclick=()=>demoSheet(ex);
+ $('setup').onclick=()=>setupSheet(key);$('gym').onclick=()=>chooseGym(s,true);if($('form'))$('form').onclick=()=>demoSheet(ex);
  $('jump').onclick=$('list').onclick=()=>{
   sheet(TT(s)[s.tpl].name,slots.map(({sl:x,i:j},n)=>`<button class="row" data-jump="${n}" aria-current="${n===sx.i}"><span class="name">${EX[exOf(x,s.gym)].n}</span><small>${logged(s,j)}/${x.sets}</small>${icon('right',16)}</button>`).join(''));
   panel.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{closeSheet();move(+b.dataset.jump)})

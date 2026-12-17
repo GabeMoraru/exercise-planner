@@ -710,17 +710,18 @@ const formView=(()=>{
   dispose=()=>{cancelAnimationFrame(frame);observer.disconnect();sizing.disconnect();dispose=null};
   paint();frame=requestAnimationFrame(tick)
  }
- // Render only visible thumbnails. A still costs one frame; only a focused
- // row or the current exercise needs a running animation.
+ // Thumbnails render once they scroll into view and loop while on screen
+ // (mobile first: no hover). Off-screen rows stop their loop.
  function thumbnail(key,live=false){
   return `<canvas class="repPreview" width="168" height="150" data-rep="${key}" ${live?'data-live':''} aria-hidden="true"></canvas>`
  }
  function previews(root){
   const io=new IntersectionObserver(entries=>{
    for(const {target:canvas,isIntersecting} of entries){
+    canvas.seen=isIntersecting;
     if(!isIntersecting)continue;
-    io.unobserve(canvas);
-    const key=canvas.dataset.rep,btn=canvas.closest('button'),live=canvas.hasAttribute('data-live');
+    if(canvas.run){canvas.run();continue}
+    const key=canvas.dataset.rep,btn=canvas.closest('button');
     function renderPreview(){
      if(!canvas.isConnected)return;
      const draw=camera(canvas,key)(specs[key].view);
@@ -729,8 +730,8 @@ const formView=(()=>{
      const {period,phase}=cadence(key);
      let frame,last=0,prev,elapsed=0;
      function tick(now){
-      if(reduce.matches||!canvas.isConnected||(!live&&!btn.matches(':hover,:focus-visible'))){frame=null;return}
-      if(btn.hasAttribute('data-paused')||panel.open!==panel.contains(canvas))last=now;
+      if(reduce.matches||!canvas.isConnected||!canvas.seen){frame=null;return}
+      if(btn?.hasAttribute('data-paused')||panel.open!==panel.contains(canvas))last=now;
       else if(now-last>50){
        elapsed+=Math.min(150,now-last)/1000;
        const t=elapsed,x=phase(t%period);
@@ -739,11 +740,10 @@ const formView=(()=>{
       }
       frame=requestAnimationFrame(tick)
      }
-     const run=()=>{if(!frame)frame=requestAnimationFrame(tick)};
-     if(live||btn.matches(':focus-visible'))run();
-     else{btn.onpointerenter=ev=>{if(ev.pointerType==='mouse')run()};btn.onfocus=run}
+     canvas.run=()=>{if(!frame&&canvas.seen)frame=requestAnimationFrame(tick)};
+     canvas.run()
     }
-    if(window.requestIdleCallback&&!live)window.requestIdleCallback(renderPreview,{timeout:180});
+    if(window.requestIdleCallback&&!canvas.hasAttribute('data-live'))window.requestIdleCallback(renderPreview,{timeout:180});
     else renderPreview()
    }
   });

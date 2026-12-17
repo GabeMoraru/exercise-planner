@@ -370,7 +370,7 @@ const EX={
  kelsoW:{g:'traps',n:'Chest-supported row Kelso shrug',eq:'plate',m:'Traps',tempo:'2000',gym:'work'},
  pushdown:{g:'triceps',n:'Standing unilateral cable pushdown',eq:'cable',m:'Triceps',tempo:'2000',uni:1},
  ohext:{g:'triceps',n:'Standing cable overhead extension (2 ropes)',eq:'cable',m:'Triceps (long head)',tempo:'3000'},
- preacher:{g:'biceps',n:'Bilateral machine preacher curl',eq:'stack',m:'Biceps',tempo:'3000',gym:'home'},
+ preacher:{g:'biceps',n:'Bilateral machine preacher curl',eq:'stack',m:'Biceps, brachioradialis',tempo:'2000',gym:'home'},
  dbcurl:{g:'biceps',n:'Standing alternating DB curl',eq:'db',m:'Biceps',tempo:'2000'},
  latM:{g:'delts',n:'Seated machine lateral raise',eq:'stack',m:'Side delts',tempo:'2000',gym:'home'},
  latC:{g:'delts',n:'Standing cable unilateral lateral raise (lengthened)',eq:'cable',m:'Side delts',tempo:'2000',uni:1},
@@ -378,11 +378,11 @@ const EX={
  frontraise:{g:'delts',n:'Incline DB front raise',eq:'db',m:'Upper chest, front delts',tempo:'2000'},
  revcurl:{g:'forearms',n:'Standing EZ-bar reverse curl',eq:'cable',m:'Forearms',tempo:'2000'},
  toepress:{g:'calves',n:'Unilateral toe press (leg press, straight leg)',eq:'plate',m:'Calves',tempo:'4100',uni:1},
- legext:{g:'quads',n:'Bilateral leg extension',eq:'stack',m:'Quads',tempo:'3000'},
+ legext:{g:'quads',n:'Bilateral leg extension',eq:'stack',m:'Quads',tempo:'2000'},
  legextU:{g:'quads',n:'Unilateral leg extension',eq:'stack',m:'Quads',tempo:'2000',uni:1},
  curlS:{g:'hams',n:'Seated leg curl (leaned back)',eq:'stack',m:'Hamstrings',tempo:'3000',gym:'home'},
  curlL:{g:'hams',n:'Lying leg curl',eq:'stack',m:'Hamstrings',tempo:'3000'},
- legpress:{c:1,g:'quads',n:'Decline leg press',eq:'plate',m:'Quads, glutes',tempo:'3000'},
+ legpress:{c:1,g:'quads',n:'Decline leg press',eq:'plate',m:'Quads, adductors',tempo:'4100'},
  adduct:{g:'adductors',n:'Seated adduction machine',eq:'stack',m:'Adductors',tempo:'4100'},
  legpressM:{c:1,g:'quads',n:'Machine leg press',eq:'plate',m:'Quads',tempo:'3000'},
  crunchM:{g:'abs',n:'Machine crunch',eq:'stack',m:'Abs',tempo:'2000',gym:'home'},
@@ -758,27 +758,27 @@ function ik(O,T,l1,l2,s){const dx=T[0]-O[0],dy=T[1]-O[1],d=Math.min(Math.hypot(d
 /* Form notes: w = muscles worked (main · also), s = setup, d = how to do it. First setup line shows in the session. */
 const HOW={
  pecfly:{w:'Lower chest · upper chest, front delts',s:['Handles level with mid chest (set seat height)'],d:['Elbows soft as you open, straight as you squeeze','Hands meet in front of the chest']},
- incline:{w:'Upper chest · front delts, triceps',s:['Shoulder blades back and down'],d:['Press up and slightly in','Lower until hands reach chest level']},
+ incline:{w:'Upper chest · mid chest, front delts, triceps',s:['Small arch; wrists over elbows at the bottom','Pin-loaded: lock out. Plate-loaded: stop just short'],d:['Elbows flared 30–45°, not wider','Press up and slightly in']},
  rowH:{w:'Rear delts, traps · lats',s:['Use straps; chest stays on the pad','Grip that lets elbows flare 45–60°'],d:['Pull until the elbow is bent 90° at the top','Lower to a full arm stretch']},
  rowW:{w:'Rear delts, traps · lats',s:['Chest on the pad; use straps','Grip that lets elbows flare 45–60°'],d:['Pull until the elbow is bent 90°','Reach long at the bottom']},
  kelsoH:{w:'Traps',s:['Right after the rows, same machine and straps'],d:['Arms straight; pinch shoulder blades together','A few reps is enough']},
  kelsoW:{w:'Traps',s:['Right after the rows, same machine and straps'],d:['Arms straight; pinch shoulder blades together','A few reps is enough']},
  pushdown:{w:'Triceps long head · other heads',s:['One arm; D-handle (or cuff)'],d:['Elbow pinned at your side','Lock out fully at the bottom']},
  ohext:{w:'Triceps outer heads · long head',s:['Double rope; staggered stance, facing away'],d:['Deep stretch behind the head','Lock out fully overhead']},
- preacher:{w:'Biceps · brachialis',s:['Seat so armpits sit tight on the pad'],d:['Full stretch at the bottom','Curl up without lifting off the pad']},
+ preacher:{w:'Brachioradialis, biceps · brachialis',s:['Wrists stacked over the elbows','Armpits tight on the pad'],d:['Curl to about 90°, a little past is fine','Lower to straight or nearly straight arms']},
  dbcurl:{w:'Biceps, brachioradialis · brachialis',s:['Stand tall, one arm at a time'],d:['Thumb up at the bottom, turn palm up early','Curl to about 90° or a bit higher, lower to straight']},
- latM:{w:'Side delts',s:['Pads on the outside of the elbows'],d:['Lead with the elbows','Raise to shoulder height']},
+ latM:{w:'Side delts',s:['Pads on the outside of the elbows'],d:['Raise to 90°, upper arms level with the floor','Can’t reach 90° = 1 RIR; stuck under ~20° = 0 RIR']},
  latC:{w:'Side delts · front delts',s:['Cable at or just below knee height; cuff or D-handle','Start with the arm 30–40° out from your side'],d:['Raise until the arm is parallel to the floor','Missing 90° counts as 0 RIR']},
  pulldown:{w:'Lats · traps',s:['Use straps; hands about 2× shoulder width'],d:['Stay almost upright, don’t row it','Pull the bar to mouth or eye level, same every rep']},
  frontraise:{w:'Upper chest · front delts',s:['Back on a 45–60° bench, small arch'],d:['Raise up and slightly inward','Stop just above parallel to the floor']},
  revcurl:{w:'Brachioradialis · biceps, brachialis',s:['Overhand grip, wrists in line with elbows'],d:['Curl to 90°','No swinging']},
  toepress:{w:'Calves (gastrocnemius) · soleus',s:['One leg, knee straight, balls of the foot on the edge'],d:['Long stretch at the bottom, pause','Push only to a flat foot or slightly past']},
  toepressB:{w:'Calves (gastrocnemius) · soleus',s:['Knees straight, balls of the feet on the edge'],d:['Long stretch at the bottom, pause','Push only to a flat foot or slightly past']},
- legext:{w:'Quads',s:['Knee lined up with the machine’s pivot','Pull yourself into the seat with the handles'],d:['Toes pointed up','Squeeze at the top, slow down']},
+ legext:{w:'Quads',s:['Knees lined up with the machine’s pivot','Pull yourself into the seat with the handles'],d:['Feet neutral, toes pointed up','Squeeze at the top, slow down']},
  legextU:{w:'Quads',s:['Knee lined up with the machine’s pivot','Pull yourself into the seat with the handles'],d:['One leg at a time, toes pointed up','Squeeze at the top, slow down']},
  curlS:{w:'Hamstrings',s:['Lean back; feet turned out slightly'],d:['Toes pointed up','Curl fully, control the way back']},
  curlL:{w:'Hamstrings',s:['Knees just off the pad’s edge, hips down'],d:['Toes pointed up','Curl heels to glutes, slow down']},
- legpress:{w:'Quads · glutes, adductors',s:['Feet where you get the deepest knee bend'],d:['Lower back stays on the pad','Go deep, don’t lock out hard']},
+ legpress:{w:'Quads, adductor magnus · glutes',s:['Feet where you get the deepest knee bend'],d:['Lower back never rounds off the pad','Slow 4 s down, then drive up']},
  legpressM:{w:'Quads · glutes, adductors',s:['Feet where you get the deepest knee bend'],d:['Lower back stays on the pad','Go deep, don’t lock out hard']},
  adduct:{w:'Adductors',s:['Pull yourself into the seat with the handles','Open the range a bit more each warm-up set'],d:['Squeeze knees together','Slow stretch back out']},
  crunchM:{w:'Abs',s:['Pads high on the chest'],d:['Round the spine, hips stay put','Exhale as you crunch']},
@@ -807,17 +807,18 @@ const HOW={
  elbowDB:{w:'Biceps',s:['Elbow braced on a pad or thigh'],d:['Full stretch at the bottom','Curl to the top']},
  preacherU:{w:'Biceps · brachialis',s:['One arm; armpit tight to the pad'],d:['Full stretch at the bottom','Curl up without lifting off the pad']}
 };
+const PRESSTOP={guide:38,lab:'30–45°',hl:['up'],a:{ua:142,kua:.8,fa:8,kfa:.35},b:{ua:-6,kua:.55,fa:-6,kfa:.5}};
 const ROWTOP={guide:45,hl:['rd'],a:{ua:172,kua:.12,fa:0,kfa:.1},b:{ua:135,kua:.85,fa:20,kfa:.3}};
 const DEMO={
  pecfly:D({v:'t'},{ua:96,fa:84},{ua:-4,fa:-30},{hand:'h',hl:['up'],gear:()=>`<rect x="64" y="82" width="72" height="12" rx="5"/>`}),
- incline:D(SEAT,{ua:-100,fa:40},{ua:65,fa:65},{p:{t:-25},hand:'h',hl:['up'],gear:()=>seat(80,104)+back(80,104,-25)}),
+ incline:D(SEAT,{ua:-100,fa:40},{ua:65,fa:65},{p:{t:-25},hand:'h',hl:['up'],inset:PRESSTOP,gear:()=>seat(80,104)+back(80,104,-25)}),
  rowH:D(STAND,{},{ua:-118,fa:152},{p:{hx:66,hy:70,t:52,th:168,sn:188},hand:'bar',hl:['up'],inset:ROWTOP,gear:P=>{const c=off(fk([66,70],52,30),142,8);return `<path class="pad" d="M${off(c,52,-14)}L${off(c,52,14)}"/><path d="M${P.W}L178 146"/><circle cx="${P.W[0]+12}" cy="${P.W[1]+4}" r="11"/>`}}),
  rowW:D(SEAT,{ua:84,fa:86},{ua:-115,fa:155},{p:{hx:70,t:4},hand:'h',hl:['up'],inset:ROWTOP,gear:P=>seat(70,104)+`<path class="pad" d="M${off(fk([70,104],4,30),94,9)}l0 -22"/>`}),
  kelsoH:D(STAND,{sc:-3},{sc:6,ua:-172,fa:-172},{p:{hx:66,hy:70,t:52,th:168,sn:188},hand:'bar',hl:['tr'],gear:P=>{const c=off(fk([66,70],52,30),142,8);return `<path class="pad" d="M${off(c,52,-14)}L${off(c,52,14)}"/><path d="M${P.W}L178 146"/><circle cx="${P.W[0]+12}" cy="${P.W[1]+4}" r="11"/>`}}),
  kelsoW:D(SEAT,{ua:84,fa:84,sc:-3},{ua:84,fa:84,sc:7},{p:{hx:70,t:4},hand:'h',hl:['tr'],gear:P=>seat(70,104)+`<path class="pad" d="M${off(fk([70,104],4,30),94,9)}l0 -22"/>`}),
  pushdown:D(STAND,{ua:176,fa:22},{ua:180,fa:176},{p:{t:8},hand:'h',hl:['ua'],cable:[136,-8]}),
  ohext:D(STAND,{ua:8,fa:-145},{ua:24,fa:26},{p:{hx:105,t:30,th:172,sn:190},hand:'h',hl:['ua'],cable:[24,58]}),
- preacher:D(SEAT,{fa:152},{fa:18},{p:{hx:70,t:14,ua:128},hand:'h',hl:['ua'],gear:P=>seat(70,104)+`<path class="pad" d="M${off(fk(P.S,128,4),218,7)}L${off(fk(P.S,128,26),218,7)}"/>`}),
+ preacher:D(SEAT,{fa:140},{fa:32},{p:{hx:70,t:14,ua:128},hand:'h',hl:['ua'],gear:P=>seat(70,104)+`<path class="pad" d="M${off(fk(P.S,128,4),218,7)}L${off(fk(P.S,128,26),218,7)}"/>`}),
  dbcurl:D(STAND,{},{ua:172,fa:58},{hand:'db',hl:['ua']}),
  latM:D(FSEAT,{ua:-172,fa:-150,kfa:.4},{ua:-92,fa:-62,kfa:.4},{hand:'h',hl:['dl'],gear:P=>`<rect x="78" y="36" width="44" height="64" rx="6"/><circle cx="${P.E[0]}" cy="${P.E[1]}" r="5"/><circle cx="${P.El[0]}" cy="${P.El[1]}" r="5"/>`}),
  latC:D(FSTAND,{ua:-146,fa:-146},{ua:-90,fa:-88},{p:{uaL:150,faL:128},one:1,hand:'h',hl:['dl'],cable:[150,104]}),
@@ -910,7 +911,7 @@ function demoFrame(key,u){
  if(P.top)s+=`<text class="view" x="8" y="143">From above</text>`;
  if(d.inset){const I=d.inset,T=rigTop(pose(I.a,I.b,u),[100,70]),g=I.guide,
   gl=[-1,1].map(s=>{const o=[100+s*20,70];return `<path class="guide" d="M${o}L${fk(o,s*(180-g),46)}"/>`}).join('');
-  s+=`<g class="inset" transform="translate(108 -20) scale(.55)"><rect x="40" y="12" width="120" height="112" rx="12"/>${gl}<g class="fig">${bodyTop(T,{hl:I.hl||[]})}</g>${[T.W,T.Wl].map(w=>`<circle class="obj" cx="${w[0]}" cy="${w[1]}" r="4"/>`).join('')}<text x="50" y="30">From above</text><text x="${100-g/2-26}" y="112">${g}°</text></g>`}
+  s+=`<g class="inset" transform="translate(108 -20) scale(.55)"><rect x="40" y="12" width="120" height="112" rx="12"/>${gl}<g class="fig">${bodyTop(T,{hl:I.hl||[]})}</g>${[T.W,T.Wl].map(w=>`<circle class="obj" cx="${w[0]}" cy="${w[1]}" r="4"/>`).join('')}<text x="50" y="30">From above</text><text x="${100-g/2-(I.lab?40:26)}" y="112">${I.lab||g+'°'}</text></g>`}
  return s}
 /* Exercises used by later mesocycles. */
 const rail=x=>`<path d="M${x} -14V146" stroke-dasharray="3 4"/>`,FPAD=()=>`<rect x="78" y="36" width="44" height="64" rx="6"/>`;

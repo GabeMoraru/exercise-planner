@@ -358,8 +358,9 @@ main.setup section{margin-bottom:26px}
 .cd.lift{background:rgba(120,225,195,.24);color:var(--mint)}
 .cd.done{background:var(--mint);color:#0d2a22}
 .cd.off{background:#ff6b6b;color:#2b0b0b}
-.cd.rest{background:transparent;color:var(--muted)}
-.cd.dead{opacity:.5}
+.cd.rest{background:#ff6b6b;color:#2b0b0b}
+.cd.dead{background:transparent;color:var(--muted)}
+.cd.dead{opacity:.6}
 .cd.now{box-shadow:inset 0 0 0 2px var(--violet)}
 .cd:disabled{cursor:default;opacity:.45}.cd.done:disabled,.cd.now:disabled{opacity:1}
 .legend{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:12px 0 0}
@@ -1747,13 +1748,13 @@ function calHTML(p,dead){
  const lead=(first.getDay()+6)%7,cells=[];
  for(let i=0;i<lead;i++)cells.push('<i></i>');
  for(let k=0;k<n;k++){const d=add(m,k),done=doneList().find(x=>x.date===d),active=live?.date===d,it=done||(active?live:p.find(x=>x.date===d));
-  const st2=it?(done?'done':'lift'):st.cfg.skip[d]?'off':dead(d)?'rest dead':dayMode(d)==='pref'||st.cfg.on[d]?'free':'rest';
+  const st2=it?(done?'done':'lift'):st.cfg.skip[d]?'off':dead(d)?'dead':dayMode(d)==='pref'||st.cfg.on[d]?'free':'rest';
   const fixed=d<t||done||active;
   cells.push(`<button class="cd ${st2}${d===t?' now':''}" ${fixed?'disabled':''} data-day="${d}" data-w="${it?1:''}" aria-label="${nice(d)}${it?', '+TPL[it.tpl].name:''}"><b>${k+1}</b><small>${it?it.tpl:st2==='off'?'Off':''}</small></button>`)}
  const label=first.toLocaleDateString('en-US',{month:'long',year:'numeric'}),m1=t.slice(0,8)+'01';
  return `<section class="cal">${heading(label,`<span class="calNav"><button class="round" id="calPrev" ${m<=m1?'disabled':''} aria-label="Previous month">${icon('left',18)}</button><button class="round" id="calNext" aria-label="Next month">${icon('right',18)}</button></span>`)}
  <div class="surface"><div class="calHead">${['M','T','W','T','F','S','S'].map(x=>`<span>${x}</span>`).join('')}</div><div class="calGrid">${cells.join('')}</div>
- <p class="legend"><span class="k lift"></span>Workout<span class="k off"></span>Off<span class="k rest"></span>${REST}</p></div></section>`}
+ <p class="legend"><span class="k lift"></span>Workout<span class="k off"></span>No lift</p></div></section>`}
 function vWeek(){
  const t=today();if(!calM||calM<t.slice(0,8)+'01')calM=t.slice(0,8)+'01';
  const p=plan(70),tl=timeline(),dead=d=>tl.some(x=>x.dead&&d>=x.dead[0]&&d<=x.dead[1]);

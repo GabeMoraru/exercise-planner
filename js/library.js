@@ -15,10 +15,11 @@ function vLibrary(){
   const list=stations().map(([,o])=>o.ex).filter(ex=>!seen.has(ex)&&seen.add(ex)&&[names[ex],EX[ex].n,EX[ex].m,MUSC[EX[ex].g]].join(' ').toLowerCase().includes(q));
   $('matches').innerHTML=list.map(ex=>{
    const e=EX[ex],top=exGyms(ex)[0],h=top?.h||[],last=h.at(-1),pts=sparkPts(h);
-   const info=last?last.sets.map(x=>fmtL(x.load)+' lb × '+x.reps).join(' / ')+' · '+shortDate(last.date):'No sets yet';
-   return `<button class="row" data-x="${ex}">${muscle(e.g)}<span class="name">${esc(names[ex]||e.n)}<small>${esc(info)}</small></span>
+   const info=last?last.sets.map(x=>fmtL(x.load)+' lb × '+x.reps).join(' / ')+' · '+shortDate(last.date):e.m+' · No sets yet';
+   return `<button class="row" data-x="${ex}">${formView.thumbnail(ex)}<span class="name">${esc(names[ex]||e.n)}<small>${esc(info)}</small></span>
    ${pts?`<svg aria-label="Estimated strength" class="spark" viewBox="0 0 90 34"><polyline pathLength="1" points="${pts}" fill="none" stroke="currentColor" stroke-width="3"/></svg>`:''}${icon('right',17)}</button>`
   }).join('')||'<p class="empty">No matches. Try a muscle or exercise.</p>';
+  formView.previews($('matches'));
   $('matches').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>exSheet(b.dataset.x))
  }
  populate();

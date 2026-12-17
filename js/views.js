@@ -50,7 +50,7 @@ function exerciseRows(s){
  return slotsOf(s).map(({sl,i,ex})=>{
   const e=EX[ex],n=logged(s,i),done=n>=sl.sets;
   const p=prescribe(s,i,Math.min(n,sl.sets-1));
-  return `<button class="row" data-ex="${i}">${muscle(e.g)}<span class="name">${esc(names[ex]||e.n)}<small>${sl.sets} set${sl.sets===1?'':'s'} <span>·</span> ${sl.range.join('–')} reps</small></span><b class="load">${done?icon('check'):p.load==null?'Set load':fmtL(p.load)+' <small>lb</small>'}</b>${icon('right',17)}</button>`
+  return `<button class="row" data-ex="${i}">${formView.thumbnail(ex)}<span class="name">${esc(names[ex]||e.n)}<small>${sl.sets} set${sl.sets===1?'':'s'} <span>·</span> ${sl.range.join('–')} reps</small></span><b class="load">${done?icon('check'):p.load==null?'Set load':fmtL(p.load)+' <small>lb</small>'}</b>${icon('right',17)}</button>`
  }).join('')
 }
 // The iPhone widget reads this doc (copied nightly): the schedule as the app plans it, and the next session's first-set targets.
@@ -68,6 +68,7 @@ function syncWidget(s){
  db.doc(col+'/widget').set({...d,at:new Date().toISOString()}).catch(()=>{lastWidget=''})
 }
 function bindRows(el,s){
+ formView.previews(el);
  el.querySelectorAll('[data-ex]').forEach(btn=>btn.onclick=()=>{
   const i=+btn.dataset.ex,sl=slotAt(s,i),ex=exAt(s,i),e=EX[ex],key=ex+'@'+s.gym;
   sheet(e.n,`<p class="note">${e.m} · ${gymName(s.gym)} · ${sl.range.join('–')} reps</p>${demoPlayer(ex)}
@@ -207,9 +208,14 @@ const MODES=[['pref','Lift allowed'],['rest','No lift allowed']];const REST='Rec
 const WEEK=[1,2,3,4,5,6,0];
 function vWelcome(){
  v.className='welcome';
- v.innerHTML=pending?'':`<div class="welcome"><svg viewBox="0 0 38 32" width="64" aria-hidden="true"><path fill="#c3b3ff" d="M0 29 12 4Q13 2 15 2H22L9 29Z"/><path fill="#a68bff" d="M13 29 25 4Q26 2 28 2H35L22 29Z"/><path fill="#8061ed" d="M26 29 32 16H38L32 29Z"/></svg>
- <h1>Forma</h1><p class="note">Upper/lower training that plans itself. Tell it where and when you lift.</p><button class="primary" id="go">Set up my gyms</button></div>`;
+ v.innerHTML=pending?'':`<div class="welcomeBody"><div class="welcomeMark"><svg viewBox="0 0 38 32" width="64" aria-hidden="true"><path fill="#c3b3ff" d="M0 29 12 4Q13 2 15 2H22L9 29Z"/><path fill="#a68bff" d="M13 29 25 4Q26 2 28 2H35L22 29Z"/><path fill="#8061ed" d="M26 29 32 16H38L32 29Z"/></svg>
+ <h1>Forma</h1></div>
+ <button id="sample" aria-label="Watch the lateral raise demo">
+ <canvas width="720" height="540" data-rep="latM" data-live aria-hidden="true"></canvas>
+ <span>${icon('play',14)} See exercise form</span></button>
+ <p class="note">Upper/lower training that plans itself. Tell it where and when you lift.</p><button class="primary" id="go">Set up my gyms</button></div>`;
  if(pending)return;
+ formView.previews(v);$('sample').onclick=()=>demoSheet('latM');
  $('go').onclick=()=>{
   st.cfg={...CFG0,gyms:[{id:'g'+Date.now().toString(36),name:'My gym',ic:'home',db:100,eq:[...EQALL]}],days:[0,1,2,3,4,5,6].map(d=>({g:null,s:[1,2,4,6].includes(d)?'pref':'rest'})),maxRow:2};
   saveCfg();goTo('setup')}

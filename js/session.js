@@ -44,9 +44,9 @@ function renderSess(){
  <button id="jump">${TT(s)[s.tpl].name} ${icon('down',16)}</button><button class="text" id="finish">Finish</button></header>
  <div class="track">${slots.map(({sl:x,i:j},n)=>`<i class="${n===sx.i?'on':''} ${logged(s,j)>=x.sets?'ok':''}"></i>`).join('')}</div>
  <article id="exercise">
- <div class="exerciseHead">${muscle(e.g)}<div><small>${sx.i+1} / ${slots.length} · ${e.m}</small><h1>${e.n}</h1></div></div>
+ <div class="exerciseHead">${muscle(e.g,e.delt)}<div><small>${sx.i+1} / ${slots.length} · ${e.m}</small><h1>${e.n}</h1></div></div>
  <div class="meta"><button id="setup">${icon('gear',17)} Setup</button><button id="gym">${icon('pin',16)} ${gymName(s.gym)}</button><button id="more">${icon('clock',16)} ${timeLabel(sl.rest)} ${icon('down',15)}</button></div>
- ${DEMO[ex]?`<button class="text cueLine" id="form">${icon('play',14)}<span>${esc(HOW[ex]?.s[0]||'How to do it')}</span></button>`:''}
+ ${DEMO[ex]?`<button class="text cueLine" id="form">${formView.thumbnail(ex,true)}<span><strong>${icon('play',12)} Exercise form</strong>${esc(HOW[ex]?.s[0]||'How to do it')}</span>${icon('right',17)}</button>`:''}
  ${setupText(key)?'<p class="note">'+esc(setupText(key))+'</p>':''}
  ${e.uni&&!sl.sides?'<p class="note">Train both sides. Log the weaker side.</p>':''}
  <div class="surface logger">
@@ -61,6 +61,7 @@ function renderSess(){
  <button class="text" id="list">${icon('list',18)}${count}/${total} sets</button>
  <button id="next">${all?'Finish':last?'Unlogged':'Next'} ${icon('right',17)}</button></div>
  </article>`;
+ formView.previews(v);
  function move(n,j){
   if(n<0||n>=slots.length)return;
   const dir=n-sx.i;sx.i=n;sx.k=j;renderSess();buzz(5);

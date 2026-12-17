@@ -75,8 +75,10 @@ function prescribe(sess,slotIdx,setIdx){
  const last=prevEntry(key,setIdx,sess.id);
  if(prior){const S0=strength(prior.load,prior.reps,prior.rir)*.97;return{...choose(S0,t,lo,hi,step,prior.load,mx),why:'From your last set'}}
  const bk=blkOf(sess),ph=bk.gen?phase(bk,sess.micro||1):{};
- if(last){const S0=strength(last.load,last.reps,last.rir)*(ph.acc?1:ph.del?.9:1.025);const p=choose(S0,t,lo,hi,step,last.load,mx);
+ if(last){const S0=strength(last.load,last.reps,last.rir)*(ph.acc?1:ph.del?.9:1.025);let p=choose(S0,t,lo,hi,step,last.load,mx);
   if(ph.acc||ph.del)return{...p,why:ph.acc?'Easy week: no push':'Deload: lighter',last};
+  // reps, then load: once last time reached the top of the range, go up a step if the reps there still land in range
+  if(last.reps>=hi&&p.load<=last.load){const q=choose(S0,t,lo,hi,step,last.load+step,mx);if(q.load>last.load)p=q}
   let why=p.load>last.load?'Top of range hit: add weight':p.load<last.load?'Lighter to stay in range':'Same weight, beat last time';
   if(t<last.rir&&p.load===last.load)why='Harder RIR target this week';
   return{...p,why,last}}

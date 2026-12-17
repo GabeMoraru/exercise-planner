@@ -270,7 +270,9 @@ const saveCfg=()=>save('cfg'),saveSess=id=>save(id);
 
 /* ---------- scheduling ---------- */
 const gymFor=d=>st.cfg.gym[d]||([2,3,4].includes(dow(d))?'work':'home');
-const doneList=()=>Object.values(st.sess).filter(s=>s.done).sort((a,b)=>a.date<b.date?-1:1);
+// sessions done in TrainHeroic before the switch (no logs; they only set the queue and the rest-day rule)
+const SEED=[{id:'th1',tpl:'UA',date:'2026-12-14',gym:'home',done:true,log:{},blk:'m4',micro:9},{id:'th2',tpl:'LA',date:'2026-12-16',gym:'work',done:true,log:{},blk:'m4',micro:9}];
+const doneList=()=>[...SEED,...Object.values(st.sess)].filter(s=>s.done).sort((a,b)=>a.date<b.date?-1:1);
 function nextTpl(){const d=doneList();if(!d.length)return'UA';return ORDER[(ORDER.indexOf(d[d.length-1].tpl)+1)%4]}
 // auto plan: focus rotates each mesocycle; 12 micros = easy week + 10 + deload. A block's tpl freezes on its first session.
 const ROT=[{f1:['chest','back'],f2:['delts','triceps']},{f1:['quads','hams'],f2:['calves','biceps']},{f1:['delts','biceps','triceps'],f2:['traps','chest']}];
@@ -389,7 +391,7 @@ function vToday(){
 function vWeek(){
  const v=$('v');const p=plan(10);const m0=monday(today());
  const weeks=[m0,add(m0,7)];
- v.innerHTML=weeks.map((m,wi)=>`<h2>${wi?'Next week':'This week'}</h2><div class="week">${[0,1,2,3,4,5,6].map(k=>{const d=add(m,k);const done=Object.values(st.sess).find(s=>s.done&&s.date===d);const pl=p.find(x=>x.date===d);const it=done||pl;const off=!allowed(d);
+ v.innerHTML=weeks.map((m,wi)=>`<h2>${wi?'Next week':'This week'}</h2><div class="week">${[0,1,2,3,4,5,6].map(k=>{const d=add(m,k);const done=doneList().find(s=>s.date===d);const pl=p.find(x=>x.date===d);const it=done||pl;const off=!allowed(d);
   return`<div class="day ${d===today()?'today':''} ${off?'off':''}" style="animation:rise .4s ${k*40}ms var(--out) both"><small>${DAYS[dow(d)]}</small><span class="d">${pd(d).getDate()}</span>${it?`<span class="tag ${(done?TT(done):curBlock().tpl)[it.tpl].type} ${done?'done':''}">${esc((done?TT(done):curBlock().tpl)[it.tpl].name.replace('pper ','').replace('ower ',''))}</span><span class="gym">${it.gym==='work'?'Work':'Home'}</span>`:''}${dow(d)===5&&d>=today()?`<button class="fri" data-m="${m}">${st.cfg.fri[m]?'Can train':'Off'}</button>`:''}${d>=today()&&dow(d)!==5&&!done?`<button class="fri" data-s="${d}">${st.cfg.skip[d]?'Blocked':'Block'}</button>`:''}</div>`}).join('')}</div>`).join('')+
  `<p class="note">Blue is an upper day, red is a lower day. Tue to Thu use the work gym, other days the personal gym. Fridays are off unless you turn them on for that week. Never three days in a row.</p>`;
  v.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const m=b.dataset.m;st.cfg.fri[m]=!st.cfg.fri[m];saveCfg();buzz(10);render()});

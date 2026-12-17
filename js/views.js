@@ -217,7 +217,7 @@ function vWeek(){
  })
 }
 /* Gyms & days: up to 3 gyms, each with its equipment; a gym and a mode per weekday; time off. */
-const MODES=[['pref','Lift'],['rest','Recovery']];const REST='Recovery/Cardio';
+const MODES=[['pref','Lift'],['rest','No lift']];const REST='Recovery/Cardio';
 const WEEK=[1,2,3,4,5,6,0];
 function vWelcome(){
  v.className='welcome';
@@ -272,7 +272,7 @@ function vWelcome(){
   st.cfg={...CFG0,gyms:[{id:'g'+Date.now().toString(36),name:'My gym',ic:'home',db:100,eq:[...EQALL]}],days:[0,1,2,3,4,5,6].map(d=>({g:null,s:[1,2,4,6].includes(d)?'pref':'rest'})),maxRow:2};
   saveCfg();goTo('setup')}
 }
-function daysHTML(){const G=gyms(),c=st.cfg;return `<section>${heading('Usual week')}<p class="note">Choose your usual lift days. Your plan allows up to 2 in a row and 4 per week.</p>
+function daysHTML(){const G=gyms(),c=st.cfg;return `<section>${heading('Usual week')}<p class="note">Choose your available lifting days. The plan uses at most 4 a week, never more than 2 in a row.</p>
  <div class="surface">${WEEK.map(d=>{const x=c.days[d],mode=c.days[d].s==='pref'?'pref':'rest';return `<div class="row wk"><span class="datebox">${DAYS[d]}</span><div class="wkBody">
   <div class="choices">${MODES.map(([k,l])=>`<button aria-label="${DAYS[d]} · ${l}" data-wd="${d}" data-mode="${k}" aria-pressed="${mode===k}">${l}</button>`).join('')}</div>
   ${G.length>1&&mode==='pref'?`<select data-wg="${d}" aria-label="${DAYS[d]} gym">${G.map(g=>`<option value="${g.id}" ${gymFor0(d)===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select>`:''}</div></div>`}).join('')}</div></section>

@@ -56,9 +56,9 @@ const setupRow=k=>`<button class="row setupRow" id="exSetup">${icon('gear')}<spa
 // an exercise card's history at one gym (newest first): the latest session, the rest folded away
 const histBox=h=>`<section class="histBox"><div class="hint">History</div>${h.length?histTable(h.slice(0,1))+(h.length>1?`<details><summary>${h.length-1} more ${icon('down',15)}</summary>${histTable(h.slice(1),1)}${trend(h.slice().reverse())}</details>`:''):'<p class="empty">Your first logged set will appear here.</p>'}</section>`;
 // newest first; pass a slice to show only recent sessions
-const histTable=(h,noHead)=>h.length?`<table>${noHead?'':'<thead><tr><th>Date</th><th>lb × reps @ RIR</th><th>Est. lb</th></tr></thead>'}<tbody>
+const histTable=(h,noHead)=>h.length?`<table>${noHead?'':'<thead><tr><th>Date</th><th>lb × reps</th><th>RIR</th></tr></thead>'}<tbody>
  ${h.map(x=>`<tr><td>${shortDate(x.date)}${x.base?'<small>Before app</small>':''}</td>
- <td>${x.sets.map(s=>esc(rx(s))).join('<br>')}</td><td>${Math.round(strength(x.sets[0].load,x.sets[0].reps,x.sets[0].rir))}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Your first logged set will appear here.</p>';
+ <td>${x.sets.map(s=>s.load==null?s.reps+' reps':fmtL(s.load)+' × '+s.reps).join('<br>')}</td><td>${x.sets.map(s=>rirLabel(s.rir)).join('<br>')}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">Your first logged set will appear here.</p>';
 function trend(h){
  if(h.length<2)return '';
  const pts=sparkPts(h,300,80),last=h.at(-1),x=last.sets[0];

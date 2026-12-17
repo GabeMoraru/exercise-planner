@@ -79,7 +79,7 @@ function bindRows(el,s){
   sheet(e.n,`<p class="note">${e.m} · ${gymName(s.gym)} · ${timeLabel(sl.rest)} rest</p>
   ${Array.from({length:sl.sets},(_,k)=>{
    const entry=s.log[s.tpl+':'+i]?.[k],p=entry||prescribe(s,i,k);
-   return `<div class="target"><strong>${setName(sl,k)}${entry?' ✓':''}</strong><b>${p.load==null?'Choose load':fmtL(p.load)+' lb'} × ${p.reps} · ${rirLabel(p.rir)} RIR</b></div><p class="note">${entry?'Logged':esc(p.why)}</p>`
+   return `<div class="target"><strong>${setName(sl,k)}${entry?' ✓':''}</strong><b>${p.load==null?'Choose load':fmtL(p.load)+' lb'} × ${p.reps} · ${rirLabel(p.rir)} RIR</b></div>`
   }).join('')}
   ${histBox(exHistory(key).slice().reverse())}${setupRow(key)}${demoPlayer(ex)}`);
   demoStart();$('exSetup').onclick=()=>setupSheet(key,show)

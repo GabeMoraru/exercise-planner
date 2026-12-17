@@ -182,7 +182,6 @@ details[open] ol{animation:enter .3s var(--curve);font-size:14px;color:var(--mut
 .setTabs button{font-size:14px}
 .setTabs button[aria-pressed=true]{background:#3b325a;color:#dacfff}
 .setTabs button:only-child{background:none;min-height:25px;text-align:left;justify-content:flex-start}
-#target{font-size:14px;color:#ccc7e0;font-weight:500}
 .step{display:flex;align-items:center;justify-content:space-between;border-radius:18px;background:#101017;flex:1;min-width:0;padding:9px 0;transition:box-shadow .15s}
 .step:focus-within{box-shadow:0 0 0 2px var(--violet)}
 .step input:focus-visible{outline:none}
@@ -822,3 +821,4 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
  select,input,textarea,label,summary,a{transition:color .18s,background-color .18s,border-color .18s,box-shadow .2s,opacity .2s,transform .19s var(--curve)}
  select:active{transform:scale(.98)}
 }
+.sheetBody .target{margin-top:0}.sheetBody .target+.histBox{border-top:1px solid var(--line);padding-top:14px}

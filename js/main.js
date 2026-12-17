@@ -1,11 +1,8 @@
 local();pending=!known;render();
-window.claude?.hot?.snapshot?.(()=>({view,sx,draft,hg,query,rEnd,rLen}));
+window.claude?.hot?.snapshot?.(()=>({view,sx,draft,hg,query}));
 const resume=d=>{
  if(!d?.view)return;
  view=d.view==='gear'?'hist':d.view;sx=d.sx||sx;draft=d.draft||{};hg=d.hg||hg;query=d.query||'';
- if(d.rEnd>Date.now()){
-  restStart((d.rEnd-Date.now())/1000);rLen=d.rLen;tick()
- }
  render()
 };
 window.claude?.hot?.ready?window.claude.hot.ready(resume):0;

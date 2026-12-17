@@ -48,10 +48,7 @@ function renderSess(){
  <button id="jump">${TT(s)[s.tpl].name} ${icon('down',16)}</button><button class="text" id="finish">Finish</button></header>
  <div class="track">${slots.map(({sl:x,i:j},n)=>`<i class="${n===sx.i?'on':''} ${logged(s,j)>=x.sets?'ok':''}"><span style="width:${100*logged(s,j)/x.sets}%"></span></i>`).join('')}</div>
  <article id="exercise">
- <div class="exerciseHead">${muscle(e.g,e.delt)}<div><small>${sx.i+1} / ${slots.length} · ${e.m}</small><h1>${e.n}</h1></div></div>
- <div class="meta"><button id="setup">${icon('gear',17)} Setup</button><button id="gym">${icon('pin',16)} ${gymName(s.gym)}</button><button id="more">${icon('clock',16)} ${timeLabel(sl.rest)} ${icon('down',15)}</button></div>
- ${DEMO[ex]?`<button class="text cueLine" id="form">${formView.thumbnail(ex,true)}<span><strong>${icon('play',12)} Exercise form</strong>${esc(HOW[ex]?.s[0]||'How to do it')}</span>${icon('right',17)}</button>`:''}
- ${setupVals(key)}
+ <div class="exerciseHead">${muscle(e.g,e.delt)}<div><h1>${e.n}</h1><div class="meta">${e.m} · <button id="gym">${gymName(s.gym)}${icon(totalLogged(s)?'lock':'down',13)}</button> · ${timeLabel(sl.rest)} rest</div></div></div>
  ${e.uni&&!sl.sides?'<p class="note">Train both sides. Log the weaker side.</p>':''}
  <div class="surface logger">
  <div class="pair setTabs">${Array.from({length:sl.sets},(_,j)=>`<button data-set="${j}" aria-pressed="${j===k}">${lg[j]?icon('check',16):''}${setName(sl,j)}</button>`).join('')}</div>
@@ -61,7 +58,9 @@ function renderSess(){
  <div class="hint">Reps in reserve</div>
  <div class="choices" id="rir">${RIRS.map(r=>`<button data-rir="${r.v}" aria-label="RIR ${r.l}" aria-pressed="${rv===r.v}" class="${p.rir===r.v?'goal':''}">${r.l}</button>`).join('')}</div>
  <button class="primary" id="log">${icon('check')}${done?'Update set':'Log set'}</button></div></div>
- ${(h=>h.length?`<section class="recent"><div class="hint">History</div>${histTable(h)}</section>`:'')(exHistory(key).filter(x=>x.sid!==s.id).slice(-3).reverse())}
+ ${histBox(exHistory(key).filter(x=>x.sid!==s.id).slice().reverse())}
+ ${setupRow(key)}
+ ${DEMO[ex]?`<button class="text cueLine" id="form">${formView.thumbnail(ex,true)}<span><strong>${icon('play',12)} Exercise form</strong>${esc(HOW[ex]?.s[0]||'How to do it')}</span>${icon('right',17)}</button>`:''}
  <div class="nextBar"><button class="round" id="prev" aria-label="Previous exercise" ${sx.i===0?'disabled':''}>${icon('left')}</button>
  <button class="text" id="list">${icon('list',18)}${count}/${total} sets</button>
  <button id="next">${all?'Finish':last?'Unlogged':'Next'} ${icon('right',17)}</button></div>
@@ -74,13 +73,13 @@ function renderSess(){
   motion($(dir?'exercise':'entry'),[{opacity:.25,transform:dir?`translateX(${Math.sign(dir)*38}px) rotateY(${-7*Math.sign(dir)}deg)`:'translateY(8px)'},{opacity:1,transform:'none'}])
  }
  $('back').onclick=()=>goTo('today');
- $('setup').onclick=()=>setupSheet(key);$('gym').onclick=()=>chooseGym(s,true);if($('form'))$('form').onclick=()=>demoSheet(ex);
+ $('exSetup').onclick=()=>setupSheet(key);$('gym').onclick=()=>chooseGym(s,true);if($('form'))$('form').onclick=()=>demoSheet(ex);
  $('jump').onclick=$('list').onclick=()=>{
   sheet(TT(s)[s.tpl].name,slots.map(({sl:x,i:j},n)=>`<button class="row" data-jump="${n}" aria-current="${n===sx.i}"><span class="name">${EX[exAt(s,j)].n}</span><small>${logged(s,j)}/${x.sets}</small>${icon('right',16)}</button>`).join(''));
   panel.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{closeSheet();move(+b.dataset.jump)})
  };
- $('target').onclick=$('more').onclick=()=>{
-  sheet(e.n,`<p class="note">${sl.range.join('–')} reps · Tempo ${e.tempo} · ${timeLabel(sl.rest)} rest</p>
+ $('target').onclick=()=>{
+  sheet(e.n,`<p class="note">${sl.range.join('–')} reps · ${timeLabel(sl.rest)} rest</p>
    <div class="target">Target <strong>${rx(p)} RIR</strong></div><p class="note">${esc(p.why)}</p>
    ${prev?'<div class="target">Previous <strong>'+rx(prev)+' RIR</strong></div>':''}`)
  };
@@ -115,7 +114,6 @@ function renderSess(){
   saveSess(s.id);buzz([10,40,18]);
   const completed=sx.i,remaining=slots.findIndex(({sl:x,i:j})=>logged(s,j)<x.sets);
   if(!done&&remaining>=0){
-   restStart(sl.rest);
    const following=slots.findIndex(({sl:x,i:j},n)=>n>sx.i&&logged(s,j)<x.sets);
    move(logged(s,i)<sl.sets?sx.i:following<0?remaining:following)
   }else{renderSess();toast(done?'Set updated':'All sets logged')}
@@ -133,20 +131,6 @@ function renderSess(){
   if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(end.clientY-start.clientY)*1.8)move(sx.i-Math.sign(dx))
  }
 }
-/* Wall time keeps rest accurate across app switches. */
-let rT,rEnd=0,rLen;
-function restStart(sec){
- rLen=sec;rEnd=Date.now()+sec*1000;
- $('rest').hidden=false;clearInterval(rT);rT=setInterval(tick,250);tick()
-}
-function tick(){
- const left=Math.max(0,(rEnd-Date.now())/1000);
- $('restT').textContent=timeLabel(Math.ceil(left));$('restArc').style.strokeDashoffset=100*(1-left/rLen);
- if(!left){stopRest();buzz([30,60,30]);toast('Rest complete')}
-}
-function stopRest(){clearInterval(rT);rEnd=0;$('rest').hidden=true}
-$('restAdd').onclick=()=>{rEnd+=30000;rLen+=30;tick();motion($('restT'),[{transform:'scale(1.2)'},{transform:'none'}])};
-$('restSkip').onclick=stopRest;
 function finish(s){
  let up=0,same=0,down=0;
  Object.entries(s.log).forEach(([key,arr])=>{
@@ -157,7 +141,7 @@ function finish(s){
    if(result==='up')up++;else if(result==='down')down++;else if(result)same++
   })
  });
- s.done=true;s.finished=Date.now();saveSess(s.id);stopRest();buzz([20,50,20,50,40]);
+ s.done=true;s.finished=Date.now();saveSess(s.id);buzz([20,50,20,50,40]);
  goTo('today');
  sheet(TT(s)[s.tpl].name+' complete',`<div class="celebrate">${icon('check',42)}</div>
  <p class="summary">${totalLogged(s)} sets · ${gymName(s.gym)}</p>

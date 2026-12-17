@@ -33,7 +33,6 @@ const shots=process.env.SHOTS;
    results.rir=await moving('[data-rir]','rir');
    await p.fill('#L','20');await p.fill('#R','5');
    results.log=await moving('#log','log');
-   await tap('#restSkip');
    results.next=await moving('#next','next');
    for(const [k,n] of Object.entries(results))
     reducedMotion==='reduce'?assert.equal(n,0,k+' moves with reduced motion'):assert(n>0,k+' has no animation');

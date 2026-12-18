@@ -1,12 +1,5 @@
 // on the web the device copy waits for sign-in: it belongs to one account
 const web=onWeb();if(!web)local();pending=!known;render();
-window.claude?.hot?.snapshot?.(()=>({view,sx,draft,hg,query}));
-const resume=d=>{
- if(!d?.view)return;
- view=d.view==='gear'?'hist':d.view;sx=d.sx||sx;draft=d.draft||{};hg=d.hg||hg;query=d.query||'';
- render()
-};
-window.claude?.hot?.ready?window.claude.hot.ready(resume):0;
 (async()=>{try{
  const cloud=await cloudConnect();
  if(!cloud)throw 0;db=cloud.db;uid=cloud.uid;col='data/users/'+uid;

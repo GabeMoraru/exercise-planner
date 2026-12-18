@@ -1,9 +1,9 @@
 # Exercise planner
 
-Hypertrophy planner (Upper/Lower ×2), run as a Claude artifact.
+Hypertrophy planner (Upper/Lower ×2), a web app on GitHub Pages.
 
-- `index.html` + `css/` + `js/` – the app, no build step. Opens in any browser; saves to `localStorage` when not inside Claude.
-- Inside Claude it uses the artifact `db` (one doc `cfg`, one per session `s_<date>_<tpl>`).
+- `index.html` + `css/` + `js/` – the app, no build step. Opened from a file or an unknown host it saves to `localStorage` only.
+- On GitHub Pages it signs in with Google (Firebase) and syncs to Firestore (one doc `cfg`, one per session `s_<date>_<tpl>`).
 
 ## Exercise demonstrations
 
@@ -19,4 +19,4 @@ npm run check                         # files load in order, scripts parse as on
 npm test                              # every test/*.js; or run one: node test/form.js
 ```
 
-Open `index.html` directly in a browser to use the app. Publishing ships only `index.html`, `css/` and `js/`.
+Open `index.html` directly in a browser to use the app. Merging to `main` publishes it to GitHub Pages.

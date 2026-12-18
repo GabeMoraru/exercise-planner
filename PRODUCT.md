@@ -16,7 +16,7 @@ Plan training around available equipment and lifting days, then track sets, reps
 
 ## Capabilities and Constraints
 
-Forma runs offline as classic scripts with local storage and in a Claude artifact with synchronized storage. Equipment and machine settings vary by gym. Exercise demonstrations follow the same presets and cues across the session, plan, and exercise library.
+Forma runs offline as classic scripts with local storage and, signed in with Google, syncs through Firebase. Equipment and machine settings vary by gym. Exercise demonstrations follow the same presets and cues across the session, plan, and exercise library.
 
 ## Product Principles
 

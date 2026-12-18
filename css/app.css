@@ -889,12 +889,9 @@ dialog .ssPick{margin:0 0 14px}
 @media(max-width:400px){.ssFlow em{font-size:0;gap:0;padding:5px;margin-right:2px}.ssFlow em svg{width:14px;height:14px}}
 .ssFlow strong small{font-size:12px;font-weight:600;color:var(--muted)}
 @media(max-width:400px){.ssHead .ssFlow strong small{display:none}}
-/* Web sign-in (cloud.js): the welcome layout with the form where the preview sits. */
+/* Web sign-in (cloud.js): the welcome layout with the Google button where the preview sits. */
 .authCard{grid-area:1/2/4;background:var(--surface);border-radius:26px;padding:clamp(18px,3vw,28px);display:grid;gap:4px}
 .authCard .primary{margin:0;justify-content:center}
-#google{background:none;border:1px solid #514d67;color:var(--text);box-shadow:none}
-.authOr{text-align:center;color:var(--muted);font-size:13px;margin:10px 0}
-.authMsg{min-height:20px;margin:0 0 10px;color:#ffb4a8;font-size:14px}.authMsg.ok{color:var(--mint)}
-.authLinks{display:flex;justify-content:space-between;gap:12px;margin-top:10px}
+.authMsg{min-height:20px;margin:10px 0 0;color:#ffb4a8;font-size:14px}
 .account{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:22px}
 @media(max-width:800px){.authCard{grid-area:auto}}

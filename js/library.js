@@ -2,9 +2,6 @@
 let hg='',query='',muscleFilter='';
 // field keys stay as saved; labels are display only
 const SETUPL={Seat:'Seat height',Cable:'Cable height',Back:'Back pad',Pad:'Leg or arm pad'};
-// saved setup values plus the weight step, as chips inside the setup card
-const setupVals=k=>{const e=Object.entries(st.cfg.setup[k]||{}).filter(([,v])=>v);
- return `${e.length?'':'<small>Not set</small>'}<span class="setupVals">${[...e.map(([a,b])=>[SETUPL[a]||a,b]),['Weight step',stepOf(k)+' lb']].map(([a,b])=>`<span><small>${esc(a)}</small><b>${esc(b)}</b></span>`).join('')}</span>`};
 // gyms an exercise is planned or logged at, most recently trained first
 function exGyms(ex){const gs=stations().filter(([,o])=>o.ex===ex).map(([k,o])=>({k,g:o.g,h:exHistory(k)}));
  return gs.sort((a,b)=>isVisit(a.g)-isVisit(b.g)||(b.h.at(-1)?.date||'').localeCompare(a.h.at(-1)?.date||''))}
@@ -52,7 +49,10 @@ function exSheet(ex,g,how){
  $('exSetup').onclick=()=>setupSheet(k,back);
  panel.querySelectorAll('[data-xg]').forEach(b=>b.onclick=()=>exSheet(ex,b.dataset.xg,'swap'))
 }
-const setupRow=k=>`<button class="row setupRow" id="exSetup">${icon('gear')}<span class="name">Machine setup${setupVals(k)}</span>${icon('right',17)}</button>`;
+// nothing saved: one line with the weight step; saved: a tile per value (and the step), sharing the card's width
+const setupRow=k=>{const saved=Object.entries(st.cfg.setup[k]||{}).filter(([,v])=>v),step=stepOf(k)+' lb';
+ const body=saved.length?`<span class="setupVals">${[...saved.map(([a,b])=>[SETUPL[a]||a,b]),['Weight step',step]].map(([a,b])=>`<span><small>${esc(a)}</small><b>${esc(b)}</b></span>`).join('')}</span>`:`<small>No seat or pad settings · ${step} steps</small>`;
+ return `<button class="row setupRow${saved.length?' filled':''}" id="exSetup">${icon('gear')}<span class="name">Machine setup${body}</span>${icon('right',17)}</button>`};
 // an exercise card's history at one gym (newest first): the latest session, the rest folded away
 const histBox=h=>`<section class="histBox"><div class="hint">History</div>${h.length?histTable(h.slice(0,1))+(h.length>1?`<details><summary>${h.length-1} more ${icon('down',15)}</summary>${histTable(h.slice(1),1)}${trend(h.slice().reverse())}</details>`:''):'<p class="empty">Your first logged day will appear here.</p>'}</section>`;
 // newest first; pass a slice to show only recent sessions

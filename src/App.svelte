@@ -4,10 +4,12 @@
   import {sheet} from './app/sheet.svelte.ts';
   import {ui, type View} from './app/ui.svelte.ts';
   import {animate, arrive, viewTransitionRunning} from './lib/motion.ts';
-  import {store} from './model/store.svelte.ts';
+  import {settleWeeks} from './model/points.svelte.ts';
+  import {saveCfg, store} from './model/store.svelte.ts';
   import {account} from './services/cloud.svelte.ts';
   import Icon from './ui/Icon.svelte';
   import Brand from './ui/parts/Brand.svelte';
+  import LevelButton from './ui/parts/LevelButton.svelte';
   import SheetHost from './ui/SheetHost.svelte';
   import Tabs from './ui/Tabs.svelte';
   import Toast from './ui/Toast.svelte';
@@ -19,6 +21,11 @@
   import Today from './ui/screens/Today.svelte';
   import Welcome from './ui/screens/Welcome.svelte';
   import {openGuide} from './ui/sheets/index.ts';
+
+  // a finished week's target freezes once the account's data is in
+  $effect(() => {
+    if (!ui.booting && store.cfg.gyms && settleWeeks()) saveCfg();
+  });
 
   let main: HTMLElement;
   let tabBar = $state<HTMLElement>();
@@ -97,7 +104,10 @@
 <header id="header" hidden={headerHidden}>
   <button class="brand" data-view="today" aria-label="Forma home" onclick={() => goTo('today')}><Brand /></button>
   <Tabs hidden={tabsHidden} bind:element={tabBar} />
-  <button id="guideBtn" class="round" aria-label="Guide" onclick={() => openGuide()}><Icon name="guide" /></button>
+  <div class="headActions">
+    {#if !tabsHidden}<LevelButton />{/if}
+    <button id="guideBtn" class="round" aria-label="Guide" onclick={() => openGuide()}><Icon name="guide" /></button>
+  </div>
 </header>
 <main id="v" tabindex="-1" class={[screenClass, entering && 'enter']} bind:this={main}>
   {#if screen === 'signin'}

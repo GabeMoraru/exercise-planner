@@ -3,6 +3,7 @@ import {today} from '../lib/clock.svelte.ts';
 import {weekdayAndDayOfMonth} from '../lib/dates.ts';
 import {buzz, toast} from '../lib/feedback.svelte.ts';
 import {curBlock, microNo, preview, templatesOf} from '../model/plan.svelte.ts';
+import {points, sessionPoints} from '../model/points.svelte.ts';
 import {plan} from '../model/schedule.svelte.ts';
 import {exAt, freezeVer, pagesOf, prevEntry, slotsOf, verdict} from '../model/select.svelte.ts';
 import {gymFor, gymName, loggedSets, saveCfg, saveSess, store, totalLogged} from '../model/store.svelte.ts';
@@ -68,6 +69,11 @@ export function startRest({
   ui.rest = {...details, ends_at: seconds ? Date.now() + total_ms : null, total_ms, finished: false};
   scheduleRestEnd();
 }
+/** The rest bar's Skip: ends the rest early and marks the set, which earns fewer points. */
+export function skipRest() {
+  ui.rest?.mark_rest_skipped();
+  endRest();
+}
 export function endRest() {
   clearTimeout(restFinishTimer);
   clearTimeout(restClearTimer);
@@ -119,6 +125,7 @@ export function finish(s: Session) {
       else if (result) same++;
     });
   });
+  const xpBefore = points().xp;
   s.done = true;
   s.finished = Date.now();
   saveSess(s.id);
@@ -133,5 +140,7 @@ export function finish(s: Session) {
     volume: Math.round(volume),
     minutes: s.started ? Math.max(1, Math.round((s.finished - s.started) / 60000)) : null,
     next: nextWorkout(),
+    earned: sessionPoints(s.id) ?? null,
+    xpBefore,
   });
 }

@@ -1,6 +1,7 @@
 /* The Guide: how Forma trains you, in short bullets. Numbers come from the model so the text follows the rules. */
 import {timeLabel} from '../../lib/dates.ts';
 import {LEN, LONG_REST_SECONDS, REST_SECONDS, UNILATERAL_REST_SECONDS} from '../../model/plan.svelte.ts';
+import {POINTS, STREAK_MAX_WEEKS, STREAK_STEP, WEEK_TARGET} from '../../model/points.svelte.ts';
 
 export interface GuidePart {
   heading: string;
@@ -341,6 +342,39 @@ export const GUIDE: GuideSection[] = [
         points: [
           'Creatine monohydrate, daily, has the strongest evidence.',
           'Caffeine before training can help. The rest is optional.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'points',
+    title: 'Points and streaks',
+    summary: 'XP for showing up, never for the numbers.',
+    lead: 'Points reward training and honest logs. What you lift never changes them, so log the bad days too.',
+    parts: [
+      {
+        heading: 'Earn XP',
+        points: [
+          `${POINTS.set} XP per logged set, ${POINTS.setRestSkipped} if you skip its rest.`,
+          `${POINTS.finish} XP for finishing a workout, ${POINTS.allSets} more if every set is logged.`,
+          `${POINTS.week} XP for reaching the week’s target, ${POINTS.block} for finishing a block.`,
+          'XP and levels never go down.',
+        ],
+      },
+      {
+        heading: 'Weekly target',
+        points: [
+          `${WEEK_TARGET} workouts a week, or fewer when your lift days and the 2-in-a-row limit leave fewer.`,
+          'Off weeks have no target.',
+        ],
+      },
+      {
+        heading: 'Streak',
+        points: [
+          'Each week on target adds 1 to your streak.',
+          `Each streak week adds ${Math.round(STREAK_STEP * 100)}% to your XP, up to +${Math.round(STREAK_STEP * STREAK_MAX_WEEKS * 100)}%.`,
+          'Can’t train? Tap “Can’t train today?”. A week short only by those skips keeps your streak.',
+          'A workout missed without telling Forma resets it.',
         ],
       },
     ],

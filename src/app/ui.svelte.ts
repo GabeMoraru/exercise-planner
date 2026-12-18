@@ -20,6 +20,8 @@ export interface RestState {
   receipt: string;
   /** takes the logged set back (the bar's Undo button) */
   undo_last_log: () => void;
+  /** marks the logged set's rest as skipped (it earns fewer points) */
+  mark_rest_skipped: () => void;
   /** set only when the set beat last time, e.g. "+5 lb vs last" */
   beat_last?: string;
   /** set when the set went a rep past failure: the receipt shows in red */

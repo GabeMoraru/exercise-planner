@@ -3,7 +3,7 @@
   import type {Action} from 'svelte/action';
   import {slide} from 'svelte/transition';
   import {goTo} from '../../app/navigation.ts';
-  import {endRest, finish, startRest} from '../../app/session.ts';
+  import {endRest, finish, skipRest, startRest} from '../../app/session.ts';
   import {openSheet} from '../../app/sheet.svelte.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {timeLabel} from '../../lib/dates.ts';
@@ -291,6 +291,13 @@
       beat_last,
       past_failure: rir === PAST_FAILURE,
       undo_last_log: undo,
+      mark_rest_skipped: () => {
+        // the stored copy (a state proxy), and only while it is still this log
+        const logged = s.log[slotKey]?.[at.k];
+        if (s.done || !logged || logged.ts !== entry.ts) return;
+        logged.restSkipped = 1;
+        saveSess(s.id);
+      },
     });
     toast(rir === PAST_FAILURE ? 'Past failure: stop a rep sooner' : moving_on ? at.name + ' logged' : headline);
     if (rir === PAST_FAILURE) buzz([60, 40, 60]);
@@ -533,7 +540,7 @@
                 </button>
               </small>
             </div>
-            {#if resting}<button id="restSkip" onclick={endRest}>Skip</button>{/if}
+            {#if resting}<button id="restSkip" onclick={skipRest}>Skip</button>{/if}
           </div>
         {/if}
         <button class="primary" id="log" disabled={resting && !done} onclick={log}>

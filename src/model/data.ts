@@ -1,7 +1,7 @@
-// @ts-nocheck
+import type {Block, DayMode, Exercise, Gym, Loading, MuscleGroup, Requirement, Slot, Templates, TemplateId} from './types.ts';
 /* ---------- program data ---------- */
 export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-export const RIRS = [
+export const RIRS: {v: number; l: string}[] = [
   {v: -1, l: '+1'},
   {v: 0, l: '0'},
   {v: 0.5, l: '0-1'},
@@ -9,9 +9,9 @@ export const RIRS = [
   {v: 1.5, l: '2-1'},
   {v: 2, l: '2'},
 ];
-export const rirLabel = (v) => (RIRS.find((r) => r.v === v) || {l: '?'}).l;
+export const rirLabel = (v: number | undefined) => (RIRS.find((r) => r.v === v) || {l: '?'}).l;
 // equipment a gym can have, grouped for the setup screen
-export const EQ = [
+export const EQ: [string, Record<string, string>][] = [
   [
     'Free weights',
     {
@@ -71,7 +71,7 @@ const WORK = [
   'curlLying',
   'adduct',
 ];
-export const MYGYMS = [
+export const MYGYMS: Gym[] = [
   {
     id: 'home',
     name: 'Personal gym',
@@ -81,7 +81,7 @@ export const MYGYMS = [
   },
   {id: 'work', name: 'Work gym', ic: 'work', db: 50, eq: WORK},
 ];
-export const MYDAYS = [
+export const MYDAYS: [string, DayMode][] = [
   ['home', 'rest'],
   ['home', 'pref'],
   ['work', 'pref'],
@@ -91,9 +91,9 @@ export const MYDAYS = [
   ['home', 'pref'],
 ];
 // equipment types: default load step in lb
-export const STEP = {stack: 5, cable: 2.5, plate: 10, db: 5, plateHand: 5, smith: 10, bar: 5};
+export const STEP: Record<Loading, number> = {stack: 5, cable: 2.5, plate: 10, db: 5, plateHand: 5, smith: 10, bar: 5};
 // exercise catalog. eq: equipment type; per-gym names where machines differ
-export const EX = {
+export const EX: Record<string, Exercise> = {
   pecfly: {g: 'chest', n: 'Seated pec fly machine', eq: 'stack', m: 'Chest', tempo: '3100'},
   incline: {c: 1, g: 'chest', n: 'Seated incline chest press', eq: 'plate', m: 'Upper chest', tempo: '3100'},
   rowH: {
@@ -255,7 +255,7 @@ export const EX = {
 // equipment each exercise needs; an inner array means any one of them
 const LP = ['legpress', 'lpPlate'],
   CBL = ['cable', 'cable2'];
-Object.entries({
+Object.entries<Requirement[]>({
   pecfly: ['pecdeck'],
   uniPecFly: ['pecdeck'],
   revFly: ['pecdeck'],
@@ -317,7 +317,12 @@ Object.entries({
 }).forEach(([k, q]) => (EX[k].q = q));
 // slot: ex (string or {home,work}), sets, rir targets per set, range, rest(s), sides (sets are L/R), ask (keep/drop pending), sup (superset with the slot before)
 // sup: superset, done straight after the slot before it with no rest between
-const S = (ex, sets, rir, o = {}) => ({
+const S = (
+  ex: Slot['ex'],
+  sets: number,
+  rir: number[],
+  o: {range?: [number, number]; rest?: number; sides?: 1; ask?: 1; sup?: 1} = {},
+): Slot => ({
   ex,
   sets,
   rir,
@@ -327,7 +332,7 @@ const S = (ex, sets, rir, o = {}) => ({
   ask: o.ask,
   sup: o.sup,
 });
-export const TPL = {
+export const TPL: Templates = {
   UA: {
     name: 'Upper A',
     type: 'U',
@@ -389,9 +394,9 @@ export const TPL = {
     ],
   },
 };
-export const ORDER = ['UA', 'LA', 'UB', 'LB'];
-export const M4 = {id: 'm4', name: 'Mesocycle 4', startMicro: 9, start: 0, tpl: TPL};
-export const MUSC = {
+export const ORDER: TemplateId[] = ['UA', 'LA', 'UB', 'LB'];
+export const M4: Block = {id: 'm4', name: 'Mesocycle 4', len: 10, startMicro: 9, start: 0, tpl: TPL};
+export const MUSC: Record<MuscleGroup, string> = {
   chest: 'Chest',
   back: 'Back',
   traps: 'Traps',
@@ -406,10 +411,10 @@ export const MUSC = {
   abs: 'Abs',
   neck: 'Neck',
 };
-export const LADDER = [2, 1.5, 1, 0.5, 0];
+export const LADDER: number[] = [2, 1.5, 1, 0.5, 0];
 // starting loads from earlier training (read-only baseline). They don't record the gym, so a
 // baseline row only seeds a station until that station has sets of its own: [gym-unknown, exercise, date, sets]
-export const BASE = [
+export const BASE: [string, string, string, [number, number, number][]][] = [
   ['home', 'pecfly', '2026-12-07', [[130, 6, 1]]],
   [
     'home',

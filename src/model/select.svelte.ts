@@ -1,30 +1,44 @@
-// @ts-nocheck
-import {$} from '../lib/dom.ts';
+/* Exercise selection, per-gym versions, history, and load prescription. */
 import {BASE, EX, ORDER, STEP, TPL} from './data.ts';
-import {TT, blkOf, blocks, phase, slotAt} from './plan.ts';
-import {gymById, gyms, isVisit, st} from './store.ts';
-import {motion} from '../ui/icons.ts';
-import {gymName} from '../ui/views.ts';
+import {blockOf, blocks, phase, slotAt, templatesOf, type Phase} from './plan.svelte.ts';
+import {gymById, gymName, gyms, isVisit, store} from './store.svelte.ts';
+import type {
+  Block,
+  Gym,
+  MuscleGroup,
+  PlannedSession,
+  Prescription,
+  Session,
+  SetEntry,
+  Slot,
+  SlotExercise,
+  SlotView,
+  TemplateId,
+  Templates,
+} from './types.ts';
+
+type AnySession = Session | PlannedSession;
 /* ---------- prescription ---------- */
 /* A slot's ex is one exercise, a preference list, or (older saves) {home,work}. The first one the gym's equipment
  allows wins; then another exercise for the same role; null if the gym can't train it. */
-const cands = (x, g) =>
-  typeof x === 'string' ? [x] : Array.isArray(x) ? x : [x[g], ...Object.values(x)].filter(Boolean);
-export const ex0 = (sl) => cands(sl.ex)[0];
-const hasEq = (G, r) => (Array.isArray(r) ? r.some((x) => G.eq.includes(x)) : G.eq.includes(r));
-const avail = (ex, G) => (EX[ex].q || []).every((r) => hasEq(G, r));
-function fillIn(x, G, used, avoid) {
+const candidates = (x: SlotExercise, g?: string): string[] =>
+  typeof x === 'string' ? [x] : Array.isArray(x) ? x : [g ? x[g] : '', ...Object.values(x)].filter(Boolean);
+/** a slot's first-choice exercise */
+export const primaryExercise = (sl: Slot) => candidates(sl.ex)[0];
+const hasEq = (G: Gym, r: string | string[]) => (Array.isArray(r) ? r.some((x) => G.eq.includes(x)) : G.eq.includes(r));
+const avail = (ex: string, G: Gym) => (EX[ex].q || []).every((r) => hasEq(G, r));
+function fillIn(x: string, G: Gym, used: Set<string | null>, avoid?: Set<string | null> | null): string | null {
   const e = EX[x],
     pool = [...(ROLEX[ROLEOF[x]] || []), ...Object.keys(EX).filter((k) => EX[k].g === e.g)],
-    ok = (k) => !used.has(k) && avail(k, G) && !!EX[k].c === !!e.c;
+    ok = (k: string) => !used.has(k) && avail(k, G) && !!EX[k].c === !!e.c;
   return pool.find((k) => ok(k) && !avoid?.has(k)) || pool.find(ok) || null;
 }
 // a day's slots resolve together so fill-ins never repeat an exercise already in that day
-function dayEx(slots, g, avoid) {
+function dayEx(slots: Slot[], g: string, avoid?: Set<string | null> | null): (string | null)[] {
   const G = gymById(g),
-    cs = slots.map((sl) => cands(sl.ex, g));
+    cs = slots.map((sl) => candidates(sl.ex, g));
   if (!G) return cs.map((c) => c[0]);
-  const out = cs.map((c) => c.find((e) => avail(e, G)) || null),
+  const out = cs.map((c) => c.find((e) => avail(e, G as Gym)) || null),
     used = new Set(out);
   return out.map((x, i) => {
     if (x) return x;
@@ -36,90 +50,111 @@ function dayEx(slots, g, avoid) {
 /* Each workout has one version per gym: what that gym's equipment allows. Fill-ins avoid what the previous block used
  at the same gym, so variation between mesocycles holds at every gym. A block's versions freeze on its first session;
  a frozen exercise the gym can no longer do falls back to the live pick. One-off visits are never frozen. */
-export let _vc = null;
-function verLive(b, g) {
+type Version = Partial<Record<TemplateId, (string | null)[]>>;
+function verLive(b: Block, g: string): Version {
   const bs = blocks(),
     pb = bs[bs.indexOf(b) - 1],
     avoid = isVisit(g) ? null : new Set(pb ? Object.values(verOf(pb, g)).flat() : []);
-  return Object.fromEntries(Object.keys(b.tpl).map((d) => [d, dayEx(b.tpl[d].slots, g, avoid)]));
+  return Object.fromEntries(
+    (Object.keys(b.tpl) as TemplateId[]).map((d) => [d, dayEx(b.tpl[d].slots, g, avoid)]),
+  ) as Version;
 }
-export function verOf(b, g) {
-  if (!_vc) {
-    _vc = new Map();
-    queueMicrotask(() => (_vc = null));
-  }
-  const k = b.id + '@' + g;
-  if (_vc.has(k)) return _vc.get(k);
-  const f = isVisit(g) ? null : st.cfg.ver?.[b.id]?.[g],
+function computeVersion(b: Block, g: string): Version {
+  const frozen = isVisit(g) ? null : store.cfg.ver?.[b.id]?.[g],
     G = gymById(g);
-  let live = null;
+  let live: Version | null = null;
   const L = () => (live ??= verLive(b, g));
-  const out =
-    f && G
-      ? Object.fromEntries(
-          Object.keys(b.tpl).map((d) => [
-            d,
-            (f[d] || []).length === b.tpl[d].slots.length
-              ? f[d].map((x, i) => (x && EX[x] && avail(x, G) ? x : L()[d][i]))
-              : L()[d],
-          ]),
-        )
-      : L();
-  _vc.set(k, out);
-  return out;
+  if (!frozen || !G) return L();
+  return Object.fromEntries(
+    (Object.keys(b.tpl) as TemplateId[]).map((d) => {
+      const f = frozen[d] || [];
+      return [
+        d,
+        f.length === b.tpl[d].slots.length ? f.map((x, i) => (x && EX[x] && avail(x, G) ? x : L()[d]![i])) : L()[d],
+      ];
+    }),
+  ) as Version;
 }
-export function freezeVer(b) {
-  let ch = 0;
-  st.cfg.ver ??= {};
-  const v = (st.cfg.ver[b.id] ??= {});
+// One cached version per block and gym, recomputed only when what it read changes.
+class CachedVersion {
+  constructor(
+    readonly blockId: string,
+    readonly gym: string,
+  ) {}
+  value = $derived.by(() => {
+    const b = blocks().find((x) => x.id === this.blockId);
+    return b ? computeVersion(b, this.gym) : ({} as Version);
+  });
+}
+const versionCache = new Map<string, CachedVersion>();
+/** each workout's exercises in block b at gym g */
+export function verOf(b: Block, g: string): Version {
+  if (!blocks().includes(b)) return computeVersion(b, g);
+  const k = b.id + '@' + g;
+  let cached = versionCache.get(k);
+  if (!cached) versionCache.set(k, (cached = new CachedVersion(b.id, g)));
+  return cached.value;
+}
+/** stores block b's version at every gym; true if anything new was frozen */
+export function freezeVer(b: Block): boolean {
+  let ch = false;
+  store.cfg.ver ??= {};
+  const v = (store.cfg.ver[b.id] ??= {});
   gyms().forEach(({id}) => {
     if (!v[id]) {
       v[id] = verLive(b, id);
-      ch = 1;
+      ch = true;
     }
   });
-  _vc = null;
   return ch;
 }
-const sessEx = (s) => verOf(blkOf(s), s.gym)[s.tpl] || dayEx(TT(s)[s.tpl].slots, s.gym);
-// exercise a session actually used for a slot (pinned when the first set is logged)
-export const exAt = (s, i) => s.ex?.[i] || sessEx(s)[i];
-export const stepOf = (key) => st.cfg.steps[key] ?? STEP[EX[key.split('@')[0]].eq];
-const dbMax = (g) => gymById(g)?.db || 1e9;
-export const strength = (l, r, i) => l * (1 + 0.025 * (r + i));
-// Index once per saved change, rather than traversing every workout per row or keystroke.
-export let stationIndex = null;
-export function exHistory(key) {
-  if (!stationIndex) {
-    stationIndex = new Map();
-    for (const s of Object.values(st.sess).sort((a, b) => a.date.localeCompare(b.date))) {
-      const templates = TT(s);
-      for (const [k, arr] of Object.entries(s.log || {})) {
-        const [tpl, si] = k.split(':'),
-          sl = templates[tpl]?.slots[+si],
-          sets = arr.filter(Boolean);
-        const ex = sl && (s.ex?.[si] || (tpl === s.tpl ? sessEx(s) : dayEx(templates[tpl].slots, s.gym))[+si]);
-        if (!ex || !sets.length) continue;
-        const station = ex + '@' + s.gym;
-        if (!stationIndex.has(station)) stationIndex.set(station, []);
-        stationIndex.get(station).push({date: s.date, sets, sid: s.id});
-      }
+const sessEx = (s: AnySession) => verOf(blockOf(s), s.gym)[s.tpl] || dayEx(templatesOf(s)[s.tpl].slots, s.gym);
+/** exercise a session actually used for a slot (pinned when the first set is logged) */
+export const exAt = (s: AnySession, i: number): string =>
+  ('ex' in s && s.ex?.[i]) || (sessEx(s)[i] as string);
+/** weight step at a station ("<exercise>@<gym>") */
+export const stepOf = (key: string): number => store.cfg.steps[key] ?? STEP[EX[key.split('@')[0]].eq];
+const dbMax = (g: string) => gymById(g)?.db || 1e9;
+/** estimated strength: load × (1 + 0.025 × (reps + RIR)) */
+export const strength = (l: number, r: number, i: number) => l * (1 + 0.025 * (r + i));
+
+/** one day's sets at a station */
+export interface HistoryEntry {
+  date: string;
+  sets: SetEntry[];
+  sid?: string;
+  /** a starting load from before the app */
+  base?: 1;
+}
+// every logged station, indexed once per change to the sessions rather than per row or keystroke
+const stationIndex = $derived.by(() => {
+  const index = new Map<string, HistoryEntry[]>();
+  for (const s of Object.values(store.sess).sort((a, b) => a.date.localeCompare(b.date))) {
+    const templates = templatesOf(s);
+    for (const [k, arr] of Object.entries(s.log || {})) {
+      const [tpl, si] = k.split(':') as [TemplateId, string],
+        sl = templates[tpl]?.slots[+si],
+        sets = arr.filter((x): x is SetEntry => !!x);
+      const ex = sl && (s.ex?.[+si] || (tpl === s.tpl ? sessEx(s) : dayEx(templates[tpl].slots, s.gym))[+si]);
+      if (!ex || !sets.length) continue;
+      const station = ex + '@' + s.gym;
+      if (!index.has(station)) index.set(station, []);
+      index.get(station)!.push({date: s.date, sets, sid: s.id});
     }
   }
-  if (!stationIndex.has(key)) {
-    const ex = key.split('@')[0];
-    stationIndex.set(
-      key,
-      BASE.filter((b) => st.cfg.legacy && !isVisit(key.split('@')[1]) && b[1] === ex).map((b) => ({
-        date: b[2],
-        sets: b[3].map(([load, reps, rir]) => ({load, reps, rir})),
-        base: 1,
-      })),
-    );
-  }
-  return stationIndex.get(key);
-}
-export function prevEntry(key, setIdx, beforeSid) {
+  return index;
+});
+const baseHistory = (key: string): HistoryEntry[] => {
+  const [ex, g] = key.split('@');
+  return BASE.filter((b) => store.cfg.legacy && !isVisit(g) && b[1] === ex).map((b) => ({
+    date: b[2],
+    sets: b[3].map(([load, reps, rir]) => ({load, reps, rir})),
+    base: 1,
+  }));
+};
+/** a station's history, oldest first */
+export const exHistory = (key: string): HistoryEntry[] => stationIndex.get(key) ?? baseHistory(key);
+export function prevEntry(key: string, setIdx: number, beforeSid?: string): SetEntry | null {
   const h = exHistory(key).filter((e) => e.sid !== beforeSid);
   for (let i = h.length - 1; i >= 0; i--) {
     const x = h[i].sets[setIdx] || h[i].sets[0];
@@ -127,8 +162,16 @@ export function prevEntry(key, setIdx, beforeSid) {
   }
   return null;
 }
-function choose(S, t, lo, hi, step, L0, mx = 1e9) {
-  const repsAt = (L) => Math.floor((S / L - 1) / 0.025 - t + 1e-6);
+function choose(
+  S: number,
+  t: number,
+  lo: number,
+  hi: number,
+  step: number,
+  L0: number,
+  mx = 1e9,
+): {load: number; reps: number; rir: number} {
+  const repsAt = (L: number) => Math.floor((S / L - 1) / 0.025 - t + 1e-6);
   let L = Math.min(L0, mx),
     r = repsAt(L),
     g = 0;
@@ -142,7 +185,8 @@ function choose(S, t, lo, hi, step, L0, mx = 1e9) {
   }
   return {load: Math.round(L * 10) / 10, reps: Math.max(lo, Math.min(L + step > mx ? hi + 4 : hi, r)), rir: t};
 }
-export function prescribe(sess, slotIdx, setIdx) {
+/** the load, reps and RIR to aim for on a set, and why */
+export function prescribe(sess: AnySession, slotIdx: number, setIdx: number): Prescription {
   const slot = slotAt(sess, slotIdx),
     ex = exAt(sess, slotIdx),
     key = ex + '@' + sess.gym;
@@ -151,14 +195,15 @@ export function prescribe(sess, slotIdx, setIdx) {
   const step = stepOf(key),
     mx = EX[ex].eq === 'db' ? dbMax(sess.gym) : 1e9;
   const todayLog = sess.log?.[sess.tpl + ':' + slotIdx] || [];
+  const id = 'id' in sess ? sess.id : undefined;
   const prior = slot.sides ? (setIdx > 1 ? todayLog[setIdx - 2] : null) : setIdx > 0 ? todayLog[setIdx - 1] : null;
-  const last = prevEntry(key, setIdx, sess.id);
+  const last = prevEntry(key, setIdx, id);
   if (prior) {
     const S0 = strength(prior.load, prior.reps, prior.rir) * 0.97;
     return {...choose(S0, t, lo, hi, step, prior.load, mx), why: 'From your last set'};
   }
-  const bk = blkOf(sess),
-    ph = bk.gen ? phase(bk, sess.micro || 1) : {};
+  const bk = blockOf(sess),
+    ph: Phase = bk.gen ? phase(bk, sess.micro || 1) : {};
   if (last) {
     const S0 = strength(last.load, last.reps, last.rir) * (ph.acc ? 1 : ph.del ? 0.9 : 1.025);
     let p = choose(S0, t, lo, hi, step, last.load, mx);
@@ -181,7 +226,7 @@ export function prescribe(sess, slotIdx, setIdx) {
     // one-off gym: start 10% under your latest set at one of your gyms, and let today's sets correct it
     const src = gyms()
       .map(({id}) => ({id, e: exHistory(ex + '@' + id).at(-1)}))
-      .filter((x) => x.e)
+      .filter((x): x is {id: string; e: HistoryEntry} => !!x.e)
       .sort((a, b) => b.e.date.localeCompare(a.e.date))[0];
     if (src) {
       const x = src.e.sets[setIdx] || src.e.sets[0];
@@ -199,7 +244,7 @@ export function prescribe(sess, slotIdx, setIdx) {
     feeler: 1,
   };
 }
-export function verdict(cur, prev) {
+export function verdict(cur: SetEntry, prev: SetEntry | null): 'up' | 'down' | 'same' | null {
   if (!prev) return null;
   const a = strength(cur.load, cur.reps, cur.rir),
     b = strength(prev.load, prev.reps, prev.rir);
@@ -207,38 +252,16 @@ export function verdict(cur, prev) {
   return q > 1.004 ? 'up' : q < 0.99 ? 'down' : 'same';
 }
 
-/* ---------- ui helpers ---------- */
-let tt;
-export function toast(m) {
-  const t = $('toast'); // a new message while one shows pops in again
-  if (t.classList.contains('on') && t.textContent !== m)
-    motion(
-      t,
-      [
-        {scale: 0.9, opacity: 0.5},
-        {scale: 1, opacity: 1},
-      ],
-      260,
-    );
-  t.textContent = m;
-  t.classList.add('on');
-  clearTimeout(tt);
-  tt = setTimeout(() => t.classList.remove('on'), 2200);
-}
-export function buzz(p) {
-  try {
-    navigator.vibrate && navigator.vibrate(p);
-  } catch (e) {}
-}
-export const fmtL = (l) => (l == null ? '—' : Math.round(l * 10) / 10 + '');
-export function slotsOf(s) {
-  const {slots} = TT(s)[s.tpl];
+/** a session's slots that run at its gym (dropped ones left out) */
+export function slotsOf(s: AnySession): SlotView[] {
+  const {slots} = templatesOf(s)[s.tpl];
   return slots
     .map((_, i) => ({sl: slotAt(s, i), i, ex: exAt(s, i)}))
-    .filter(({sl, ex}) => ex && !(sl.ask && st.cfg.keep[ex.replace(/[MC]$/, '')] === 'drop'));
+    .filter(({sl, ex}) => ex && !(sl.ask && store.cfg.keep[ex.replace(/[MC]$/, '')] === 'drop'));
 }
-export function stations() {
-  const out = new Map();
+/** every station ("<exercise>@<gym>") planned or logged */
+export function stations(): [string, {ex: string; g: string}][] {
+  const out = new Map<string, {ex: string; g: string}>();
   blocks().forEach((b) =>
     gyms().forEach(({id: g}) =>
       Object.values(verOf(b, g))
@@ -248,11 +271,12 @@ export function stations() {
         }),
     ),
   );
-  for (const s of Object.values(st.sess))
-    for (const i in s.ex || {}) out.set(s.ex[i] + '@' + s.gym, {ex: s.ex[i], g: s.gym});
+  for (const s of Object.values(store.sess))
+    for (const [, ex] of Object.entries(s.ex || {})) out.set(ex + '@' + s.gym, {ex, g: s.gym});
   return [...out.entries()];
 }
-export function sparkPts(h, w = 90, hh = 34) {
+/** polyline points of estimated strength over a history */
+export function sparkPts(h: HistoryEntry[], w = 90, hh = 34) {
   const ys = h.map((e) => {
     const x = e.sets[0];
     return strength(x.load, x.reps, x.rir);
@@ -267,39 +291,39 @@ export function sparkPts(h, w = 90, hh = 34) {
     )
     .join(' ');
 }
-const gOf = (sl) => EX[ex0(sl)].g;
-function orderSlots(slots, f1, f2) {
-  const pri = (sl) => (f1.includes(gOf(sl)) ? 1 : f2.includes(gOf(sl)) ? 2 : 0),
-    rank = (p) => (p === 1 ? 0 : p === 2 ? 1 : 2);
+const gOf = (sl: Slot) => EX[primaryExercise(sl)].g;
+function orderSlots(slots: Slot[], f1: MuscleGroup[], f2: MuscleGroup[]): Slot[] {
+  const pri = (sl: Slot) => (f1.includes(gOf(sl)) ? 1 : f2.includes(gOf(sl)) ? 2 : 0),
+    rank = (p: number) => (p === 1 ? 0 : p === 2 ? 1 : 2);
   // a superset's second exercise rides along right after its partner, whatever the order
-  const rides = (sl) => sl.sup && slots.some((x) => x.role === SUPER[sl.role]);
+  const rides = (sl: Slot) => !!sl.sup && slots.some((x) => x.role === SUPER[sl.role as string]);
   return slots
     .filter((sl) => !rides(sl))
     .map((sl, i) => ({...sl, pri: pri(sl), i}))
     .sort(
       (a, b) =>
-        (gOf(a) === 'neck') - (gOf(b) === 'neck') ||
+        +(gOf(a) === 'neck') - +(gOf(b) === 'neck') ||
         rank(a.pri) - rank(b.pri) ||
-        !!EX[ex0(b)].c - !!EX[ex0(a)].c ||
+        +!!EX[primaryExercise(b)].c - +!!EX[primaryExercise(a)].c ||
         a.i - b.i,
     )
     .flatMap(({i, ...x}) => [
       x,
-      ...slots.filter((y) => rides(y) && SUPER[y.role] === x.role).map((y) => ({...y, pri: pri(y)})),
+      ...slots.filter((y) => rides(y) && SUPER[y.role as string] === x.role).map((y) => ({...y, pri: pri(y)})),
     ]);
 }
 /* Supersets: role -> the role it follows with no rest. Kelso shrugs go straight after the row (same machine when the gym has it).
  The pair is set by role in the plan, so it holds through block rotation and per-gym swaps; it breaks only if a gym drops either one. */
-const SUPER = {traps: 'rowH'};
-const supAt = (slots, i) => {
+const SUPER: Record<string, string> = {traps: 'rowH'};
+const supAt = (slots: Slot[], i: number) => {
   const sl = slots[i],
     p = slots[i - 1];
   return !!p && (sl.role ? SUPER[sl.role] === p.role : !!sl.sup);
 };
 // a session's screens: one exercise, or a superset pair [A,B]
-export function pagesOf(s) {
-  const sl = TT(s)[s.tpl].slots,
-    out = [];
+export function pagesOf(s: AnySession): SlotView[][] {
+  const sl = templatesOf(s)[s.tpl].slots,
+    out: SlotView[][] = [];
   slotsOf(s).forEach((x) => {
     const last = out.at(-1);
     if (last?.length === 1 && last[0].i === x.i - 1 && supAt(sl, x.i)) last.push(x);
@@ -308,8 +332,9 @@ export function pagesOf(s) {
   return out;
 }
 // set order on a screen: A1, B1, A2, B2… for a pair
-export function setSeq(pg) {
-  const out = [],
+/** set order on a screen; e = which exercise of the page, k = its set */
+export function setSeq(pg: {sl: {sets: number}}[]): {e: number; k: number}[] {
+  const out: {e: number; k: number}[] = [],
     n = Math.max(...pg.map((x) => x.sl.sets));
   for (let k = 0; k < n; k++)
     pg.forEach((x, e) => {
@@ -323,7 +348,7 @@ export function setSeq(pg) {
   - A and B hit different regions/heads (e.g. long + short head), so the week has no redundant movement,
   - nothing used in the previous block repeats when avoidable (variation between mesocycles, no normalization),
   - otherwise higher in the list wins. VAR expands an option into a preference list resolved per gym. */
-const VAR = {
+const VAR: Record<string, string[]> = {
   rowTW: ['rowH', 'rowW', 'cableRow'],
   row90: ['row90', 'row90C'],
   ezPush: ['pushEZs', 'pushEZ'],
@@ -341,11 +366,11 @@ const VAR = {
   legpressM: ['legpressM', 'plateLP', 'hack'],
   smithSquat: ['hack', 'smithSquat', 'plateLP'],
 };
-const ROLES = {
+const ROLES: Record<'U' | 'L', string[]> = {
   U: ['chest', 'rowH', 'vert', 'traps', 'side', 'delt2', 'tri', 'bi', 'fore'],
   L: ['calves', 'quadI', 'hams', 'quadC', 'add', 'abs', 'wrist', 'neck'],
 };
-const POOL = {
+const POOL: Record<string, string[]> = {
   chest: ['incline', 'convpress', 'pecfly', 'smithInc', 'uniPecFly', 'cableFly'],
   rowH: ['rowTW', 'row90', 'cableRow', 'uniRow'],
   vert: ['pulldown', 'uniPull'],
@@ -364,7 +389,7 @@ const POOL = {
   wrist: ['wrist'],
   neck: ['neck'],
 };
-const REG = {
+const REG: Record<string, string> = {
   incline: 'upper',
   smithInc: 'upper',
   cableFly: 'upper',
@@ -397,8 +422,8 @@ const REG = {
 };
 const SIDES = new Set(['toepress', 'legextU']);
 // role of each exercise, for fill-ins when a gym lacks every listed option
-export const ROLEX = {},
-  ROLEOF = {};
+export const ROLEX: Record<string, string[]> = {},
+  ROLEOF: Record<string, string> = {};
 Object.entries(POOL).forEach(([r, ps]) =>
   ps
     .flatMap((v) => VAR[v] || [v])
@@ -408,11 +433,11 @@ Object.entries(POOL).forEach(([r, ps]) =>
     }),
 );
 ROLEX.chest.push('bbBench', 'dbBench', 'cableChest');
-const optEx = (v) => (VAR[v] || [v]).filter((x) => EX[x]);
-function pickPair(r, used) {
+const optEx = (v: string) => (VAR[v] || [v]).filter((x) => EX[x]);
+function pickPair(r: string, used: Set<string>): [string, string] {
   const c = POOL[r].filter((v) => optEx(v).length),
-    fresh = (v) => !optEx(v).some((x) => used.has(x));
-  let best = [c[0], c[0]],
+    fresh = (v: string) => !optEx(v).some((x) => used.has(x));
+  let best: [string, string] = [c[0], c[0]],
     bs = -1e9;
   c.forEach((a, i) =>
     c.forEach((b, j) => {
@@ -429,17 +454,19 @@ function pickPair(r, used) {
   );
   return best;
 }
-export function autoTpl(k, f1, f2, prev) {
-  const used = new Set();
-  Object.values(prev || {}).forEach((d) => d.slots.forEach((sl) => used.add(ex0(sl))));
-  const pairs = {};
+/** a generated block's four workouts, focused on f1 (primary) and f2 (secondary), varied from the previous block */
+export function autoTpl(f1: MuscleGroup[], f2: MuscleGroup[], prev?: Templates): Templates {
+  const used = new Set<string>();
+  Object.values(prev || {}).forEach((d) => d.slots.forEach((sl) => used.add(primaryExercise(sl))));
+  const pairs: Record<string, [string, string]> = {};
   Object.values(ROLES)
     .flat()
     .forEach((r) => (pairs[r] = pickPair(r, used)));
-  const tpl = {};
+  const tpl = {} as Templates;
   ORDER.forEach((d) => {
     const t = TPL[d].type,
       ab = d[1] === 'A' ? 0 : 1;
+    // generated slots carry no sets or RIR: slotAt() sets them per week
     const slots = ROLES[t].map((r) => {
       const v = pairs[r][ab],
         ex = optEx(v),
@@ -453,17 +480,12 @@ export function autoTpl(k, f1, f2, prev) {
         range: r === 'neck' ? [6, 10] : e.c ? [5, 8] : [5, 10],
         rest: sd || r === 'neck' ? 90 : e.c ? 180 : 150,
         sides: sd ? 1 : undefined,
-      };
+      } as Slot;
     });
     tpl[d] = {name: TPL[d].name, type: t, slots: orderSlots(slots, f1, f2)};
   });
   return tpl;
 }
 
-// setters for state other modules change
-export function clearStationIndex() {
-  stationIndex = null;
-}
-export function clearVersionCache() {
-  _vc = null;
-}
+/** all sets planned in a session */
+export const countSets = (s: AnySession) => slotsOf(s).reduce((sum, x) => sum + x.sl.sets, 0);

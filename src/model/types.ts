@@ -1,0 +1,188 @@
+/* Domain types. Persisted shapes (Config, Session) keep their saved field names: changing one needs a migration in norm(). */
+
+/** A date as local "YYYY-MM-DD". */
+export type DateKey = string;
+export type TemplateId = 'UA' | 'LA' | 'UB' | 'LB';
+export type MuscleGroup =
+  | 'chest'
+  | 'back'
+  | 'traps'
+  | 'delts'
+  | 'triceps'
+  | 'biceps'
+  | 'forearms'
+  | 'quads'
+  | 'hams'
+  | 'calves'
+  | 'adductors'
+  | 'abs'
+  | 'neck';
+/** Loading type, which sets the default weight step. */
+export type Loading = 'stack' | 'cable' | 'plate' | 'db' | 'plateHand' | 'smith' | 'bar';
+/** Equipment requirement: one id, or any one of several. */
+export type Requirement = string | string[];
+
+export interface Exercise {
+  /** muscle group */
+  g: MuscleGroup;
+  /** full name */
+  n: string;
+  eq: Loading;
+  /** muscles, as shown */
+  m: string;
+  /** eccentric, pause, concentric, pause in seconds, e.g. "3100" */
+  tempo: string;
+  /** compound */
+  c?: 1;
+  /** unilateral */
+  uni?: 1;
+  delt?: 'front' | 'side' | 'rear';
+  /** equipment needed (filled from the requirement table in data.ts) */
+  q?: Requirement[];
+}
+
+export interface Gym {
+  id: string;
+  name: string;
+  ic: 'home' | 'work' | 'pin';
+  /** heaviest dumbbell, lb */
+  db: number;
+  /** equipment ids from EQ */
+  eq: string[];
+}
+
+export type DayMode = 'pref' | 'rest' | 'off';
+export interface DayPlan {
+  /** gym id for a lifting day */
+  g: string | null;
+  s: DayMode;
+}
+
+/** exercise (or preference list, or per-gym map in older saves) for a workout slot */
+export type SlotExercise = string | string[] | Record<string, string>;
+export interface Slot {
+  ex: SlotExercise;
+  sets: number;
+  /** RIR target per set */
+  rir: number[];
+  range: [number, number];
+  /** rest after the slot, seconds */
+  rest: number;
+  /** sets alternate left/right */
+  sides?: 1;
+  /** keep/drop still pending */
+  ask?: 1;
+  /** superset with the slot before */
+  sup?: 1;
+  role?: string;
+  reg?: string;
+  /** focus priority in its block: 1 primary, 2 secondary, 0 other */
+  pri?: number;
+}
+export interface Template {
+  name: string;
+  type: 'U' | 'L';
+  slots: Slot[];
+}
+export type Templates = Record<TemplateId, Template>;
+
+export interface Block {
+  id: string;
+  name: string;
+  /** generated (auto-planned) block */
+  gen?: 1;
+  len: number;
+  deload?: boolean;
+  f1?: MuscleGroup[];
+  f2?: MuscleGroup[];
+  /** index into the done-session list where it starts */
+  start: number;
+  startMicro: number;
+  tpl: Templates;
+}
+
+export interface SetEntry {
+  load: number;
+  reps: number;
+  rir: number;
+  ts?: number;
+}
+export interface Session {
+  id: string;
+  tpl: TemplateId;
+  date: DateKey;
+  gym: string;
+  /** "<tpl>:<slot index>" -> sets (holes for skipped ones) */
+  log: Record<string, (SetEntry | null | undefined)[]>;
+  /** slot index -> exercise pinned by the first logged set */
+  ex?: Record<number, string>;
+  started?: number;
+  done?: boolean;
+  finished?: number;
+  blk: string;
+  micro: number;
+}
+/** what the planner proposes: a session before it starts */
+export interface PlannedSession {
+  id?: string;
+  tpl: TemplateId;
+  date: DateKey;
+  gym: string;
+  micro?: number;
+  log?: Session['log'];
+  blk?: string;
+}
+
+/** per block, per gym, per workout: the exercise for each slot */
+export type Versions = Record<string, Record<string, Partial<Record<TemplateId, (string | null)[]>>>>;
+
+export interface Config {
+  skip: Record<DateKey, 1>;
+  on: Record<DateKey, 1>;
+  /** today's location override, per date */
+  gym: Record<DateKey, string>;
+  keep: Record<string, 'keep' | 'drop'>;
+  /** station ("<exercise>@<gym>") -> weight step */
+  steps: Record<string, number>;
+  /** station -> machine settings */
+  setup: Record<string, Record<string, string>>;
+  /** one-off gyms, id "x_<date>" */
+  visits: Record<string, Gym>;
+  ver: Versions;
+  gyms?: Gym[];
+  /** by weekday, 0 = Sunday */
+  days?: DayPlan[];
+  maxRow?: number;
+  /** the original two-gym setup with the Meso 4 carry-over */
+  legacy?: 1;
+  /** equipment data version */
+  eqv?: number;
+  m4len?: number;
+  /** a block's workouts, frozen on its first session */
+  frozen?: Record<string, Templates>;
+  onboarding?: 1;
+  /** older saves only, migrated by norm() */
+  rec?: Record<DateKey, 1>;
+  fri?: Record<DateKey, 1>;
+}
+
+export interface AppData {
+  cfg: Config;
+  sess: Record<string, Session>;
+}
+
+export interface Prescription {
+  load: number | null;
+  reps: number;
+  rir: number;
+  why: string;
+  last?: SetEntry;
+  feeler?: 1;
+}
+
+/** a workout slot as a session runs it */
+export interface SlotView {
+  sl: Slot;
+  i: number;
+  ex: string;
+}

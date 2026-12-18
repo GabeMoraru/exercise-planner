@@ -1,8 +1,6 @@
-// @ts-nocheck
-/* The real sync backend: Firebase Auth (Google sign-in) and Firestore, behind the small interface cloud.js uses.
-   cloud.js loads this module on demand, so the first screen never waits for the SDK.
-   test/support/firebase.js implements the same interface as window.firebaseStandIn. */
-import {initializeApp} from 'firebase/app';
+/* The real sync backend: Firebase Auth (Google sign-in) and Firestore, behind SyncBackend.
+   cloud.svelte.ts loads this module on demand, so the first screen never waits for the SDK. */
+import {initializeApp, type FirebaseOptions} from 'firebase/app';
 import {
   GoogleAuthProvider,
   getAuth,
@@ -21,8 +19,9 @@ import {
   persistentMultipleTabManager,
   setDoc,
 } from 'firebase/firestore';
+import type {SyncBackend} from './backend.ts';
 
-export function createFirebaseBackend(config) {
+export function createFirebaseBackend(config: FirebaseOptions): SyncBackend {
   const app = initializeApp(config),
     auth = getAuth(app),
     google = new GoogleAuthProvider();
@@ -39,7 +38,6 @@ export function createFirebaseBackend(config) {
     signInWithRedirect: () => signInWithRedirect(auth, google),
     getRedirectResult: () => getRedirectResult(auth),
     signOut: () => signOut(auth),
-    // next gets {metadata: {fromCache}, docs: [{id, data()}]}
     watchCollection: (path, next, fail) => onSnapshot(collection(firestore, path), next, fail),
     setDocument: (path, value) => setDoc(doc(firestore, path), value),
   };

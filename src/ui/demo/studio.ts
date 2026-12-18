@@ -1,30 +1,73 @@
-// @ts-nocheck
-import {studioGPU} from './gpu.ts';
+import {studioGPU, type ShadedPoint, type StudioSurface} from './gpu.ts';
+/** A point or direction in studio space (cm): +x lateral, +y up, +z forward. */
+export type Vec3 = [number, number, number];
+/** Projects a point (or, with direction=true, a direction) to screen x, y and depth. */
+export type Projection = (point: Vec3, direction?: boolean) => Vec3;
+/** A profile ring: [distance along the segment 0-1, radius across, radius in depth (defaults to across)]. */
+export type ProfileRing = [number, number, number?];
+interface MeshNode {
+  p: Vec3;
+  color: number;
+  normal: Vec3;
+}
+type MeshRings = MeshNode[][];
+/** One side's arm and leg joints, as form.ts poses them. */
+export interface Limb {
+  s: number;
+  S: Vec3;
+  E: Vec3;
+  W: Vec3;
+  G: Vec3;
+  th: Vec3;
+  off?: boolean | 1;
+  J: Vec3;
+  K: Vec3;
+  A: Vec3;
+  T: Vec3;
+}
+/** A posed athlete: joints and frames, the target muscle and its effort (0-1). */
+export interface AthleteModel {
+  s: number;
+  H: Vec3;
+  B: Vec3;
+  C: Vec3;
+  U: Vec3;
+  F: Vec3;
+  N: Vec3;
+  D: Vec3;
+  face: Vec3;
+  limbs: Limb[];
+  reference: Limb[];
+  muscle: string;
+  effort: number;
+  delt?: string | null;
+}
 /* Offline 3D studio. Coordinates in cm, with +x lateral, +y up and +z forward.
    The exercise presets and movement guides live in form.js. */
 export const formStudio = (() => {
-  const X = [1, 0, 0],
-    Y = [0, 1, 0],
-    Z = [0, 0, 1],
-    O = [0, 0, 0],
+  const X: Vec3 = [1, 0, 0],
+    Y: Vec3 = [0, 1, 0],
+    Z: Vec3 = [0, 0, 1],
+    O: Vec3 = [0, 0, 0],
     rad = Math.PI / 180;
-  const sin = (a) => Math.sin(a * rad),
-    cos = (a) => Math.cos(a * rad),
-    mul = (a, s) => a.map((v) => v * s),
-    plus = (a, b) => a.map((v, i) => v + b[i]),
-    sub = (a, b) => a.map((v, i) => v - b[i]),
-    dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
-    len = (a) => Math.hypot(...a),
-    unit = (a) => mul(a, 1 / (len(a) || 1)),
-    cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d],
-    at = (a, b, s) => plus(a, mul(b, s)),
-    mix = (a, b, u) => at(a, sub(b, a), u),
-    arc = (a, b, t) => at(mul(a, cos(t)), b, sin(t)),
-    up = (t) => arc(Y, Z, t),
-    front = (t) => up(t + 90),
-    perp = (d, v) => unit(at(v, d, -dot(d, v)));
+  // map keeps the length, so a Vec3 stays a Vec3 (and longer points keep their extra fields)
+  const sin = (a: number) => Math.sin(a * rad),
+    cos = (a: number) => Math.cos(a * rad),
+    mul = <T extends number[]>(a: T, s: number) => a.map((v) => v * s) as T,
+    plus = <T extends number[]>(a: T, b: ArrayLike<number>) => a.map((v, i) => v + b[i]) as T,
+    sub = <T extends number[]>(a: T, b: ArrayLike<number>) => a.map((v, i) => v - b[i]) as T,
+    dot = (a: ArrayLike<number>, b: ArrayLike<number>) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    len = (a: readonly number[]) => Math.hypot(...a),
+    unit = <T extends number[]>(a: T) => mul(a, 1 / (len(a) || 1)),
+    cross = ([a, b, c]: Vec3, [d, e, f]: Vec3): Vec3 => [b * f - c * e, c * d - a * f, a * e - b * d],
+    at = <T extends number[]>(a: T, b: number[], s: number) => plus(a, mul(b, s)),
+    mix = (a: Vec3, b: Vec3, u: number) => at(a, sub(b, a), u),
+    arc = (a: Vec3, b: Vec3, t: number) => at(mul(a, cos(t)), b, sin(t)),
+    up = (t: number) => arc(Y, Z, t),
+    front = (t: number) => up(t + 90),
+    perp = (d: Vec3, v: Vec3) => unit(at(v, d, -dot(d, v)));
   // Two-link inverse kinematics. The pole fixes the plane of elbow/knee flexion.
-  function bend(a, b, l, r, pole) {
+  function bend(a: Vec3, b: Vec3, l: number, r: number, pole: Vec3) {
     const d = sub(b, a),
       n = unit(d),
       k = len(d),
@@ -40,9 +83,9 @@ export const formStudio = (() => {
     wire = 0xfdb863,
     seam = 0x171927;
   // Precompute local positions and smooth normals for the durag.
-  function sculpt(rows, cols, section) {
-    const rings = Array.from({length: rows + 1}, (_, j) =>
-      Array.from({length: cols}, (_, i) => section(j / rows, (i * 360) / cols)),
+  function sculpt(rows: number, cols: number, section: (t: number, a: number) => {p: Vec3; color: number}): MeshRings {
+    const rings: MeshRings = Array.from({length: rows + 1}, (_, j) =>
+      Array.from({length: cols}, (_, i) => ({...section(j / rows, (i * 360) / cols), normal: O})),
     );
     for (const [j, ring] of rings.entries())
       for (const [i, node] of ring.entries()) {
@@ -53,7 +96,7 @@ export const formStudio = (() => {
     return rings;
   }
   // A tied durag sits above the brows and sweeps down to the nape.
-  function capPoint(t, a, extra = 0) {
+  function capPoint(t: number, a: number, extra = 0): Vec3 {
     const y = 1 + 4 * cos(a),
       h = y + (13.6 - y) * t;
     const r = Math.sqrt(Math.max(0.0001, 1 - (Math.max(0, h - 3) / 10.61) ** 2));
@@ -62,7 +105,7 @@ export const formStudio = (() => {
   }
   const crown = sculpt(28, 64, (t, a) => ({p: capPoint(t, a), color: 0x514878}));
   const bandMesh = sculpt(8, 64, (t, a) => ({p: capPoint(t * 0.19, a, 0.24), color: t < 0.125 ? 0x9686cb : seam}));
-  const previewMeshes = new Map(
+  const previewMeshes = new Map<MeshRings, MeshRings>(
     [crown, bandMesh].map((rings) => [
       rings,
       rings.filter((_, i) => !(i % 2)).map((row) => row.filter((_, i) => !(i % 2))),
@@ -70,12 +113,15 @@ export const formStudio = (() => {
   );
   // A small depth-buffered renderer keeps the artifact offline and works without GPU access.
   // Profiles are rings [distance along segment, radius across, radius in depth].
-  function renderer(ctx, w, h) {
-    let project, zoom, hotColor;
-    let gpu, img, data, depth;
+  function renderer(ctx: CanvasRenderingContext2D, w: number, h: number) {
+    let project!: Projection, zoom!: number, hotColor!: number;
+    let gpu: StudioSurface | null | false = false,
+      img!: ImageData,
+      data!: Uint8ClampedArray,
+      depth!: Float32Array;
     const sides = w < 320 ? 12 : w <= 540 ? 16 : 24,
       cs = Array.from({length: sides}, (_, i) => [cos((i * 360) / sides), sin((i * 360) / sides)]);
-    function tri(a, b, c, color) {
+    function tri(a: ShadedPoint, b: ShadedPoint, c: ShadedPoint, color: number) {
       if (gpu) return gpu.tri(a, b, c, color);
       const x = a[0],
         y = a[1],
@@ -121,16 +167,16 @@ export const formStudio = (() => {
         }
       }
     }
-    function mesh(rings, base, up, front) {
-      if (w <= 540) rings = previewMeshes.get(rings);
+    function mesh(rings: MeshRings, base: Vec3, up: Vec3, front: Vec3) {
+      if (w <= 540) rings = previewMeshes.get(rings)!;
       const origin = project(base),
         r = project(X, true),
         n = project(up, true),
         f = project(front, true);
-      function transform(x, y, z) {
+      function transform(x: number, y: number, z: number): Vec3 {
         return [x * r[0] + y * n[0] + z * f[0], x * r[1] + y * n[1] + z * f[1], x * r[2] + y * n[2] + z * f[2]];
       }
-      let prev;
+      let prev: number[][] | undefined;
       for (const row of rings) {
         const ring = row.map(({p, normal}) => {
           const [x, y, z] = transform(...p),
@@ -150,7 +196,15 @@ export const formStudio = (() => {
         prev = ring;
       }
     }
-    function loft(a, b, profile, color, axis = X, box = false, bow = null) {
+    function loft(
+      a: Vec3,
+      b: Vec3,
+      profile: ProfileRing[],
+      color: number,
+      axis = X,
+      box = false,
+      bow: Vec3 | null = null,
+    ) {
       const d = sub(b, a),
         L = len(d);
       if (L < 0.001) return;
@@ -173,7 +227,7 @@ export const formStudio = (() => {
         R = project(r, true),
         F = project(f, true),
         curve = bow && project(bow, true);
-      let prev;
+      let prev: number[][] | undefined;
       profile.forEach(([t, rx, ry = rx], i) => {
         const lo = profile[Math.max(i - 1, 0)],
           hi = profile[Math.min(i + 1, profile.length - 1)],
@@ -217,7 +271,7 @@ export const formStudio = (() => {
         prev = ring;
       });
     }
-    function tube(a, b, x, color, y = x, axis = X, box = false) {
+    function tube(a: Vec3, b: Vec3, x: number, color: number, y = x, axis = X, box = false) {
       const e = Math.min(0.2, (Math.min(x, y) * 0.26) / (len(sub(a, b)) || 1));
       loft(
         a,
@@ -236,15 +290,15 @@ export const formStudio = (() => {
       );
     }
     const count = w < 320 ? 7 : 14,
-      ellipse = Array.from({length: count + 1}, (_, i) => [
+      ellipse = Array.from({length: count + 1}, (_, i): [number, number] => [
         (1 - cos((i * 180) / count)) / 2,
         Math.max(0.001, sin((i * 180) / count)),
       ]);
-    function oval(a, b, x, color, y = x, axis = X) {
+    function oval(a: Vec3, b: Vec3, x: number, color: number, y = x, axis = X) {
       loft(
         a,
         b,
-        ellipse.map(([t, r]) => [t, r * x, r * y]),
+        ellipse.map(([t, r]): ProfileRing => [t, r * x, r * y]),
         color,
         axis,
       );
@@ -259,7 +313,7 @@ export const formStudio = (() => {
       // while objects far in front (e.g. a grip) do not cast an outline.
       const p = Math.max(1, Math.round(zoom * 0.72)),
         row = p * w;
-      const occlude = (delta) => {
+      const occlude = (delta: number) => {
         const t = delta / p;
         return t > 1.6 && t < 19 ? Math.min(1, (t - 1.6) * 0.65, (19 - t) * 0.1) : 0;
       };
@@ -283,7 +337,7 @@ export const formStudio = (() => {
       }
       ctx.putImageData(img, 0, 0);
     }
-    function clear(projection, scale, u) {
+    function clear(projection: Projection, scale: number, u: number) {
       hotColor = accent(u);
       project = projection;
       zoom = scale;
@@ -299,21 +353,22 @@ export const formStudio = (() => {
     }
     return {mesh, loft, tube, oval, finish, clear};
   }
+  type Renderer = ReturnType<typeof renderer>;
   // Matte study model. The same local coordinate frames drive the full
   // figure and the macro camera. Dimensions are radii in centimetres.
-  const accent = (u) => 0xff794e - Math.round(32 * u) * 256;
-  function athlete(m, g, grip = false) {
+  const accent = (u: number) => 0xff794e - Math.round(32 * u) * 256;
+  function athlete(m: AthleteModel, g: Renderer, grip = false) {
     const {loft, oval, tube} = g,
       {H, B, C, U, F, N, D, face, limbs, muscle, effort, delt} = m;
     const clay = 0xdce4ee,
       skin = 0xced9e6,
       ink = 0x29334d,
       hot = accent(effort);
-    const sphere = (p, r, c) => oval(at(p, Y, -r), at(p, Y, r), r, c);
-    const target = (zone, base = clay) => (muscle === zone ? hot : base);
+    const sphere = (p: Vec3, r: number, c: number) => oval(at(p, Y, -r), at(p, Y, r), r, c);
+    const target = (zone: string, base = clay) => (muscle === zone ? hot : base);
     for (const {s, S, E, W, G, th, off} of limbs) {
       if (grip && s !== m.s) continue;
-      const paint = (zone, base = clay) => (off ? base : target(zone, base));
+      const paint = (zone: string, base = clay) => (off ? base : target(zone, base));
       const arm = unit(sub(E, S)),
         fore = unit(sub(W, E)),
         side = mul(X, s);
@@ -322,7 +377,7 @@ export const formStudio = (() => {
         const ref = m.reference[s === 1 ? 0 : 1],
           hint = unit(sub(ref.W, ref.E));
         const flex = perp(arm, Math.abs(dot(arm, fore)) < 0.998 ? fore : Math.abs(dot(arm, hint)) < 0.998 ? hint : F);
-        const belly = (t, z) => at(mix(S, E, t), flex, z);
+        const belly = (t: number, z: number) => at(mix(S, E, t), flex, z);
         loft(
           S,
           E,
@@ -356,7 +411,7 @@ export const formStudio = (() => {
           ['front', F],
           ['rear', mul(F, -1)],
           ['side', lateral],
-        ]) {
+        ] as const) {
           if (off || delt !== part) continue;
           oval(at(at(shoulder, U, 3), v, 4.3), at(cap, v, 3), 6.45, hot, 5.9, part === 'side' ? F : X);
         }
@@ -377,7 +432,7 @@ export const formStudio = (() => {
       );
       const along = unit(sub(G, W)),
         back = mul(cross(along, th), -s);
-      const palm = (h, z, x = 0) => at(at(at(G, along, h), back, z), th, x);
+      const palm = (h: number, z: number, x = 0) => at(at(at(G, along, h), back, z), th, x);
       sphere(W, 3.15, skin);
       loft(
         palm(-7, 0),
@@ -407,7 +462,7 @@ export const formStudio = (() => {
       tube(palm(-3, -2.2, 4.25), palm(0.2, -3, 1.2), 1.38, grip ? 0x70ebd8 : clay);
     }
     if (grip) return;
-    const body = (x, y, z) => at(at(at(B, X, x), U, y), F, z);
+    const body = (x: number, y: number, z: number) => at(at(at(B, X, x), U, y), F, z);
     loft(
       H,
       B,
@@ -434,8 +489,8 @@ export const formStudio = (() => {
       skin,
     );
     for (const {s, S, off} of limbs) {
-      const zone = (id, color = clay) => (off ? color : target(id, color));
-      const p = (x, y, z) => body(s * x, y, z);
+      const zone = (id: string, color = clay) => (off ? color : target(id, color));
+      const p = (x: number, y: number, z: number) => body(s * x, y, z);
       loft(
         p(8, 14, 6.5),
         p(10, 32, 6),
@@ -481,7 +536,7 @@ export const formStudio = (() => {
         );
       }
     }
-    const head = (h, z, x = 0) => at(at(at(N, D, h), face, z), X, x);
+    const head = (h: number, z: number, x = 0) => at(at(at(N, D, h), face, z), X, x);
     loft(
       C,
       N,
@@ -517,7 +572,7 @@ export const formStudio = (() => {
     mesh(bandMesh, N, D, face);
     // Crown piping, knot, folded flap and two slim ties. Keep the ends close
     // to the neck on a pad, and let them hang under gravity when upright.
-    const cap = (t, a) => {
+    const cap = (t: number, a: number) => {
       const [, h, z] = capPoint(t, a, 0.18);
       return head(h, z);
     };
@@ -573,8 +628,8 @@ export const formStudio = (() => {
         shin = unit(sub(A, K)),
         q = unit(cross(sub(K, J), X)),
         front = unit(cross(shin, X));
-      const leg = (t, z) => at(mix(J, K, t), q, z);
-      const paint = (id) => (off ? clay : target(id));
+      const leg = (t: number, z: number) => at(mix(J, K, t), q, z);
+      const paint = (id: string) => (off ? clay : target(id));
       loft(
         J,
         K,
@@ -615,7 +670,7 @@ export const formStudio = (() => {
       );
       oval(at(mix(K, A, 0.06), front, -2), at(mix(K, A, 0.79), front, -2.4), 6.5, paint('calves'), 6.1);
       const sole = unit(cross(X, T)),
-        foot = (t, z) => at(at(A, T, t), sole, z);
+        foot = (t: number, z: number) => at(at(A, T, t), sole, z);
       tube(at(A, shin, -7), A, 4.1, clay);
       loft(
         foot(-6, 1),

@@ -1,19 +1,28 @@
-// @ts-nocheck
 /* One lazily allocated WebGL surface for the exercise sheet. Reuse its buffers
    across exercises. The 2D layer composites the result with labels and guides. */
-export const studioGPU = (() => {
-  let shared;
-  function create() {
+/** A projected vertex: screen x, y and depth, then diffuse light and specular (0-255). */
+export type ShadedPoint = ArrayLike<number>;
+export interface StudioSurface {
+  start(width: number, height: number): void;
+  tri(a: ShadedPoint, b: ShadedPoint, c: ShadedPoint, color: number): void;
+  finish(ctx: CanvasRenderingContext2D): void;
+  gl: WebGLRenderingContext;
+}
+export const studioGPU = ((): (() => StudioSurface | null) => {
+  let shared: StudioSurface | null | undefined;
+  function create(): StudioSurface | null {
     const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl', {antialias: true, alpha: true, depth: true});
-    if (!gl) return null;
+    const context = canvas.getContext('webgl', {antialias: true, alpha: true, depth: true});
+    if (!context) return null;
+    const gl = context;
     canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
     canvas.addEventListener('webglcontextrestored', () => {
       shared = undefined;
     });
     const program = gl.createProgram();
-    function shader(type, source) {
+    function shader(type: number, source: string) {
       const stage = gl.createShader(type);
+      if (!stage) return;
       gl.shaderSource(stage, source);
       gl.compileShader(stage);
       gl.attachShader(program, stage);
@@ -50,14 +59,14 @@ export const studioGPU = (() => {
     for (const [name, length, offset] of [
       ['position', 3, 0],
       ['surface', 3, 3],
-    ]) {
+    ] as const) {
       const id = gl.getAttribLocation(program, name);
       gl.enableVertexAttribArray(id);
       gl.vertexAttribPointer(id, length, gl.FLOAT, false, 4 * stride, 4 * offset);
     }
     let data = new Float32Array(stride * 98304),
       offset = 0;
-    function start(w, h) {
+    function start(w: number, h: number) {
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -68,7 +77,7 @@ export const studioGPU = (() => {
 
       offset = 0;
     }
-    function vertex(p, x, y, z) {
+    function vertex(p: ShadedPoint, x: number, y: number, z: number) {
       data[offset++] = p[0];
       data[offset++] = p[1];
       data[offset++] = p[2];
@@ -76,12 +85,12 @@ export const studioGPU = (() => {
       data[offset++] = y;
       data[offset++] = z;
     }
-    function painted(p, r, g, b) {
+    function painted(p: ShadedPoint, r: number, g: number, b: number) {
       const light = p[3] / 255,
         spec = p[4] / 255;
       vertex(p, r * light + spec, g * light + spec * 1.04, b * light + spec * 1.25);
     }
-    function tri(a, b, c, color) {
+    function tri(a: ShadedPoint, b: ShadedPoint, c: ShadedPoint, color: number) {
       if (offset + 3 * stride > data.length) {
         const next = new Float32Array(data.length * 2);
         next.set(data);
@@ -94,7 +103,7 @@ export const studioGPU = (() => {
       painted(b, r, g, blue);
       painted(c, r, g, blue);
     }
-    function finish(ctx) {
+    function finish(ctx: CanvasRenderingContext2D) {
       gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, offset), gl.STREAM_DRAW);
       gl.drawArrays(gl.TRIANGLES, 0, offset / stride);
       ctx.clearRect(0, 0, canvas.width, canvas.height);

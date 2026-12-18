@@ -18,6 +18,11 @@
   const gs = $derived(exGyms(ex));
   const cur = $derived(gs.find((x) => x.g === gym) || gs[0]);
   const station = $derived(cur?.k || ex + '@' + (gym || gyms()[0].id));
+  // Back runs after this sheet is gone (its props are then undefined): read everything now
+  function setup() {
+    const [shownEx, shownGym] = [ex, cur?.g];
+    openMachineSetup(station, () => openExerciseSheet(shownEx, shownGym, 'back'));
+  }
 </script>
 
 <p class="note">{HOW[ex]?.w || EX[ex].m}</p>
@@ -34,6 +39,6 @@
 {:else}
   <p class="note">{gymName(cur?.g)}</p>
 {/if}
-<SetupRow {station} onclick={() => openMachineSetup(station, () => openExerciseSheet(ex, cur?.g, 'back'))} />
+<SetupRow {station} onclick={setup} />
 <Trend history={exHistory(station)} />
 <HistTable history={exHistory(station).slice().reverse()} />

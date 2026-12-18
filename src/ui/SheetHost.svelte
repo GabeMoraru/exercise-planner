@@ -228,15 +228,14 @@
     {@const Body = shown.body}
     <div class="sheetBody" bind:this={body}>
       <div class="sheetHead">
+        <!-- a sheet opened from another one shows Back (to it) in place of Close -->
+        {#if shown.onClose}
+          <button id="shClose" class="round" aria-label="Back" onclick={shown.onClose}><Icon name="left" /></button>
+        {/if}
         <h2 id="sheetTitle">{shown.title}</h2>
-        <button
-          id="shClose"
-          class="round"
-          aria-label="Close"
-          onclick={() => (shown?.onClose ? shown.onClose() : closeSheet())}
-        >
-          <Icon name="close" />
-        </button>
+        {#if !shown.onClose}
+          <button id="shClose" class="round" aria-label="Close" onclick={closeSheet}><Icon name="close" /></button>
+        {/if}
       </div>
       {#key shown.arrival === 'swap' ? shown.body : shown.serial}
         <Body {...shown.props} />

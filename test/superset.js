@@ -105,6 +105,21 @@ const check = (ok, name, info = '') => {
   await p.waitForTimeout(150);
   sh = await sheet();
   check(sh.on === '1' && sh.targets > 0, 'B switches in place', JSON.stringify(sh));
+  // machine setup shows Back (not Close) and returns to the same exercise on the same side
+  await p.click('dialog #exSetup');
+  await p.waitForTimeout(400);
+  check(
+    (await p.locator('#shClose').getAttribute('aria-label')) === 'Back' && (await p.locator('#machine').count()) === 1,
+    'machine setup has a Back button',
+  );
+  await p.click('#shClose');
+  await p.waitForTimeout(400);
+  sh = await sheet();
+  check(
+    sh.title === 'Superset' && sh.on === '1' && sh.targets > 0,
+    'Back returns to the superset sheet on B',
+    JSON.stringify(sh),
+  );
   await p.click('#shClose');
   await p.waitForTimeout(300);
   // session: UB opens on the pair

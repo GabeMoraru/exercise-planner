@@ -26,7 +26,7 @@ export interface RestState {
 
 export const ui = $state({
   view: 'today' as View,
-  /** waiting for the account's data: the first screen shows "Loading" */
+  /** waiting for the account's data: the first screen shows the animated logo */
   booting: true,
   /** the open session: which screen (page) and which set on it */
   session: {id: null as string | null, page: 0, set: undefined as number | undefined},

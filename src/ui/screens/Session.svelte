@@ -61,7 +61,6 @@
     1.5: 'one or two left',
     2: 'two reps left',
   };
-  const tempoLabel = (tempo: string) => tempo.split('').join('-');
   const warmupLabel = (n: number) => (n ? n + (n > 1 ? ' warm-ups' : ' warm-up') : '');
   const beatLabel = (current: SetEntry, previous: SetEntry) =>
     current.load > previous.load
@@ -433,13 +432,7 @@
         <div>
           <h1>{e.n}</h1>
           <div class="meta">
-            {[
-              e.m,
-              e.tempo && 'Tempo ' + tempoLabel(e.tempo),
-              gymName(s.gym),
-              timeLabel(sl.rest) + ' rest',
-              warmupLabel(warmupSets(s, i)),
-            ]
+            {[e.m, gymName(s.gym), timeLabel(sl.rest) + ' rest', warmupLabel(warmupSets(s, i))]
               .filter(Boolean)
               .join(' · ')}
           </div>

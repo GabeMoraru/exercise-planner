@@ -1,10 +1,9 @@
 // day modes: pref = lift; rest = rest, free for a make-up; off = rest, free only if turned on that week
 const blocked=d=>st.cfg.days?.[dow(d)]?.s==='off';
-function allowed(d){if(st.cfg.skip[d]||st.cfg.rec?.[d])return false;return !blocked(d)||!!st.cfg.on[d]}
-// calendar tap: on a lift or workout day it switches the date off; on a recovery day it makes that date a lift day; a second tap undoes
-// calendar tap cycles a date: workout -> recovery (grey Rest) -> off (red) -> workout. on = forced lift, rec = recovery, skip = off
-function toggleDay(d,shown){const c=st.cfg;c.rec||={};delete c.on[d];delete c.skip[d];delete c.rec[d];
- if(shown==='workout')c.rec[d]=1;else if(shown==='rest')c.skip[d]=1;else c.on[d]=1}
+function allowed(d){if(st.cfg.skip[d])return false;return !blocked(d)||!!st.cfg.on[d]}
+// calendar tap: workout -> no lift (that date only, workouts shift) -> auto (planner decides) ; a plain rest day -> forced workout
+function toggleDay(d,shown){const c=st.cfg,wasForced=c.on[d];delete c.on[d];delete c.skip[d];
+ if(shown==='workout')c.skip[d]=1;else if(shown==='rest'&&!wasForced)c.on[d]=1}// a forced date that cannot fit (3rd in a row) shows as rest: a tap clears it
 const DEAD=7;// rest days between mesocycles
 function plan(n=8){
  const trained=new Set(doneList().map(s=>s.date));
@@ -20,11 +19,14 @@ function plan(n=8){
  for(let k=out.length;k<n;k++){
   let best=null,score=1e9;
   if(starts.has(nd+k)){const last=k?out[k-1].date:doneList().at(-1)?.date;if(last&&cur<add(last,DEAD+1))cur=add(last,DEAD+1)}
-  for(let j=0;j<8;j++){const d=add(cur,j);if(!allowed(d))continue;
-   const forced=!!st.cfg.on[d];// a date you forced on ignores the 2-in-a-row and 4-a-week limits
-   const mr=2;let run=0;while(run<mr&&trained.has(add(d,-run-1)))run++;if(run>=mr&&!forced)continue;
-   if(trained.has(d))continue;
-   {const m=monday(d);if(!forced&&doneList().filter(x=>inWk(x.date,m)).length+out.filter(x=>inWk(x.date,m)).length>=4)continue}
+  for(let j=0;j<8;j++){const d=add(cur,j);if(!allowed(d)||trained.has(d))continue;
+   const forced=!!st.cfg.on[d];// a forced date ignores the 4-a-week limit, never the 2-in-a-row one
+   // forced dates still ahead (earlier unplaced ones could not be placed) count as workouts, so others shift around them
+   const ahead=x=>x>d&&!!st.cfg.on[x]&&allowed(x)&&!trained.has(x);
+   let before=0;while(before<2&&trained.has(add(d,-before-1)))before++;
+   let after=0;while(after<2&&ahead(add(d,after+1)))after++;
+   if(before+after>=2)continue;
+   {const m=monday(d),wk=[0,1,2,3,4,5,6].map(i=>add(m,i));if(!forced&&doneList().filter(x=>inWk(x.date,m)).length+out.filter(x=>inWk(x.date,m)).length+wk.filter(ahead).length>=4)continue}
    if(!lift(d))continue;
    if(j<score){score=j;best=d}}
   if(!best)break;

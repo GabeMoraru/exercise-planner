@@ -24,6 +24,8 @@ function norm(c){
  (c.days||[]).forEach(x=>{if(x.s==='alt')x.s='rest';else if(x.s==='ask')x.s='off'});
  // v2: 'cable' used to mean the dual tower; keep those gyms able to do flys
  if(c.gyms&&!(c.eqv>=2)){c.gyms.forEach(g=>{if(g.eq.includes('cable')&&!g.eq.includes('cable2'))g.eq.push('cable2')});c.eqv=2}
+ // calendar 'rest' marks became 'no lift' dates
+ c.skip={...c.skip};for(const d in c.rec||{})c.skip[d]=1;delete c.rec;
  delete c.fri;return c}
 function saveLocal(){
  stationIndex=null;

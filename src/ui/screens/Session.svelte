@@ -3,13 +3,13 @@
   import type {Action} from 'svelte/action';
   import {slide} from 'svelte/transition';
   import {goTo} from '../../app/navigation.ts';
-  import {addRest, endRest, finish, startRest} from '../../app/session.ts';
+  import {endRest, finish, startRest} from '../../app/session.ts';
   import {openSheet} from '../../app/sheet.svelte.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {timeLabel} from '../../lib/dates.ts';
   import {buzz, toast} from '../../lib/feedback.svelte.ts';
   import {animate, EASE, reducedMotion} from '../../lib/motion.ts';
-  import {EX, PAST_FAILURE, RIRS, rirLabel, SIDE_REST} from '../../model/data.ts';
+  import {EX, PAST_FAILURE, RIRS, rirLabel} from '../../model/data.ts';
   import {HOW} from '../../model/how.ts';
   import {templatesOf} from '../../model/plan.svelte.ts';
   import {
@@ -78,6 +78,8 @@
     const timer = setInterval(() => (now = Date.now()), 250);
     return () => clearInterval(timer);
   });
+  // a running rest gates the next set: its numbers show (to set up the machine) but it logs only once rest ends
+  const resting = $derived(!!rest?.ends_at && !rest.finished);
   const restIn = (node: Element) => (reducedMotion.matches ? {duration: 0} : slide(node, {duration: 260}));
 
   // a stepper button: tap = one step; hold = repeats, faster and faster (400 ms down to 90 ms)
@@ -211,8 +213,7 @@
       page: pageIndex,
       name: tabName(seq[pos]),
       partnerName: pair ? EX[pg[1 - ei].ex].n : '',
-      // a unilateral set's first side rests briefly before the other side
-      restSeconds: sl.sides && k % 2 === 0 ? SIDE_REST : Math.max(...pg.map((x) => x.sl.rest || 0)),
+      restSeconds: Math.max(...pg.map((x) => x.sl.rest)),
       loggedOnPage: pageLogged(pg),
     };
     const load = Number(field('L').value.replace(',', '.')),
@@ -441,7 +442,7 @@
         </div>
       </div>
     {/if}
-    {#if e.uni && !sl.sides}<p class="note">Train both sides, 60–90 s rest between. Log the weaker side.</p>{/if}
+    {#if e.uni && !sl.sides}<p class="note">Train both sides, 60 s rest between. Log the weaker side.</p>{/if}
     <div class="surface logger">
       {#if seq.length > 1}
         <div class={['pair setTabs', pair && 'ss']} use:pill>
@@ -453,39 +454,43 @@
         </div>
       {/if}
       <div id="entry">
-        <div class="steps">
-          {@render stepper('L', 'Weight (lb)', L)}{@render stepper('R', 'Reps', R)}
-        </div>
-        {#if !p.feeler}
-          <p class="coach">
-            <span>{p.why}</span>{#if p.last}<span>
-                Last: {p.last.load} × {p.last.reps} @ {rirLabel(p.last.rir)}
-              </span>{/if}
+        <div class={['setFields', resting && !done && 'gated']} inert={resting && !done}>
+          <div class="steps">
+            {@render stepper('L', 'Weight (lb)', L)}{@render stepper('R', 'Reps', R)}
+          </div>
+          {#if !p.feeler}
+            <p class="coach">
+              <span>{p.why}</span>{#if p.last}<span>
+                  Last: {p.last.load} × {p.last.reps} @ {rirLabel(p.last.rir)}
+                </span>{/if}
+            </p>
+          {/if}
+          <div class="fieldRow">
+            <span class="fieldLabel" id="rirLabel">Reps in reserve</span>
+            <span class="rirTarget">Target {rirLabel(p.rir)}</span>
+          </div>
+          <div class="choices" id="rir" role="group" aria-labelledby="rirLabel" use:pill>
+            {#each RIRS as r (r.v)}
+              <button
+                data-rir={r.v}
+                aria-label="RIR {r.l}"
+                aria-pressed={rv === r.v}
+                class={[p.rir === r.v && 'goal', r.v === PAST_FAILURE && 'over']}
+                onclick={() => {
+                  ui.draft[id + 'I'] = r.v;
+                  buzz(6);
+                }}
+              >
+                {r.l}
+              </button>
+            {/each}
+          </div>
+          <p class={['rirCaption', rv === PAST_FAILURE && 'over']} use:pulse={rv}>
+            {rv == null
+              ? 'How many more reps could you do?'
+              : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
           </p>
-        {/if}
-        <div class="fieldRow">
-          <span class="fieldLabel" id="rirLabel">Reps in reserve</span>
-          <span class="rirTarget">Target {rirLabel(p.rir)}</span>
         </div>
-        <div class="choices" id="rir" role="group" aria-labelledby="rirLabel" use:pill>
-          {#each RIRS as r (r.v)}
-            <button
-              data-rir={r.v}
-              aria-label="RIR {r.l}"
-              aria-pressed={rv === r.v}
-              class={[p.rir === r.v && 'goal', r.v === PAST_FAILURE && 'over']}
-              onclick={() => {
-                ui.draft[id + 'I'] = r.v;
-                buzz(6);
-              }}
-            >
-              {r.l}
-            </button>
-          {/each}
-        </div>
-        <p class={['rirCaption', rv === PAST_FAILURE && 'over']} use:pulse={rv}>
-          {rv == null ? 'How many more reps could you do?' : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
-        </p>
         {#if rest}
           {@const left = rest.finished || !rest.ends_at ? 0 : Math.max(0, rest.ends_at - now)}
           <div
@@ -528,13 +533,13 @@
                 </button>
               </small>
             </div>
-            {#if rest.ends_at && !rest.finished}
-              <button id="restAdd" aria-label="Add 30 seconds" onclick={() => addRest(30)}>+30s</button>
-              <button id="restSkip" onclick={endRest}>Skip</button>
-            {/if}
           </div>
         {/if}
-        <button class="primary" id="log" onclick={log}><Icon name="check" />{done ? 'Update set' : 'Log set'}</button>
+        <button class="primary" id="log" disabled={resting && !done} onclick={log}>
+          {#if resting && !done}<Icon name="lock" />Log {tabName(seq[pos])} after rest{:else}<Icon name="check" />{done
+              ? 'Update set'
+              : 'Log set'}{/if}
+        </button>
       </div>
     </div>
     <HistBox

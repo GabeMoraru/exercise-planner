@@ -491,7 +491,6 @@ export function autoTpl(f1: MuscleGroup[], f2: MuscleGroup[], prev?: Templates):
         sup: SUPER[r] ? 1 : undefined,
         reg: REG[v],
         range: r === 'neck' ? [6, 10] : e.c ? [5, 8] : [5, 10],
-        rest: r === 'neck' ? 90 : e.c ? 180 : 150,
         sides: sd ? 1 : undefined,
       } as Slot;
     });

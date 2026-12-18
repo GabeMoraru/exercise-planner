@@ -66,8 +66,6 @@ export interface Slot {
   /** RIR target per set */
   rir: number[];
   range: [number, number];
-  /** rest after the slot, seconds */
-  rest: number;
   /** sets alternate left/right */
   sides?: 1;
   /** keep/drop still pending */
@@ -179,9 +177,11 @@ export interface Prescription {
   feeler?: 1;
 }
 
+/** a slot as slotAt() resolves it: this week's sets and RIR, plus the rest after each set, seconds */
+export type PrescribedSlot = Slot & {rest: number};
 /** a workout slot as a session runs it */
 export interface SlotView {
-  sl: Slot;
+  sl: PrescribedSlot;
   i: number;
   ex: string;
 }

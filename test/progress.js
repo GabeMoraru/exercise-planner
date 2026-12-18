@@ -95,7 +95,7 @@ const check = (ok, name, info = '') => {
               if (e.c && ['bar', 'db', 'smith'].includes(e.eq) && sl.rir.some((v) => v < 0.5)) out.free.push(tag);
               const long = ['legpress', 'legpressM', 'plateLP', 'hack'].includes(ex);
               if (long) out.longRest++;
-              if (long !== (sl.rest === 300)) out.rest.push(`${tag} ${sl.rest}s`);
+              if (sl.rest !== (long ? 300 : sl.sides || e.uni ? 60 : 150)) out.rest.push(`${tag} ${sl.rest}s`);
             });
           }
     }
@@ -109,7 +109,7 @@ const check = (ok, name, info = '') => {
   check(!r.focus.length, 'every block has an upper and a lower focus', r.focus.join('; '));
   check(
     r.longRest && !r.rest.length,
-    'leg presses and hack squat rest 5 minutes, nothing else does',
+    'rest: leg presses and hack squat 5 min, unilateral 1 min, the rest 2:30',
     r.rest.slice(0, 5).join('; '),
   );
   // a station whose only history is its BASE seed keeps that seed as "last time" once today's session logs there

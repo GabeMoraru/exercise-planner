@@ -1,4 +1,5 @@
 // @ts-nocheck
+import {reducedMotion} from '../lib/motion.ts';
 /* Inline artwork keeps the planner usable without a network connection. */
 const paths = {
   pause: 'M8 5v14M16 5v14',
@@ -32,7 +33,8 @@ const paths = {
 export function icon(name, size = 20) {
   return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${name === 'play' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
 }
-export const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+export const reduce = reducedMotion;
+export const iconSvg = icon;
 export function motion(el, frames, duration = 300) {
   if (!reduce.matches) el?.animate?.(frames, {duration, easing: 'cubic-bezier(.18,.8,.25,1)'});
 }

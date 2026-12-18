@@ -283,6 +283,7 @@
       session_id: s.id,
       seconds: rest_seconds,
       headline,
+      nothing_left_to_log: !moving_on,
       receipt: `${load} × ${reps} · RIR ${rirLabel(rir)}`,
       beat_last,
       undo_last_log: undo,
@@ -484,6 +485,11 @@
             id="rest"
             class={['restBar', rest.finished && 'done', !rest.ends_at && 'go', rest.beat_last && 'beat']}
             transition:restIn
+            onintroend={() =>
+              // once grown, the bar and its Undo may sit below the fold on a small phone (logging scrolls to the top)
+              document
+                .getElementById('log')
+                ?.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth'})}
           >
             {#if rest.ends_at}
               <svg class="restRing" viewBox="0 0 44 44" aria-hidden="true">
@@ -498,7 +504,9 @@
                 />
               </svg>
             {:else}
-              <span class="restGo" aria-hidden="true"><Icon name="right" /></span>
+              <span class="restGo" aria-hidden="true">
+                <Icon name={rest.nothing_left_to_log ? 'check' : 'right'} />
+              </span>
             {/if}
             <div class="restText" role="timer" aria-label={rest.ends_at ? 'Rest' : 'Next'}>
               <b use:pulse={rest.ends_at}>

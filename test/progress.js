@@ -58,6 +58,53 @@ const check = (ok, name, info = '') => {
   check(r.load === 230 && r.reps === 6, 'below the top: same weight, one more rep', JSON.stringify(r));
   r = await rx({load: 230, reps: 6, rir: 2});
   check(r.load > 230, 'top of range with reps to spare adds weight', JSON.stringify(r));
+  // a 10 lb step on 60 lb can't land in 4-6: reps go above the range until it can, instead of stalling at 60 x 6
+  r = await rx({load: 60, reps: 6, rir: 1});
+  check(r.load === 60 && r.reps === 7 && /Add a rep/.test(r.why), 'step too big: add a rep first', JSON.stringify(r));
+  r = await rx({load: 60, reps: 10, rir: 1});
+  check(r.load === 60 && r.reps === 10, 'rep bridge stops at 4 over the range', JSON.stringify(r));
+  // a rep past failure is not a full rep: 6 @ +1 is 5 full reps, not the top of the range
+  r = await rx({load: 230, reps: 6, rir: -1});
+  check(
+    r.load === 230 && !/add weight/.test(r.why),
+    'a rep past failure does not count toward the top',
+    JSON.stringify(r),
+  );
+  // generated blocks: 1-2 sets an exercise, accessories 1, every other exercise reaches 2 by the last week,
+  // nothing prescribed past failure, free-weight compounds never below 0-1
+  r = await p.evaluate(() => {
+    const out = {over: [], acc: [], short: [], fail: [], free: [], focus: []};
+    for (const b of T.blocks().filter((x) => x.gen)) {
+      const lower = ['quads', 'hams', 'calves'];
+      if (!b.f1.some((g) => lower.includes(g)) || b.f1.every((g) => lower.includes(g))) out.focus.push(b.id);
+      for (let m = 1; m <= b.len; m++)
+        for (const tpl of ['UA', 'LA', 'UB', 'LB'])
+          for (const gym of ['home', 'work']) {
+            const s = {id: 'x', tpl, gym, date: '2027-06-01', log: {}, blk: b.id, micro: m};
+            b.tpl[tpl].slots.forEach((_, i) => {
+              const ex = T.exAt(s, i);
+              if (!ex) return;
+              const sl = T.slotAt(s, i),
+                n = sl.sides ? sl.sets / 2 : sl.sets,
+                e = T.EX[ex],
+                tag = `${b.id} m${m} ${tpl} ${ex}`;
+              if (n > 2) out.over.push(tag);
+              if (['adductors', 'abs', 'forearms', 'neck'].includes(e.g) && n > 1) out.acc.push(tag);
+              else if (m === b.len && n < 2 && !['adductors', 'abs', 'forearms', 'neck'].includes(e.g))
+                out.short.push(tag);
+              if (sl.rir.some((v) => v < 0)) out.fail.push(tag);
+              if (e.c && ['bar', 'db', 'smith'].includes(e.eq) && sl.rir.some((v) => v < 0.5)) out.free.push(tag);
+            });
+          }
+    }
+    return out;
+  });
+  check(!r.over.length, 'no exercise over 2 sets a day', r.over.slice(0, 5).join('; '));
+  check(!r.acc.length, 'accessories stay at 1 set', r.acc.slice(0, 5).join('; '));
+  check(!r.short.length, 'every other exercise reaches 2 sets by the last week', r.short.slice(0, 5).join('; '));
+  check(!r.fail.length, 'no set prescribed past failure', r.fail.slice(0, 5).join('; '));
+  check(!r.free.length, 'free-weight compounds stop at 0-1', r.free.slice(0, 5).join('; '));
+  check(!r.focus.length, 'every block has an upper and a lower focus', r.focus.join('; '));
   // a station whose only history is its BASE seed keeps that seed as "last time" once today's session logs there
   r = await p.evaluate(() => {
     const st = T.store;

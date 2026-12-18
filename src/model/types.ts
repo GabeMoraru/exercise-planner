@@ -92,7 +92,6 @@ export interface Block {
   /** generated (auto-planned) block */
   gen?: 1;
   len: number;
-  deload?: boolean;
   f1?: MuscleGroup[];
   f2?: MuscleGroup[];
   /** index into the done-session list where it starts */

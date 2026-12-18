@@ -1024,8 +1024,8 @@ export function demoLabels(key: string) {
           ? 'Front view'
           : 'Side view';
   const {delt, g, m, n} = EX[key];
-  const other = key === 'frontraise' ? 'Upper chest' : delt === 'rear' && g === 'back' ? 'Upper back' : '';
-  const target = other ? (delt === 'front' ? 'Front delts' : 'Rear delts') : m;
+  const other = key === 'frontraise' ? 'Front delts' : delt === 'rear' && g === 'back' ? 'Upper back' : '';
+  const target = key === 'frontraise' ? 'Upper chest' : other ? 'Rear delts' : m;
   return {
     view,
     target,

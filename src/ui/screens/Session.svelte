@@ -9,7 +9,7 @@
   import {timeLabel} from '../../lib/dates.ts';
   import {buzz, toast} from '../../lib/feedback.svelte.ts';
   import {animate, EASE, reducedMotion} from '../../lib/motion.ts';
-  import {EX, RIRS, rirLabel} from '../../model/data.ts';
+  import {EX, RIRS, rirLabel, SIDE_REST} from '../../model/data.ts';
   import {HOW} from '../../model/how.ts';
   import {templatesOf} from '../../model/plan.svelte.ts';
   import {
@@ -21,6 +21,7 @@
     setSeq,
     stepOf,
     verdict,
+    warmupSets,
   } from '../../model/select.svelte.ts';
   import {gymName, loggedSets, saveSess, store, totalLogged} from '../../model/store.svelte.ts';
   import type {Session, SetEntry, SlotView} from '../../model/types.ts';
@@ -61,6 +62,7 @@
     2: 'two reps left',
   };
   const tempoLabel = (tempo: string) => tempo.split('').join('-');
+  const warmupLabel = (n: number) => (n ? n + (n > 1 ? ' warm-ups' : ' warm-up') : '');
   const beatLabel = (current: SetEntry, previous: SetEntry) =>
     current.load > previous.load
       ? `+${Math.round((current.load - previous.load) * 10) / 10} lb vs last`
@@ -210,7 +212,8 @@
       page: pageIndex,
       name: tabName(seq[pos]),
       partnerName: pair ? EX[pg[1 - ei].ex].n : '',
-      restSeconds: Math.max(...pg.map((x) => x.sl.rest || 0)),
+      // a unilateral set's first side rests briefly before the other side
+      restSeconds: sl.sides && k % 2 === 0 ? SIDE_REST : Math.max(...pg.map((x) => x.sl.rest || 0)),
       loggedOnPage: pageLogged(pg),
     };
     const load = Number(field('L').value.replace(',', '.')),
@@ -426,14 +429,20 @@
         <div>
           <h1>{e.n}</h1>
           <div class="meta">
-            {[e.m, e.tempo && 'Tempo ' + tempoLabel(e.tempo), gymName(s.gym), timeLabel(sl.rest) + ' rest']
+            {[
+              e.m,
+              e.tempo && 'Tempo ' + tempoLabel(e.tempo),
+              gymName(s.gym),
+              timeLabel(sl.rest) + ' rest',
+              warmupLabel(warmupSets(s, i)),
+            ]
               .filter(Boolean)
               .join(' · ')}
           </div>
         </div>
       </div>
     {/if}
-    {#if e.uni && !sl.sides}<p class="note">Train both sides. Log the weaker side.</p>{/if}
+    {#if e.uni && !sl.sides}<p class="note">Train both sides, 60–90 s rest between. Log the weaker side.</p>{/if}
     <div class="surface logger">
       {#if seq.length > 1}
         <div class={['pair setTabs', pair && 'ss']} use:pill>

@@ -143,10 +143,9 @@
           onclick={(e) => tap(e, d, !!it, state)}
         >
           <b>{k + 1}</b><small>
-            {#if it}{it.tpl}<Icon
-                name={gymIcon(it.gym)}
-                size={10}
-              />{:else}{state === 'dead' ? 'Off' : LABELS[state]}{/if}
+            {#if it}{it.tpl}<Icon name={gymIcon(it.gym)} size={10} />{:else}{state === 'dead'
+                ? 'Off'
+                : LABELS[state]}{/if}
           </small>
         </button>
       {/each}

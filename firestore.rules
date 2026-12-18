@@ -1,0 +1,14 @@
+rules_version = '2';
+// Forma web app (js/cloud.js). Each account reads and writes only its own documents,
+// at data/users/<uid>/<doc>, stored as {j: "<JSON>"}. Everything else is closed.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /data/users/{uid}/{doc} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['j'])
+        && request.resource.data.j is string
+        && request.resource.data.j.size() < 900000;
+    }
+  }
+}

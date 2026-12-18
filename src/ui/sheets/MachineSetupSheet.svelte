@@ -7,6 +7,14 @@
 
   let {station, back}: {station: string; back?: () => void} = $props();
   const gym = $derived(station.split('@')[1]);
+  const EXAMPLES: Record<string, string> = {
+    Seat: 'e.g. 4',
+    Back: 'e.g. 2nd notch',
+    Pad: 'e.g. Hole 3',
+    Cable: 'e.g. 12',
+    Handle: 'e.g. Rope',
+    Other: 'e.g. Feet high',
+  };
   const fields = $derived({Seat: '', Back: '', Pad: '', Cable: '', Handle: '', Other: '', ...store.cfg.setup[station]});
 
   function submit(e: SubmitEvent) {
@@ -27,7 +35,9 @@
 <form id="machine" onsubmit={submit}>
   <div class="fields">
     {#each Object.entries(fields) as [field, value] (field)}
-      <label>{SETUP_LABELS[field] || field}<input autocomplete="off" name={field} {value} /></label>
+      <label>
+        {SETUP_LABELS[field] || field}<input autocomplete="off" name={field} placeholder={EXAMPLES[field]} {value} />
+      </label>
     {/each}
   </div>
   <label>

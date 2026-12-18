@@ -5,11 +5,11 @@
   import Trend from './Trend.svelte';
 
   // an exercise card's history at one gym (newest first): the latest session, the rest folded away
-  let {history}: {history: HistoryEntry[]} = $props();
+  let {history, first_time_hint = 'No sets yet.'}: {history: HistoryEntry[]; first_time_hint?: string} = $props();
 </script>
 
 <section class="histBox">
-  <div class="hint">History</div>
+  <h2 class="fieldLabel">History</h2>
   {#if history.length}
     <HistTable history={history.slice(0, 1)} />
     {#if history.length > 1}
@@ -20,6 +20,6 @@
       </details>
     {/if}
   {:else}
-    <p class="empty">Your first logged day will appear here.</p>
+    <p class="histEmpty">{first_time_hint}</p>
   {/if}
 </section>

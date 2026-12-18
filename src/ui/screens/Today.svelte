@@ -1,6 +1,6 @@
 <script lang="ts">
   import {goTo} from '../../app/navigation.ts';
-  import {startSess} from '../../app/session.ts';
+  import {nextWorkout, startSess} from '../../app/session.ts';
   import {openSheet} from '../../app/sheet.svelte.ts';
   import {syncWidget} from '../../app/widget.ts';
   import {today} from '../../lib/clock.svelte.ts';
@@ -41,9 +41,17 @@
     else startSess(next);
   }
   function skipToday() {
-    store.cfg.skip[today()] = 1;
+    const skippedDate = today();
+    store.cfg.skip[skippedDate] = 1;
     saveCfg();
-    toast('Moved to the next available day');
+    const moved = nextWorkout();
+    toast(moved ? `${moved.name} moved to ${moved.day}` : 'Moved to the next available day', {
+      action_label: 'Undo',
+      on_action: () => {
+        delete store.cfg.skip[skippedDate];
+        saveCfg();
+      },
+    });
   }
   function openUpcoming(n: number) {
     const x = preview(upcoming[n] as PlannedSession, n + 1);
@@ -74,10 +82,8 @@
         <canvas width="912" height="768" {@attach dumbbell}></canvas>
       </button>
       <div class="copy">
-        <div class="kicker" id="heroKicker">
-          <i></i>{live ? 'In progress' : isToday ? 'Today’s workout' : 'Next · ' + nice(session.date)}
-        </div>
         <h2 id="heroName" use:pulse={session.tpl}>{templatesOf(session)[session.tpl].name}</h2>
+        {#if early}<p class="when" id="heroWhen">{nice(session.date)}</p>{/if}
         {#if live || isToday}
           <button class="place" id="place" use:pulse={session.gym} onclick={() => chooseGym(session.gym, live)}>
             <Icon name="pin" size={17} />{gymName(session.gym)}<Icon

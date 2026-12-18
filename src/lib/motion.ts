@@ -1,11 +1,57 @@
-/* Motion primitives shared by components, actions and the 3D demos. Everything respects reduced motion. */
+/* Motion primitives shared by components, actions and the 3D demos. Everything respects reduced motion.
+   Curves and durations are the CSS tokens in app.css :root (--ease-*, --dur-*), the one place they are defined. */
+import {tick} from 'svelte';
+
 export const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+const tokens = new Map<string, string>();
+function cssToken(name: string): string {
+  let value = tokens.get(name);
+  if (!value) {
+    value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    if (!value) throw new Error('Missing CSS motion token ' + name + ' (app.css :root)');
+    tokens.set(name, value);
+  }
+  return value;
+}
+const milliseconds = (name: string) => {
+  const value = cssToken(name);
+  return parseFloat(value) * (value.endsWith('ms') ? 1 : 1000);
+};
+
+/** Easing curves (read lazily: the stylesheet loads after this module). */
 export const EASE = {
-  out: 'cubic-bezier(.18,.8,.25,1)',
-  move: 'cubic-bezier(.2,.9,.25,1)',
-  spring: 'cubic-bezier(.2,1.5,.35,1)',
-  reveal: 'cubic-bezier(.16,1,.3,1)',
-} as const;
+  /** settles in: most entrances and slides */
+  get out() {
+    return cssToken('--ease-out');
+  },
+  /** speeds away: exits */
+  get in() {
+    return cssToken('--ease-in');
+  },
+  /** a little overshoot (≈1.08) for pops and snaps */
+  get spring() {
+    return cssToken('--ease-spring');
+  },
+  /** bottom sheets sliding up from the edge */
+  get sheet() {
+    return cssToken('--ease-sheet');
+  },
+};
+/** Durations in milliseconds. */
+export const DUR = {
+  get fast() {
+    return milliseconds('--dur-fast');
+  },
+  get base() {
+    return milliseconds('--dur-base');
+  },
+  get slow() {
+    return milliseconds('--dur-slow');
+  },
+};
+/** the opacity-only fade that stands in for movement with reduced motion */
+export const REDUCED_FADE_MS = 150;
 
 /** Plays a WAAPI animation unless the user prefers reduced motion. */
 export function animate(
@@ -17,3 +63,42 @@ export function animate(
   const timing = typeof options === 'number' ? {duration: options, easing: EASE.out} : {easing: EASE.out, ...options};
   return element.animate(frames, timing);
 }
+
+/** Moves an element in; with reduced motion it only fades in, briefly (screens, sheets, toasts). */
+export function arrive(
+  element: Element | null | undefined,
+  frames: Keyframe[],
+  options: number | KeyframeAnimationOptions = 300,
+): Animation | undefined {
+  if (!element) return undefined;
+  if (reducedMotion.matches)
+    return element.animate([{opacity: 0.4}, {opacity: 1}], {duration: REDUCED_FADE_MS, easing: 'linear'});
+  return animate(element, frames, options);
+}
+
+let running: ViewTransition | undefined;
+/**
+ * Runs `update` (a screen change) as a View Transition where the browser has them: the screen slides by
+ * `direction` and shared elements morph (CSS in app.css under html[data-nav]). Elsewhere it just runs `update`.
+ */
+export function viewTransition(direction: 'push' | 'pop', update: () => void): ViewTransition | undefined {
+  if (reducedMotion.matches || !document.startViewTransition) {
+    update();
+    return undefined;
+  }
+  const root = document.documentElement;
+  root.dataset.nav = direction;
+  const transition = document.startViewTransition(async () => {
+    update();
+    await tick();
+  });
+  running = transition;
+  // a skipped transition (a newer one, a covering sheet) rejects `ready`; the update still runs
+  transition.ready.catch(() => {});
+  transition.finished.finally(() => {
+    if (running === transition) delete root.dataset.nav;
+  });
+  return transition;
+}
+/** true while a View Transition changes the screen (WAAPI screen slides stand down) */
+export const viewTransitionRunning = () => 'nav' in document.documentElement.dataset;

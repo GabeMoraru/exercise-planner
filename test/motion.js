@@ -1,4 +1,5 @@
-// Run with Playwright. Every tap that redraws a view animates something, and reduced motion animates nothing.
+// Run with Playwright. Every tap that redraws a view animates something, and reduced motion moves nothing
+// (screens, sheets and toasts may still fade, briefly). Sheets open, close, drag and reopen cleanly.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import open from './support/app.js';
@@ -21,24 +22,35 @@ const shots = process.env.SHOTS;
         await tap('[data-gid]');
         await tap('#gymForm .primary');
         await tap('#setupDone');
-        // count WAAPI animations started by a tap (CSS ones excluded)
+        // count WAAPI animations started by a tap (CSS ones excluded); with reduced motion a short fade is not motion
         const moving = async (selector, name, within = 'body') => {
           await p.evaluate(() => (window.__a = new Set(document.getAnimations())));
           await tap(selector);
           // count only animations still attached after the save has synced back
           await p.waitForTimeout(40);
           const n = await p.evaluate(
-            (within) =>
-              document
+            ({within, reduced}) => {
+              const fadeOnly = (a) =>
+                a.effect.getTiming().duration <= 150 &&
+                a.effect
+                  .getKeyframes()
+                  .every((k) =>
+                    Object.keys(k).every((key) =>
+                      ['offset', 'computedOffset', 'easing', 'composite', 'opacity'].includes(key),
+                    ),
+                  );
+              return document
                 .getAnimations()
                 .filter(
                   (a) =>
                     !window.__a.has(a) &&
                     !(a instanceof CSSTransition) &&
                     document.querySelector(within).contains(a.effect.target) &&
-                    a.playState === 'running',
-                ).length,
-            within,
+                    a.playState === 'running' &&
+                    !(reduced && fadeOnly(a)),
+                ).length;
+            },
+            {within, reduced: reducedMotion === 'reduce'},
           );
           if (shots) {
             await p.waitForTimeout(90);
@@ -82,11 +94,18 @@ const shots = process.env.SHOTS;
         await p.waitForTimeout(500);
         await tap('[data-view=today]');
         await p.waitForTimeout(500);
+        // a tab switch slides the screen (and the tab's fill) over
+        results.tab = await moving('#tabs [data-view=hist]', 'tab');
+        await tap('#tabs [data-view=today]');
+        await p.waitForTimeout(500);
         // past the Today entrance, so only the redraw itself can animate
         await tap('#place');
         await p.waitForTimeout(1300);
         results.gymPick = await moving('#panel .sheetBody>[data-gym]:nth-of-type(2)', 'gym-pick', 'main');
         await tap('#start');
+        // opening a workout pushes it in through a View Transition (none with reduced motion)
+        const pushed = await p.evaluate(() => document.documentElement.dataset.nav ?? 'none');
+        assert.equal(pushed, reducedMotion === 'reduce' ? 'none' : 'push', 'opening a workout is a push');
         await p.waitForTimeout(500);
         results.rir = await moving('[data-rir]', 'rir');
         await p.fill('#L', '20');
@@ -108,6 +127,89 @@ const shots = process.env.SHOTS;
         }
         results.log = await moving('#log', 'log');
         results.next = await moving('#next', 'next');
+        // sheets: open, close, drag to dismiss, snap back, reopen while closing, Escape; nothing stays stuck
+        await p.evaluate(() => {
+          const panel = document.getElementById('panel');
+          window.sheetState = () => ({
+            open: panel.open,
+            inline: panel.getAttribute('style') || '',
+            closing: panel.classList.contains('closing') || panel.classList.contains('dragging'),
+            transform: getComputedStyle(panel).transform,
+            animations: panel.getAnimations().filter((a) => a.playState === 'running').length,
+          });
+          // synthetic touches (WebKit has no Touch constructor); SheetHost reads touches[0] and timeStamp
+          const touch = (el, type, x, y) => {
+            const e = new Event(type, {bubbles: true, cancelable: true});
+            Object.defineProperty(e, 'touches', {value: type === 'touchend' ? [] : [{clientX: x, clientY: y}]});
+            el.dispatchEvent(e);
+          };
+          window.dragSheet = async (dy, steps, stepMs) => {
+            const head = panel.querySelector('.sheetHead'),
+              r = head.getBoundingClientRect(),
+              x = r.left + 30,
+              y = r.top + 10;
+            touch(head, 'touchstart', x, y);
+            for (let i = 1; i <= steps; i++) {
+              await new Promise((done) => setTimeout(done, stepMs));
+              touch(head, 'touchmove', x, y + (dy * i) / steps);
+            }
+            await new Promise((done) => requestAnimationFrame(done));
+            touch(head, 'touchend', x, y + dy);
+          };
+        });
+        const sheetState = () => p.evaluate(() => window.sheetState());
+        // wait for the sheet to come to rest instead of a fixed time: CI runners animate slower
+        const settle = (expect_open) =>
+          p.waitForFunction(
+            (expect_open) => {
+              const state = window.sheetState();
+              return state.open === expect_open && state.animations === 0 && !state.closing;
+            },
+            expect_open,
+            {timeout: 5000},
+          );
+        const closedCleanly = async (how) => {
+          await settle(false).catch(() => {});
+          assert.deepEqual(
+            await sheetState(),
+            {open: false, inline: '', closing: false, transform: 'none', animations: 0},
+            how + ' leaves the sheet stuck',
+          );
+        };
+        const openJump = async () => {
+          await tap('#jump');
+          await settle(true).catch(() => {});
+          const state = await sheetState();
+          assert(
+            state.open && state.transform === 'none' && !state.inline,
+            'sheet opens to rest: ' + JSON.stringify(state),
+          );
+        };
+        await openJump();
+        await p.evaluate(() => document.getElementById('shClose').click());
+        await p.waitForTimeout(60);
+        const leaving = await sheetState();
+        assert(
+          leaving.open && leaving.animations > 0,
+          'the sheet animates out before closing: ' + JSON.stringify(leaving),
+        );
+        await closedCleanly('close button');
+        await openJump();
+        await p.evaluate(() => window.dragSheet(170, 6, 16));
+        await closedCleanly('flick down');
+        await openJump();
+        await p.evaluate(() => window.dragSheet(50, 5, 60));
+        await settle(true).catch(() => {});
+        const kept = await sheetState();
+        assert(kept.open && kept.transform === 'none' && !kept.inline && !kept.closing, 'short drag snaps back');
+        await p.evaluate(() => document.getElementById('shClose').click());
+        await p.waitForTimeout(80);
+        await p.evaluate(() => (T.sheet.open = true));
+        await settle(true).catch(() => {});
+        const back = await sheetState();
+        assert(back.open && back.transform === 'none' && !back.closing, 'reopened mid-close: ' + JSON.stringify(back));
+        await p.keyboard.press('Escape');
+        await closedCleanly('Escape');
         for (const [k, n] of Object.entries(results))
           reducedMotion === 'reduce'
             ? assert.equal(n, 0, k + ' moves with reduced motion')

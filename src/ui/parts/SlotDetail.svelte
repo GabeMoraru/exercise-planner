@@ -1,6 +1,7 @@
 <script lang="ts">
   import {fmtL} from '../../lib/format.ts';
-  import {rirLabel} from '../../model/data.ts';
+  import {EX, rirLabel} from '../../model/data.ts';
+  import {loggedSets} from '../../model/store.svelte.ts';
   import {slotAt} from '../../model/plan.svelte.ts';
   import {exAt, exHistory, prescribe} from '../../model/select.svelte.ts';
   import type {Session} from '../../model/types.ts';
@@ -15,6 +16,10 @@
   const slot = $derived(slotAt(session, index));
   const ex = $derived(exAt(session, index));
   const station = $derived(ex + '@' + session.gym);
+  // why the next set's target is what it is, and the rep tempo ("3100" -> 3-1-0-0)
+  const nextSet = $derived(Math.min(loggedSets(session, index), slot.sets - 1));
+  const why = $derived(loggedSets(session, index) >= slot.sets ? '' : prescribe(session, index, nextSet).why);
+  const tempo = $derived(EX[ex].tempo.split('').join('-'));
 </script>
 
 {#each {length: slot.sets}, k (k)}
@@ -22,10 +27,15 @@
   {@const p = entry || prescribe(session, index, k)}
   <div class="target">
     <strong>{setName(slot, k)}{entry ? ' ✓' : ''}</strong><b>
-      {p.load == null ? 'Choose load' : fmtL(p.load) + ' lb'} × {p.reps} · {rirLabel(p.rir)} RIR
+      {p.load == null ? p.reps + ' reps' : fmtL(p.load) + ' lb × ' + p.reps} · {rirLabel(p.rir)} RIR
     </b>
   </div>
 {/each}
+{#if why || tempo}
+  <p class="slotWhy">
+    {why}{#if why && tempo}<span>·</span>{/if}{#if tempo}Tempo {tempo}{/if}
+  </p>
+{/if}
 <HistBox history={exHistory(station).slice().reverse()} />
 <SetupRow {station} onclick={onsetup} />
 {#key ex}<DemoPlayer key={ex} />{/key}

@@ -40,7 +40,7 @@
     {#each WEEK as d (d)}
       {@const mode = days[d]?.s === 'pref' ? 'pref' : 'rest'}
       <div class="row wk">
-        <span class="datebox">{DAYS[d]}</span>
+        <span class="wkDay">{DAYS[d]}</span>
         <div class="wkBody">
           <div class="choices" use:pill>
             {#each MODES as [k, l] (k)}

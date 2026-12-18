@@ -18,10 +18,9 @@
 {#snippet load({sl, i}: SlotView)}
   {@const done = loggedSets(session, i)}
   {@const p = prescribe(session, i, Math.min(done, sl.sets - 1))}
-  <b class="load">
-    {#if done >= sl.sets}<Icon name="check" />{:else if p.load == null}Set load{:else}{fmtL(p.load)}
-      <small>lb</small>{/if}
-  </b>
+  {#if done >= sl.sets}<b class="load"><Icon name="check" /></b>
+  {:else if p.load == null}<b class="load unset">New</b>
+  {:else}<b class="load">{fmtL(p.load)} <small>lb</small></b>{/if}
 {/snippet}
 
 {#each pages as page (page.map((x) => x.ex + x.i).join())}

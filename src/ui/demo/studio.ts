@@ -1,4 +1,4 @@
-import {studioGPU, type ShadedPoint, type StudioSurface} from './gpu.ts';
+import {FINISH, studioGPU, type ShadedPoint, type StudioSurface} from './gpu.ts';
 /** A point or direction in studio space (cm): +x lateral, +y up, +z forward. */
 export type Vec3 = [number, number, number];
 /** Projects a point (or, with direction=true, a direction) to screen x, y and depth. */
@@ -81,7 +81,9 @@ export const formStudio = (() => {
     steel = 0x9eaac4,
     rubber = 0x25283c,
     wire = 0xfdb863,
-    seam = 0x171927;
+    seam = 0x171927,
+    // the second target (front or rear delts beside the chest or upper back)
+    secondHot = 0xffd08c;
   // Precompute local positions and smooth normals for the durag.
   function sculpt(rows: number, cols: number, section: (t: number, a: number) => {p: Vec3; color: number}): MeshRings {
     const rings: MeshRings = Array.from({length: rows + 1}, (_, j) =>
@@ -113,16 +115,18 @@ export const formStudio = (() => {
   );
   // A small depth-buffered renderer keeps the artifact offline and works without GPU access.
   // Profiles are rings [distance along segment, radius across, radius in depth].
-  function renderer(ctx: CanvasRenderingContext2D, w: number, h: number) {
-    let project!: Projection, zoom!: number, hotColor!: number;
+  function renderer(ctx: CanvasRenderingContext2D, w: number, h: number, closeUp = false) {
+    let project!: Projection,
+      zoom!: number,
+      hotColor!: number,
+      effort = 0;
     let gpu: StudioSurface | null | false = false,
       img!: ImageData,
       data!: Uint8ClampedArray,
       depth!: Float32Array;
-    const sides = w < 320 ? 12 : w <= 540 ? 16 : 24,
+    const sides = w < 200 ? 12 : w <= 540 ? 16 : 24,
       cs = Array.from({length: sides}, (_, i) => [cos((i * 360) / sides), sin((i * 360) / sides)]);
     function tri(a: ShadedPoint, b: ShadedPoint, c: ShadedPoint, color: number) {
-      if (gpu) return gpu.tri(a, b, c, color);
       const x = a[0],
         y = a[1],
         bx = b[0] - x,
@@ -167,33 +171,65 @@ export const formStudio = (() => {
         }
       }
     }
+    // Two reusable rings of shaded points for the CPU rasterizer (swapped per ring), or vertex indices on the GPU.
+    let ring = Array.from({length: 64}, () => new Float64Array(5)),
+      last = Array.from({length: 64}, () => new Float64Array(5)),
+      ringStart = 0,
+      lastStart = 0;
+    function nextRing() {
+      [ring, last] = [last, ring];
+      lastStart = ringStart;
+    }
+    function joinRings(count: number, color: number) {
+      if (gpu) return gpu.band(lastStart, ringStart, count);
+      for (let i = 0; i < count; i++) {
+        const j = i + 1 === count ? 0 : i + 1;
+        tri(last[i], ring[i], ring[j], color);
+        tri(last[i], ring[j], last[j], color);
+      }
+    }
     function mesh(rings: MeshRings, base: Vec3, up: Vec3, front: Vec3) {
       if (w <= 540) rings = previewMeshes.get(rings)!;
       const origin = project(base),
         r = project(X, true),
         n = project(up, true),
         f = project(front, true);
-      function transform(x: number, y: number, z: number): Vec3 {
-        return [x * r[0] + y * n[0] + z * f[0], x * r[1] + y * n[1] + z * f[1], x * r[2] + y * n[2] + z * f[2]];
-      }
-      let prev: number[][] | undefined;
-      for (const row of rings) {
-        const ring = row.map(({p, normal}) => {
-          const [x, y, z] = transform(...p),
-            [nx, ny, nz] = transform(...normal);
-          const key = Math.max(0, (-0.52 * nx - 0.72 * ny + 0.46 * nz) / zoom);
-          const l = 0.36 + 0.71 * key + 0.14 * Math.max(0, (nx - 0.35 * ny) / zoom);
-          const rim = 65 * (1 - Math.min(1, Math.abs(nz / zoom))) ** 3;
-          return [origin[0] + x, origin[1] + y, origin[2] + z, l, rim + 23 * key ** 9];
-        });
-        if (prev)
-          for (let i = 0; i < ring.length; i++) {
-            const j = (i + 1) % ring.length,
-              paint = row[i].color;
-            tri(prev[i], ring[i], ring[j], paint);
-            tri(prev[i], ring[j], prev[j], paint);
+      for (const [row, nodes] of rings.entries()) {
+        if (gpu) ringStart = -1;
+        for (const [i, {p, normal}] of nodes.entries()) {
+          const [a, b, c] = p,
+            [d, e, g] = normal;
+          const x = origin[0] + a * r[0] + b * n[0] + c * f[0],
+            y = origin[1] + a * r[1] + b * n[1] + c * f[1],
+            z = origin[2] + a * r[2] + b * n[2] + c * f[2],
+            nx = (d * r[0] + e * n[0] + g * f[0]) / zoom,
+            ny = (d * r[1] + e * n[1] + g * f[1]) / zoom,
+            nz = (d * r[2] + e * n[2] + g * f[2]) / zoom;
+          if (gpu) {
+            // A band takes the colour of its far row, as on the CPU.
+            const index = gpu.vertex(x, y, z, nx, ny, nz, rings[Math.max(1, row)][i].color, FINISH.clay);
+            if (ringStart < 0) ringStart = index;
+            continue;
           }
-        prev = ring;
+          const key = Math.max(0, -0.52 * nx - 0.72 * ny + 0.46 * nz);
+          const point = ring[i];
+          point[0] = x;
+          point[1] = y;
+          point[2] = z;
+          point[3] = 0.36 + 0.71 * key + 0.14 * Math.max(0, nx - 0.35 * ny);
+          point[4] = 65 * (1 - Math.min(1, Math.abs(nz))) ** 3 + 23 * key ** 9;
+        }
+        if (row) {
+          if (gpu) gpu.band(lastStart, ringStart, nodes.length);
+          else
+            for (let i = 0; i < nodes.length; i++) {
+              const j = (i + 1) % nodes.length,
+                paint = nodes[i].color;
+              tri(last[i], ring[i], ring[j], paint);
+              tri(last[i], ring[j], last[j], paint);
+            }
+        }
+        nextRing();
       }
     }
     function loft(
@@ -222,19 +258,28 @@ export const formStudio = (() => {
       )
         return;
       const metal = color === steel || color === frame,
-        matte = color === cloth || color === pad || color === rubber;
+        matte = color === cloth || color === pad || color === rubber,
+        hot = color === hotColor || color === secondHot,
+        finish = metal ? FINISH.metal : hot ? FINISH.hot : matte ? FINISH.matte : FINISH.clay;
       const N = project(n, true),
         R = project(r, true),
         F = project(f, true),
         curve = bow && project(bow, true);
-      let prev: number[][] | undefined;
-      profile.forEach(([t, rx, ry = rx], i) => {
-        const lo = profile[Math.max(i - 1, 0)],
+      for (let i = 0; i < profile.length; i++) {
+        const [t, rx, ry = rx] = profile[i],
+          lo = profile[Math.max(i - 1, 0)],
           hi = profile[Math.min(i + 1, profile.length - 1)],
           ds = L * (hi[0] - lo[0]),
           dx = hi[1] - lo[1],
-          dy = (hi[2] ?? hi[1]) - (lo[2] ?? lo[1]);
-        const ring = cs.map(([u, v]) => {
+          dy = (hi[2] ?? hi[1]) - (lo[2] ?? lo[1]),
+          z = L * t,
+          bend = curve ? 4 * t * (1 - t) : 0,
+          cx = A[0] + N[0] * z + (curve ? curve[0] * bend : 0),
+          cy = A[1] + N[1] * z + (curve ? curve[1] * bend : 0),
+          cz = A[2] + N[2] * z + (curve ? curve[2] * bend : 0);
+        if (gpu) ringStart = -1;
+        for (let k = 0; k < sides; k++) {
+          const [u, v] = cs[k];
           const x = box ? Math.sign(u) * Math.abs(u) ** 0.32 : u,
             y = box ? Math.sign(v) * Math.abs(v) ** 0.32 : v;
           const nx = (box ? x ** 5 : x) / rx,
@@ -244,32 +289,29 @@ export const formStudio = (() => {
           const lx = (R[0] * nx + F[0] * ny + N[0] * nz) / q,
             ly = (R[1] * nx + F[1] * ny + N[1] * nz) / q,
             lz = (R[2] * nx + F[2] * ny + N[2] * nz) / q;
+          const across = rx * x,
+            deep = ry * y,
+            px = cx + R[0] * across + F[0] * deep,
+            py = cy + R[1] * across + F[1] * deep,
+            pz = cz + R[2] * across + F[2] * deep;
+          if (gpu) {
+            const index = gpu.vertex(px, py, pz, lx, ly, lz, color, finish);
+            if (ringStart < 0) ringStart = index;
+            continue;
+          }
           // Diffuse clay under a high left key, with a cool edge light.
           const key = -0.48 * lx - 0.72 * ly + 0.5 * lz,
             edge = 1 - Math.min(1, Math.abs(lz));
-          const lit = (color === hotColor ? 0.82 : matte ? 0.61 : 0.69) + 0.34 * Math.tanh(1.8 * key);
-          const spec = (metal ? 65 : 14) * edge ** 3 + (metal ? 60 * Math.max(0, 1 - 6 * Math.abs(lz - 0.78)) : 0);
-          const z = L * t,
-            r = rx * x,
-            f = ry * y;
-          const p = [
-            A[0] + N[0] * z + R[0] * r + F[0] * f,
-            A[1] + N[1] * z + R[1] * r + F[1] * f,
-            A[2] + N[2] * z + R[2] * r + F[2] * f,
-            lit,
-            spec,
-          ];
-          if (curve) for (let k = 0; k < 3; k++) p[k] += curve[k] * 4 * t * (1 - t);
-          return p;
-        });
-        if (prev)
-          for (let k = 0; k < sides; k++) {
-            const j = (k + 1) % sides;
-            tri(prev[k], ring[k], ring[j], color);
-            tri(prev[k], ring[j], prev[j], color);
-          }
-        prev = ring;
-      });
+          const point = ring[k];
+          point[0] = px;
+          point[1] = py;
+          point[2] = pz;
+          point[3] = (hot ? 0.82 : matte ? 0.61 : 0.69) + 0.34 * Math.tanh(1.8 * key);
+          point[4] = (metal ? 65 : 14) * edge ** 3 + (metal ? 60 * Math.max(0, 1 - 6 * Math.abs(lz - 0.78)) : 0);
+        }
+        if (i) joinRings(sides, color);
+        nextRing();
+      }
     }
     function tube(a: Vec3, b: Vec3, x: number, color: number, y = x, axis = X, box = false) {
       const e = Math.min(0.2, (Math.min(x, y) * 0.26) / (len(sub(a, b)) || 1));
@@ -304,7 +346,7 @@ export const formStudio = (() => {
       );
     }
     function finish() {
-      if (gpu) return gpu.finish(ctx);
+      if (gpu) return gpu.finish(ctx, zoom * 0.72, effort);
       if (w <= 400) {
         ctx.putImageData(img, 0, 0);
         return;
@@ -339,9 +381,11 @@ export const formStudio = (() => {
     }
     function clear(projection: Projection, scale: number, u: number) {
       hotColor = accent(u);
+      effort = u;
       project = projection;
       zoom = scale;
-      gpu = w >= 560 && studioGPU();
+      // Each size class has its own surface, so a frame never waits on another's resize.
+      gpu = studioGPU(closeUp ? 1 : w >= 560 ? 0 : 2);
       if (gpu) return gpu.start(w, h);
       if (!img) {
         img = ctx.createImageData(w, h);
@@ -509,12 +553,12 @@ export const formStudio = (() => {
         p(0.4, 26, 8.5),
         at(S, F, 4.5),
         5.4,
-        delt === 'front' && muscle === 'chestU' ? 0xffd08c : zone('chestU'),
+        delt === 'front' && muscle === 'chestU' ? secondHot : zone('chestU'),
         muscle === 'chestU' ? 6 : 3.7,
         U,
       );
       oval(p(5, 1, -5), p(15, 28, -4), 7, zone('lats', skin), 6.5);
-      oval(p(3, 10, -7), at(S, F, -4), 7.4, delt === 'rear' && muscle === 'back' ? 0xffd08c : zone('back'), 5.4);
+      oval(p(3, 10, -7), at(S, F, -4), 7.4, delt === 'rear' && muscle === 'back' ? secondHot : zone('back'), 5.4);
       oval(at(C, U, 7), at(S, F, -2), 5.4, zone('traps'), 5.8);
       oval(p(1, 6, -8), p(5, 35, -5), 4.7, zone('traps', skin), 4);
       for (let i = 0; i < 3; i++) {

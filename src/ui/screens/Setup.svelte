@@ -1,13 +1,15 @@
 <script lang="ts">
   import {goTo} from '../../app/navigation.ts';
   import {EQALL} from '../../model/data.ts';
-  import {gyms} from '../../model/store.svelte.ts';
+  import {gyms, store} from '../../model/store.svelte.ts';
   import {account, webAuth} from '../../services/cloud.svelte.ts';
   import Icon from '../Icon.svelte';
   import {reveal} from '../motion.ts';
+  import OnboardingSteps from '../parts/OnboardingSteps.svelte';
   import {openGymSheet} from '../sheets/gym.ts';
 </script>
 
+{#if store.cfg.onboarding}<OnboardingSteps current={1} />{/if}
 <div class="heading"><h1>Gym setup</h1></div>
 <p class="note">Tap a gym to name it and check its equipment. New gyms start with everything selected.</p>
 <section>

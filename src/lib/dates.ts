@@ -33,5 +33,7 @@ export const nice = (s: DateKey) => {
   const d = pd(s);
   return WEEKDAYS[d.getDay()] + ', ' + d.toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
 };
+/** "Sat 19" */
+export const weekdayAndDayOfMonth = (s: DateKey) => WEEKDAYS[dow(s)] + ' ' + pd(s).getDate();
 export const shortDate = (s: DateKey) => pd(s).toLocaleDateString('en-US', {month: 'short', day: 'numeric'});
 export const timeLabel = (seconds: number) => Math.floor(seconds / 60) + ':' + pad(seconds % 60);

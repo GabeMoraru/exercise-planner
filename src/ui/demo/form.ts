@@ -1,5 +1,5 @@
 import {EX} from '../../model/data.ts';
-import {reducedMotion} from '../../lib/motion.ts';
+import {animate, reducedMotion} from '../../lib/motion.ts';
 import {iconSvg} from '../icons.ts';
 import {studioGPU} from './gpu.ts';
 import {formStudio, type AthleteModel, type Limb, type Vec3} from './studio.ts';
@@ -661,14 +661,26 @@ function camera(canvas: HTMLCanvasElement, key: string, hand = false) {
     h = canvas.height,
     px = w / 400,
     ctx = canvas.getContext('2d')!,
-    g = renderer(ctx, w, h),
+    g = renderer(ctx, w, h, hand),
     steps = w < 320 ? 8 : 32,
     samples = Array.from({length: steps + 1}, (_, i) => pose(key, i / steps)),
     swapped = key === 'dbcurl' && samples.map((_, i) => pose(key, i / (samples.length - 1), true).G),
     start = samples[0],
-    end = samples.at(-1)!;
+    end = samples.at(-1)!,
+    // The floor: the lowest gear or sole over the whole rep, so the contact shadow never moves vertically.
+    floor = Math.min(
+      ...samples.flatMap((m) => m.limbs.map((l) => l.A[1] - 9)),
+      ...start.gear.flatMap(([a, b, r]) => [a[1] - r, b[1] - r]),
+    );
   let inset: [HTMLCanvasElement, Draw] | undefined;
-  return function projectView([yaw, pitch]: Angle, alt = false, guides = false, detail = true): Draw {
+  // fixedZoom keeps the scale steady while the camera moves (the Welcome sway); the returned draw reports its zoom.
+  return function projectView(
+    [yaw, pitch]: Angle,
+    alt = false,
+    guides = false,
+    detail = true,
+    fixedZoom?: number,
+  ): Draw & {zoom: number} {
     const right = arc(X, Z, -yaw),
       toward = arc(arc(Z, X, yaw), Y, pitch),
       vertical = cross(toward, right),
@@ -711,7 +723,7 @@ function camera(canvas: HTMLCanvasElement, key: string, hand = false) {
       [x0, x1] = span(0),
       [y0, y1] = span(1),
       margin = hand ? 3 : w < 320 && !guides ? 13 : move === 'calf' || move === 'wrist' ? 10 : 17,
-      zoom = Math.min((w - 20 * px) / (x1 - x0 + margin * 2), (h - 10 * px) / (y1 - y0 + margin * 2)),
+      zoom = fixedZoom ?? Math.min((w - 20 * px) / (x1 - x0 + margin * 2), (h - 10 * px) / (y1 - y0 + margin * 2)),
       project3 = (p: ArrayLike<number>, dir = false): Vec3 => {
         const [x, y, z] = project(p);
         return dir
@@ -856,6 +868,34 @@ function camera(canvas: HTMLCanvasElement, key: string, hand = false) {
       ring(pivot, 1.6, mint, mint);
       ctx.restore();
     }
+    // Ground the figure: a soft contact shadow on the floor under the body, then fade the
+    // bottom edge so a cropped body or machine never ends in a hard line.
+    const fade = ctx.createLinearGradient(0, h * 0.88, 0, h);
+    fade.addColorStop(0, '#0000');
+    fade.addColorStop(1, '#000');
+    function ground(m: Pose) {
+      const feet = m.limbs.map((l) => l.A),
+        center: Vec3 = [(m.H[0] + feet[0][0] + feet[1][0]) / 3, floor, (m.H[2] + feet[0][2] + feet[1][2]) / 3],
+        [x, y] = project3(center),
+        across = project3(X, true),
+        deep = project3(Z, true);
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-over';
+      // A floor seen edge-on still keeps a thin shadow.
+      const lift = Math.sign(deep[1] || 1) * Math.max(Math.abs(deep[1]) * 40, zoom * 5);
+      ctx.setTransform(across[0] * 50, across[1] * 50, deep[0] * 40, lift, x, y);
+      const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      shadow.addColorStop(0, '#05040ca6');
+      shadow.addColorStop(0.45, '#05040c52');
+      shadow.addColorStop(1, '#05040c00');
+      ctx.fillStyle = shadow;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = fade;
+      ctx.fillRect(0, h * 0.88, w, h * 0.12);
+      ctx.restore();
+    }
     // A close-up of the working hand shows the grip: thumb direction and back of the hand.
     const grip = guides && detail && !hand && !lower && !['neck', 'crunch'].includes(move) && key !== 'latM';
     const gripName = key === 'dbcurl' ? 'Rotate up' : gripNames[d.grip ?? ''] || 'Overhand';
@@ -889,7 +929,7 @@ function camera(canvas: HTMLCanvasElement, key: string, hand = false) {
       c.width = c.height = Math.round(w * 0.234);
       inset = [c, camera(c, key, true)(d.gripView || [0, 12])];
     }
-    return (u: number, swap = false, m: Pose = pose(key, u, swap)) => {
+    const drawFrame = (u: number, swap = false, m: Pose = pose(key, u, swap)) => {
       if (hand) ctr = project(m.G);
       m.effort = u;
       m.reference = samples[steps / 2].limbs;
@@ -897,6 +937,7 @@ function camera(canvas: HTMLCanvasElement, key: string, hand = false) {
       athlete(m, g, hand);
       for (const item of m.gear) if (!hand || !item[6]) g.tube(...item);
       g.finish();
+      if (!hand) ground(m);
       if (grip) {
         const [c, draw] = inset!,
           sz = c.width,
@@ -925,6 +966,7 @@ function camera(canvas: HTMLCanvasElement, key: string, hand = false) {
       }
       if (guides) overlay(m, swap, u);
     };
+    return Object.assign(drawFrame, {zoom});
   };
 }
 const names: Record<Joint, string> = {
@@ -951,7 +993,19 @@ function cadence(key: string) {
     const x = time < lift ? time / lift : Math.max(0, Math.min(1, 1 - (time - lift - hold) / lower));
     return x * x * x * (10 + x * (-15 + 6 * x));
   }
-  return {period, phase};
+  return {period, phase, lift, hold, lower, tempo: [e, p, c, q]};
+}
+type Phase = 'lift' | 'hold' | 'lower' | 'pause';
+/** The rep's phases in loop order: [phase, seconds in the demo loop, label]. Short holds and pauses go unlabelled. */
+function phasesOf(key: string): [Phase, number, string][] {
+  const {period, lift, hold, lower, tempo} = cadence(key),
+    [e, p, c, q] = tempo;
+  return [
+    ['lift', lift, c ? `Lift ${c}s` : 'Lift fast'],
+    ['hold', hold, q ? `Squeeze ${q}s` : ''],
+    ['lower', lower, `Lower ${e}s`],
+    ['pause', period - lift - hold - lower, p ? `Stretch ${p}s` : ''],
+  ];
 }
 const second = (d: DemoSpec): Angle => d.alt || (d.view[0] < 45 || d.view[0] > 145 ? [72, 10] : [19, 18]);
 
@@ -978,6 +1032,7 @@ export function demoLabels(key: string) {
     other,
     axis: names[d.axis] + ' axis',
     path: names[d.path] + ' path',
+    phases: phasesOf(key),
     canvas: `${n}. ${d.stop}.${d.cable ? ' ' + d.cable + ' pulley.' : ''} Drag or use arrow keys to rotate. Home resets.`,
   };
 }
@@ -1005,9 +1060,27 @@ export function mountDemo(el: HTMLElement): () => void {
   const main = el.querySelector('.dmMain')!,
     view = el.querySelector('.dmView')!,
     guides = el.querySelector('.dmGuides')!,
-    {period, phase} = cadence(key);
+    {period, phase} = cadence(key),
+    phases = phasesOf(key);
   const playback = el.querySelector<HTMLButtonElement>('.playback')!,
-    cycle = el.querySelector<HTMLElement>('.repCycle i')!;
+    fills = [...el.querySelectorAll<HTMLElement>('.repCycle i')],
+    tempo = el.querySelector<HTMLElement>('.repTempo'),
+    shownFill: number[] = [];
+  // The rep bar is a timeline: each phase's segment fills in turn and its label lights up.
+  function showTempo() {
+    let start = 0,
+      current: Phase | '' = '';
+    for (const [i, [id, seconds]] of phases.entries()) {
+      const fill = Math.max(0, Math.min(1, (time - start) / seconds));
+      if (fill > 0 && fill < 1) current = id;
+      start += seconds;
+      if (fills[i] && shownFill[i] !== fill) fills[i].style.transform = `scaleX(${(shownFill[i] = fill)})`;
+    }
+    if (tempo && (tempo.dataset.phase ?? '') !== current) {
+      if (current) tempo.dataset.phase = current;
+      else delete tempo.dataset.phase;
+    }
+  }
   let playing = !reducedMotion.matches;
   function setPlayback(on: boolean) {
     playing = on;
@@ -1015,23 +1088,36 @@ export function mountDemo(el: HTMLElement): () => void {
     playback.setAttribute('aria-label', on ? 'Pause demonstration' : 'Play demonstration');
   }
   setPlayback(playing);
-  playback.onclick = () => setPlayback(!playing);
+  playback.onclick = () => {
+    setPlayback(!playing);
+    wake();
+  };
   let time = 0,
     swap = false,
     show = true,
     frame = 0,
+    running = false,
     last = performance.now(),
     draw: Draw | undefined,
     prev: number | null | undefined,
     visible = true,
-    disposed = false;
+    disposed = false,
+    // Average draw cost (ms): cheap frames run at the display rate, costly ones at 30 fps.
+    frameCost = 0,
+    interval = 0;
   let angle: Angle = d.view,
     preset = 0,
-    drag: {id: number; x: number; y: number; angle: Angle; scale: number} | null = null,
+    drag: {id: number; x: number; y: number; angle: Angle; scale: number; moved: boolean; at: number} | null = null,
     flight: {from: Angle; to: Angle; at: number} | null = null,
+    // Orbit velocity in degrees per ms, coasting after a flick.
+    velocity: Angle = [0, 0],
+    coast: Angle | null = null,
+    lastTap = 0,
+    hinted = false,
     dirty = true;
   const observer = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
+    wake();
   });
   observer.observe(canvas);
   const sizing = new ResizeObserver(([entry]) => {
@@ -1039,7 +1125,7 @@ export function mountDemo(el: HTMLElement): () => void {
     const width = pixelWidth(entry.contentRect.width, entry.devicePixelContentBoxSize?.[0]?.inlineSize);
     if (canvas.width !== width) {
       scene = resize(width);
-      dirty = true;
+      redraw();
     }
   });
   try {
@@ -1049,10 +1135,10 @@ export function mountDemo(el: HTMLElement): () => void {
   }
   function paint() {
     const x = phase(time);
-    if (x !== prev) cycle.style.transform = `scaleX(${x})`;
+    showTempo();
     if (dirty) {
       const alt = preset === 1 && !flight;
-      draw = scene(angle, alt, show, !flight && preset !== -1);
+      draw = scene(angle, alt, show, !flight && !coast && preset !== -1);
       el.querySelector('.dmPath')!.textContent = names[alt && d.alt && d.move === 'press' ? 'E' : d.path] + ' path';
       dirty = false;
       prev = null;
@@ -1061,10 +1147,12 @@ export function mountDemo(el: HTMLElement): () => void {
       const begin = performance.now();
       draw!(x, swap);
       prev = x;
+      const cost = performance.now() - begin;
+      frameCost = frameCost * 0.9 + cost * 0.1;
+      interval = frameCost > 11 ? 30 : frameCost < 7 ? 0 : interval;
       // A few sustained slow draws justify reducing pixel cost for this demo.
       // Preserve the mesh, cue coordinates and rep clock at every resolution.
       if (canvas.width > 540 && !studioGPU()) {
-        const cost = performance.now() - begin;
         slowFrames = Math.max(0, slowFrames + (cost > 38 ? 1 : -1));
         if (slowFrames >= 4) {
           limited = true;
@@ -1075,12 +1163,28 @@ export function mountDemo(el: HTMLElement): () => void {
       }
     }
   }
+  // The loop sleeps when nothing moves (paused, hidden or settled) and wakes on any change.
+  function wake() {
+    if (running || disposed) return;
+    running = true;
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
+  }
+  function redraw() {
+    dirty = true;
+    wake();
+  }
   function tick(now: number) {
     if (!el.isConnected) {
       dispose();
       return;
     }
-    if (visible && (now - last >= 30 || dirty || flight)) {
+    if (!visible || !(playing || flight || coast || dirty)) {
+      running = false;
+      return;
+    }
+    if (now - last >= interval || dirty || flight || coast) {
+      const elapsed = Math.max(0, Math.min(200, now - last));
       if (flight) {
         const {from, to, at} = flight,
           t = Math.min(1, Math.max(0, (now - at) / 440));
@@ -1088,7 +1192,14 @@ export function mountDemo(el: HTMLElement): () => void {
         dirty = true;
         if (t === 1) flight = null;
       }
-      if (playing) time += Math.max(0, Math.min(200, now - last)) / 1000;
+      if (coast) {
+        const step = Math.min(48, elapsed),
+          decay = 0.9 ** (step / 16);
+        rotate(angle[0] + coast[0] * step, angle[1] + coast[1] * step);
+        coast = [coast[0] * decay, angle[1] <= -89 || angle[1] >= 90 ? 0 : coast[1] * decay];
+        if (Math.hypot(...coast) < 0.004) coast = null;
+      }
+      if (playing) time += elapsed / 1000;
       if (time >= period) {
         time -= period;
         if (key === 'dbcurl') {
@@ -1103,7 +1214,7 @@ export function mountDemo(el: HTMLElement): () => void {
   }
   function select(id: number) {
     preset = id;
-    dirty = true;
+    redraw();
     main.setAttribute('aria-pressed', String(id === 0));
     view.setAttribute('aria-pressed', String(id === 1));
   }
@@ -1113,6 +1224,7 @@ export function mountDemo(el: HTMLElement): () => void {
     const to: Angle = [yaw + 360 * Math.round((angle[0] - yaw) / 360), pitch];
     select(id);
     flight = null;
+    coast = null;
     if (reducedMotion.matches) angle = to;
     else flight = {from: angle, to, at: performance.now()};
   }
@@ -1120,21 +1232,66 @@ export function mountDemo(el: HTMLElement): () => void {
     flight = null;
     angle = [yaw, Math.max(-89, Math.min(90, pitch))];
     if (preset !== -1) select(-1);
-    dirty = true;
+    redraw();
+  }
+  // Once someone has rotated the model, the "Drag to rotate" hint steps back.
+  function quietHint() {
+    if (hinted) return;
+    hinted = true;
+    for (const part of el.querySelectorAll<HTMLElement>('.dmOrbit > svg, .dmOrbit > span')) {
+      part.style.opacity = '0.4';
+      animate(part, [{opacity: 1}, {opacity: 0.4}], 420);
+    }
   }
   canvas.onpointerdown = (ev) => {
     if (!ev.isPrimary || ev.button !== 0) return;
     canvas.setPointerCapture(ev.pointerId);
-    drag = {id: ev.pointerId, x: ev.clientX, y: ev.clientY, angle, scale: 260 / canvas.clientWidth};
+    coast = null;
+    velocity = [0, 0];
+    drag = {
+      id: ev.pointerId,
+      x: ev.clientX,
+      y: ev.clientY,
+      angle,
+      scale: 260 / canvas.clientWidth,
+      moved: false,
+      at: ev.timeStamp,
+    };
   };
   canvas.onpointermove = (ev) => {
     if (!drag || ev.pointerId !== drag.id) return;
     const x = ev.clientX - drag.x,
       y = ev.clientY - drag.y;
     if (Math.hypot(x, y) < 3 && preset !== -1) return;
-    rotate(drag.angle[0] - x * drag.scale, drag.angle[1] + y * drag.scale);
+    const target: Angle = [drag.angle[0] - x * drag.scale, drag.angle[1] + y * drag.scale],
+      dt = ev.timeStamp - drag.at;
+    if (dt > 0) {
+      const now: Angle = [(target[0] - angle[0]) / dt, (target[1] - angle[1]) / dt];
+      velocity = [velocity[0] * 0.3 + now[0] * 0.7, velocity[1] * 0.3 + now[1] * 0.7];
+    }
+    drag.at = ev.timeStamp;
+    drag.moved = true;
+    rotate(...target);
+    quietHint();
   };
-  canvas.onlostpointercapture = () => {
+  canvas.onpointerup = (ev) => {
+    if (!drag || ev.pointerId !== drag.id) return;
+    const {moved, at} = drag;
+    drag = null;
+    if (moved) {
+      // A flick coasts; a drag that stopped before release stays put.
+      if (!reducedMotion.matches && ev.timeStamp - at < 70 && Math.hypot(...velocity) > 0.02) {
+        coast = velocity;
+        wake();
+      }
+      lastTap = 0;
+    } else if (ev.timeStamp - lastTap < 320) {
+      // Double tap: back to the main camera.
+      lastTap = 0;
+      snap(0);
+    } else lastTap = ev.timeStamp;
+  };
+  canvas.onpointercancel = canvas.onlostpointercapture = () => {
     drag = null;
   };
   const keySteps: Record<string, Angle> = {
@@ -1155,7 +1312,7 @@ export function mountDemo(el: HTMLElement): () => void {
   guides.addEventListener('click', () => {
     guides.setAttribute('aria-pressed', String((show = !show)));
     el.classList.toggle('clean', !show);
-    dirty = true;
+    redraw();
   });
   function dispose() {
     if (disposed) return;
@@ -1165,68 +1322,179 @@ export function mountDemo(el: HTMLElement): () => void {
     sizing.disconnect();
   }
   paint();
-  frame = requestAnimationFrame(tick);
+  wake();
   return dispose;
 }
 
-/* Thumbnails render once they scroll into view and loop while on screen
-   (mobile first: no hover). Off-screen rows stop their loop. */
+/* Thumbnails render once they scroll into view (mobile first: no hover). One shared loop
+   animates the live previews and the few list thumbnails nearest the middle of the screen;
+   the rest hold a mid-rep frame. Off-screen thumbnails stop. */
 interface PreviewState {
   key: string;
   seen: boolean;
-  frame: number | null;
   started: boolean;
-  run?: () => void;
+  live: boolean;
+  /** holds a frame: drawn here or copied from the exercise's previous thumbnail */
+  filled: boolean;
+  rep: ReturnType<typeof cadence>;
+  draw?: Draw;
+  /** seconds into the rep loop */
+  elapsed: number;
+  last: number;
+  shown?: number;
+  cost: number;
+  /** the Welcome preview's slow camera sway: a camera with one zoom for the whole arc */
+  sway?: {view: ReturnType<typeof camera>; zoom: number; seconds: number; amount: number; yaw: number};
 }
+const SWAY_DEGREES = 14,
+  SWAY_SECONDS = 9;
 const previewState = new WeakMap<HTMLCanvasElement, PreviewState>();
 // the last thumbnail drawn per exercise, copied into a redrawn row's new canvas so it never shows blank
 const lastThumb = new Map<string, HTMLCanvasElement>();
 let previewObserver: IntersectionObserver | undefined;
+const drawn = new Set<HTMLCanvasElement>(),
+  moving = new Set<HTMLCanvasElement>(),
+  MOVING_THUMBS = 3;
+let previewFrame = 0,
+  rankedAt = 0;
+// Size the bitmap to the element's physical pixels, capped so a large live preview stays cheap.
+function fitPreview(canvas: HTMLCanvasElement) {
+  const cssWidth = canvas.clientWidth,
+    cssHeight = canvas.clientHeight;
+  if (!cssWidth || !cssHeight) return;
+  const density = Math.min(devicePixelRatio || 1, 3),
+    // only a preview past the CPU cap asks for the large GPU surface (it draws there anyway): thumbnails never create it
+    cap = cssWidth * density > 640 && studioGPU() ? 1080 : 640,
+    scale = Math.min(density, cap / cssWidth),
+    width = Math.round(cssWidth * scale),
+    height = Math.round(cssHeight * scale);
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+}
+// The list thumbnails nearest the middle of the screen keep moving.
+function rankPreviews() {
+  moving.clear();
+  const middle = innerHeight / 2,
+    ranked = [...drawn]
+      .filter((canvas) => !previewState.get(canvas)?.live)
+      .map((canvas) => {
+        const box = canvas.getBoundingClientRect();
+        return [Math.abs(box.top + box.height / 2 - middle), canvas] as const;
+      })
+      .sort((a, b) => a[0] - b[0]);
+  for (const [, canvas] of ranked.slice(0, MOVING_THUMBS)) moving.add(canvas);
+}
+function previewTick(now: number) {
+  previewFrame = 0;
+  if (reducedMotion.matches) return;
+  if (now - rankedAt > 400) {
+    rankedAt = now;
+    rankPreviews();
+  }
+  const panel = document.getElementById('panel') as HTMLDialogElement | null;
+  for (const canvas of drawn) {
+    const state = previewState.get(canvas);
+    if (!state?.draw || !canvas.isConnected || !state.seen) {
+      drawn.delete(canvas);
+      continue;
+    }
+    const held =
+      canvas.closest('button')?.hasAttribute('data-paused') ||
+      (panel && panel.open !== panel.contains(canvas)) ||
+      !(state.live || moving.has(canvas));
+    // live previews run at the display rate while they stay cheap; list thumbnails at 15 fps
+    const step = state.live ? (state.cost > 9 ? 30 : 0) : 62;
+    if (held) state.last = now;
+    else if (now - state.last >= step) {
+      const dt = Math.min(150, now - state.last) / 1000;
+      state.elapsed += dt;
+      state.last = now;
+      const {period, phase, lift, hold} = state.rep,
+        t = state.elapsed,
+        x = phase(t % period);
+      let turned = false;
+      if (state.sway) {
+        const sway = state.sway,
+          // the camera drifts back toward the main angle while the rep holds at the top
+          holding = t % period > lift && t % period < lift + hold;
+        sway.seconds += dt;
+        sway.amount += ((holding ? 0.4 : 1) - sway.amount) * Math.min(1, dt * 2.5);
+        const yaw = SWAY_DEGREES * sway.amount * Math.sin((2 * Math.PI * sway.seconds) / SWAY_SECONDS);
+        if (Math.abs(yaw - sway.yaw) > 0.04) {
+          const [base, pitch] = specs[state.key].view;
+          state.draw = sway.view([base + yaw, pitch], false, false, true, sway.zoom);
+          sway.yaw = yaw;
+          turned = true;
+        }
+      }
+      if (x !== state.shown || turned) {
+        const begin = performance.now();
+        state.draw(x, state.key === 'dbcurl' && Math.floor(t / period) % 2 === 1);
+        state.cost = state.cost * 0.9 + (performance.now() - begin) * 0.1;
+        state.shown = x;
+      }
+    }
+  }
+  if (drawn.size) previewFrame = requestAnimationFrame(previewTick);
+}
+function runPreviews() {
+  if (!previewFrame && drawn.size && !reducedMotion.matches) previewFrame = requestAnimationFrame(previewTick);
+}
 function startPreview(canvas: HTMLCanvasElement, state: PreviewState) {
   state.started = true;
-  const {key} = state,
-    btn = canvas.closest('button'),
-    panel = document.getElementById('panel') as HTMLDialogElement | null;
   function renderPreview() {
     if (!canvas.isConnected || previewState.get(canvas) !== state) return;
-    const draw = camera(canvas, key)(specs[key].view);
-    draw(0.7);
-    if (reducedMotion.matches) return;
-    const {period, phase} = cadence(key);
-    let last = 0,
-      prev: number | undefined,
-      elapsed = 0;
-    function tick(now: number) {
-      if (reducedMotion.matches || !canvas.isConnected || !state.seen || previewState.get(canvas) !== state) {
-        state.frame = null;
-        return;
-      }
-      if (btn?.hasAttribute('data-paused') || (panel && panel.open !== panel.contains(canvas))) last = now;
-      else if (now - last > 50) {
-        elapsed += Math.min(150, now - last) / 1000;
-        const t = elapsed,
-          x = phase(t % period);
-        if (x !== prev) draw(x, key === 'dbcurl' && Math.floor(t / period) % 2 === 1);
-        prev = x;
-        last = now;
-      }
-      state.frame = requestAnimationFrame(tick);
-    }
-    state.run = () => {
-      if (!state.frame && state.seen) state.frame = requestAnimationFrame(tick);
-    };
-    state.run();
+    const view = camera(canvas, state.key),
+      [yaw, pitch] = specs[state.key].view;
+    state.draw = view([yaw, pitch]);
+    if (canvas.hasAttribute('data-sway') && !reducedMotion.matches)
+      // one zoom that fits the whole arc, so the framing never pumps as the camera turns
+      state.sway = {
+        view,
+        zoom: Math.min(...[-1, 0, 1].map((side) => view([yaw + side * SWAY_DEGREES, pitch]).zoom)),
+        seconds: 0,
+        amount: 1,
+        yaw: NaN,
+      };
+    state.draw(0.7);
+    // a thumbnail that appears from nothing fades in instead of popping
+    if (!state.filled && !state.live)
+      animate(
+        canvas,
+        [
+          {opacity: 0, transform: 'scale(.96)'},
+          {opacity: 1, transform: 'none'},
+        ],
+        260,
+      );
+    // start the loop where the still frame is (0.7 of the lift), so the first frames do not jump
+    state.elapsed = 0.61 * state.rep.lift;
+    state.last = performance.now();
+    state.shown = 0.7;
+    drawn.add(canvas);
+    rankedAt = 0;
+    runPreviews();
   }
-  if ('requestIdleCallback' in window && !canvas.hasAttribute('data-live'))
-    requestIdleCallback(renderPreview, {timeout: 180});
+  if ('requestIdleCallback' in window && !state.live) requestIdleCallback(renderPreview, {timeout: 180});
   else renderPreview();
 }
 function watchPreview(canvas: HTMLCanvasElement, key: string) {
-  const old = lastThumb.get(key);
-  if (old && old !== canvas && old.width === canvas.width && old.height === canvas.height)
-    canvas.getContext('2d')!.drawImage(old, 0, 0);
+  fitPreview(canvas);
+  const old = lastThumb.get(key),
+    filled = !!old && old !== canvas && old.width === canvas.width && old.height === canvas.height;
+  if (filled) canvas.getContext('2d')!.drawImage(old, 0, 0);
   lastThumb.set(key, canvas);
-  const state: PreviewState = {key, seen: false, frame: null, started: false};
+  const state: PreviewState = {
+    key,
+    seen: false,
+    started: false,
+    live: canvas.hasAttribute('data-live'),
+    filled,
+    rep: cadence(key),
+    elapsed: 0,
+    last: 0,
+    cost: 0,
+  };
   previewState.set(canvas, state);
   previewObserver ??= new IntersectionObserver((entries) => {
     for (const {target, isIntersecting} of entries) {
@@ -1235,8 +1503,11 @@ function watchPreview(canvas: HTMLCanvasElement, key: string) {
       if (!state) continue;
       state.seen = isIntersecting;
       if (!isIntersecting) continue;
-      if (state.run) state.run();
-      else if (!state.started) startPreview(canvas, state);
+      if (state.draw) {
+        drawn.add(canvas);
+        rankedAt = 0;
+        runPreviews();
+      } else if (!state.started) startPreview(canvas, state);
     }
   });
   // re-observing delivers a fresh entry, so a swapped key starts drawing at once
@@ -1244,8 +1515,8 @@ function watchPreview(canvas: HTMLCanvasElement, key: string) {
   previewObserver.observe(canvas);
 }
 function stopPreview(canvas: HTMLCanvasElement) {
-  const state = previewState.get(canvas);
-  if (state?.frame) cancelAnimationFrame(state.frame);
+  drawn.delete(canvas);
+  moving.delete(canvas);
   previewState.delete(canvas);
 }
 /** Svelte action: draws and loops an exercise thumbnail on a canvas while it is on screen. */

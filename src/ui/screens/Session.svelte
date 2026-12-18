@@ -267,12 +267,7 @@
         <button class="primary" id="log" onclick={log}><Icon name="check" />{done ? 'Update set' : 'Log set'}</button>
       </div>
     </div>
-    <HistBox
-      history={exHistory(key)
-        .filter((x) => x.sid !== s.id)
-        .slice()
-        .reverse()}
-    />
+    <HistBox history={exHistory(key, s.id).slice().reverse()} />
     <SetupRow station={key} onclick={() => openMachineSetup(key)} />
     {#if DEMO[ex]}
       <button class="text cueLine" id="form" onclick={() => demoSheet(ex)}>

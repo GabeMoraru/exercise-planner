@@ -6,14 +6,19 @@ import {autoTpl, exAt, primaryExercise} from './select.svelte.ts';
 import {doneList, store} from './store.svelte.ts';
 import type {Block, DateKey, MuscleGroup, PlannedSession, Session, Slot, Templates} from './types.ts';
 
-// auto plan: focus rotates each mesocycle; 12 micros = easy week + 10 + deload. A block's tpl freezes on its first session.
+// auto plan: each block has an upper and a lower focus, primary (f1) and secondary (f2). Muscles without focus in one
+// block get it in the next, so over three blocks each is primary once. Accessory muscles are never a focus.
+// 10 micros = easy week + 9 build weeks; the dead week between blocks is the deload. A block's tpl freezes on its first session.
 const ROTATION: {f1: MuscleGroup[]; f2: MuscleGroup[]}[] = [
-  {f1: ['chest', 'back'], f2: ['delts', 'triceps']},
-  {f1: ['quads', 'hams'], f2: ['calves', 'biceps']},
-  {f1: ['delts', 'biceps', 'triceps'], f2: ['traps', 'chest']},
+  {f1: ['chest', 'back', 'quads'], f2: ['delts', 'triceps', 'hams']},
+  {f1: ['delts', 'traps', 'hams'], f2: ['chest', 'biceps', 'calves']},
+  {f1: ['triceps', 'biceps', 'calves'], f2: ['back', 'traps', 'quads']},
 ];
+const ACCESSORY: MuscleGroup[] = ['adductors', 'abs', 'forearms', 'neck'];
+// free-weight compounds stop at 0-1 RIR: failure there costs too much fatigue. Machines and isolations may reach 0.
+const FREE_WEIGHT = ['bar', 'db', 'smith'];
 const AHEAD = 3,
-  LEN = 12;
+  LEN = 10;
 
 function computeBlocks(): Block[] {
   const legacy = store.cfg.legacy;
@@ -30,7 +35,6 @@ function computeBlocks(): Block[] {
       name: 'Mesocycle ' + ((legacy ? 5 : 1) + k),
       gen: 1,
       len: LEN,
-      deload: true,
       f1: r.f1,
       f2: r.f2,
       start,
@@ -65,34 +69,31 @@ export const blockEnd = (b: Block) => b.start + (b.len - b.startMicro + 1) * 4 -
 export interface Phase {
   /** easy first week */
   acc?: 1;
-  /** deload week */
-  del?: 1;
   /** progress through the build weeks, 0..1 */
   p?: number;
-  last?: boolean;
 }
 export function phase(b: Block, m: number): Phase {
-  const T = b.len - (b.deload ? 1 : 0);
   if (m <= 1) return {acc: 1};
-  if (b.deload && m >= b.len) return {del: 1};
-  return {p: T > 2 ? (m - 2) / (T - 2) : 1, last: m >= T};
+  return {p: b.len > 2 ? Math.min(1, (m - 2) / (b.len - 2)) : 1};
 }
-function setsAndRir(b: Block, m: number, sl: Slot) {
+function setsAndRir(b: Block, m: number, ex: string, extra = 0) {
   const ph = phase(b, m),
-    pr = sl.pri || 0,
-    p = ph.p ?? 0;
-  let n = pr ? 2 : 1;
-  if (ph.acc || ph.del) n = 1;
-  else if ((pr === 1 && p >= 0.4) || (pr === 2 && p >= 0.75)) n = Math.min(3, n + 1);
+    p = ph.p ?? 0,
+    e = EX[ex],
+    focus = b.f1?.includes(e.g) ? 1 : b.f2?.includes(e.g) ? 2 : 0;
+  // an exercise does 1 or 2 sets a day: primary focus gets 2 from the first build week, secondary from 40% of the
+  // block, the rest for its last quarter; accessories stay at 1
+  const n =
+    ph.acc || ACCESSORY.includes(e.g)
+      ? 1
+      : Math.min(2, extra + (focus === 1 || (focus === 2 && p >= 0.4) || p >= 0.75 ? 2 : 1));
+  const capped = e.c && FREE_WEIGHT.includes(e.eq);
   const rir = [...Array(n)].map((_, k) => {
-    if (ph.acc || ph.del) return 2;
+    if (ph.acc) return 2;
     const top = 1 + Math.round(p * 3);
     let v = LADDER[Math.max(0, top - Math.min(1, n - 1 - k))];
     if (k === 0 && n > 1) v = Math.max(v, 1);
-    const compound = sl.ex && EX[primaryExercise(sl)]?.c; // compounds stop at 0-1: failure there costs too much fatigue
-    if (k === n - 1 && pr === 1 && ph.last && !compound) v = -1;
-    if (compound) v = Math.max(v, 0.5);
-    return v;
+    return capped ? Math.max(v, 0.5) : v;
   });
   return {n, rir};
 }
@@ -110,7 +111,15 @@ function baseSlot(s: Session | PlannedSession, i: number): Slot {
   const b = blockOf(s),
     sl = b.tpl[s.tpl].slots[i];
   if (!b.gen || !sl) return sl;
-  const {n, rir} = setsAndRir(b, s.micro || microOf(b, doneList().length), sl);
+  const slots = b.tpl[s.tpl].slots,
+    // no adductor machine: the leg press takes its set instead
+    noAdductor = sl.role === 'quadC' && slots.some((x, j) => x.role === 'add' && !exAt(s, j));
+  const {n, rir} = setsAndRir(
+    b,
+    s.micro || microOf(b, doneList().length),
+    exAt(s, i) || primaryExercise(sl),
+    +noAdductor,
+  );
   return sl.sides ? {...sl, sets: n * 2, rir: rir.flatMap((v) => [v, v])} : {...sl, sets: n, rir};
 }
 

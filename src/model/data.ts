@@ -101,6 +101,8 @@ export const MYDAYS: [string, DayMode][] = [
   ['home', 'off'],
   ['home', 'pref'],
 ];
+// rest in seconds between the two sides of a unilateral set (a slot's own rest follows the second side)
+export const SIDE_REST = 60;
 // equipment types: default load step in lb
 export const STEP: Record<Loading, number> = {stack: 5, cable: 2.5, plate: 10, db: 5, plateHand: 5, smith: 10, bar: 5};
 // exercise catalog. eq: equipment type; per-gym names where machines differ
@@ -156,7 +158,7 @@ export const EX: Record<string, Exercise> = {
   pulldown: {c: 1, g: 'back', n: 'Seated wide-grip lat pulldown', eq: 'stack', m: 'Lats', tempo: '2000'},
   frontraise: {
     delt: 'front',
-    g: 'delts',
+    g: 'chest',
     n: 'Incline DB front raise',
     eq: 'db',
     m: 'Upper chest, front delts',

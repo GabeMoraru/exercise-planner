@@ -207,21 +207,26 @@ export function prescribe(sess: AnySession, slotIdx: number, setIdx: number): Pr
   const bk = blockOf(sess),
     ph: Phase = bk.gen ? phase(bk, sess.micro || 1) : {};
   if (last) {
-    const S0 = strength(last.load, last.reps, last.rir) * (ph.acc ? 1 : ph.del ? 0.9 : 1.025);
+    const S0 = strength(last.load, last.reps, last.rir) * (ph.acc ? 1 : 1.025);
     let p = choose(S0, t, lo, hi, step, last.load, mx);
-    if (ph.acc || ph.del) return {...p, why: ph.acc ? 'Easy week: no push' : 'Deload: lighter', last};
-    // reps, then load: once last time reached the top of the range, go up a step if the reps there still land in range
-    if (last.reps >= hi && p.load <= last.load) {
+    if (ph.acc) return {...p, why: 'Easy week: no push', last};
+    // reps, then load: once last time reached the top of the range, go up a step if the reps there still land in range.
+    // A rep past failure (RIR +1) is not a full rep, so it doesn't count toward the top.
+    const bridge = last.reps + Math.min(0, last.rir) >= hi && p.load <= last.load;
+    if (bridge) {
       const q = choose(S0, t, lo, hi, step, last.load + step, mx);
-      if (q.load > last.load) p = q;
+      // a step too big to land in range (light weights): add reps above the range until it fits
+      p = q.load > last.load ? q : choose(S0, t, lo, hi + 4, step, last.load, mx);
     }
     let why =
       p.load > last.load
         ? 'Top of range hit: add weight'
         : p.load < last.load
           ? 'Lighter to stay in range'
-          : 'Same weight, beat last time';
-    if (t < last.rir && p.load === last.load) why = 'Harder RIR target this week';
+          : bridge && p.reps > hi
+            ? 'Add a rep, then weight'
+            : 'Same weight, beat last time';
+    if (t < last.rir && p.load === last.load && p.reps <= hi) why = 'Harder RIR target this week';
     return {...p, why, last};
   }
   if (isVisit(sess.gym)) {
@@ -350,35 +355,41 @@ export function setSeq(pg: {sl: {sets: number}}[]): {e: number; k: number}[] {
   - A and B hit different regions/heads (e.g. long + short head), so the week has no redundant movement,
   - nothing used in the previous block repeats when avoidable (variation between mesocycles, no normalization),
   - otherwise higher in the list wins. VAR expands an option into a preference list resolved per gym. */
+// Substitutes follow the program's substitution sheet (best first), then other exercises the app has for the same job.
 const VAR: Record<string, string[]> = {
+  pecfly: ['pecfly', 'convpress'],
   rowTW: ['rowH', 'rowW', 'cableRow'],
   row90: ['row90', 'row90C'],
+  pushdown: ['pushdown', 'crossExt'],
   ezPush: ['pushEZs', 'pushEZ'],
   kelso: ['kelsoH', 'kelsoW', 'smithShrug'],
-  lat: ['latM', 'latC'],
-  preach: ['preacher', 'elbowDB'],
+  lat: ['latM', 'latDB', 'latC'],
+  latC: ['latC', 'latM', 'latDB'],
+  preach: ['preacher', 'elbowDB', 'cableCurl'],
+  dbcurl: ['dbcurl', 'cableCurl'],
   curlSL: ['curlS', 'curlL'],
   preachU: ['preacherU', 'cableCurl'],
   crunch: ['crunchM', 'crunchC'],
+  frontraise: ['frontraise', 'cableFly', 'incline'],
   // stable machines first; free-weight versions fill in where a gym lacks them
   incline: ['incline', 'smithInc', 'inclineDB', 'inclineBB'],
   convpress: ['convpress', 'cableChest', 'dbBench', 'bbBench'],
   smithInc: ['smithInc', 'inclineBB', 'inclineDB'],
-  legpress: ['legpress', 'plateLP', 'hack'],
+  legpress: ['legpress', 'hack', 'plateLP'],
   legpressM: ['legpressM', 'plateLP', 'hack'],
-  smithSquat: ['hack', 'smithSquat', 'plateLP'],
+  smithSquat: ['hack', 'legpress', 'smithSquat', 'plateLP'],
 };
 const ROLES: Record<'U' | 'L', string[]> = {
   U: ['chest', 'rowH', 'vert', 'traps', 'side', 'delt2', 'tri', 'bi', 'fore'],
   L: ['calves', 'quadI', 'hams', 'quadC', 'add', 'abs', 'wrist', 'neck'],
 };
 const POOL: Record<string, string[]> = {
-  chest: ['incline', 'convpress', 'pecfly', 'smithInc', 'uniPecFly', 'cableFly'],
+  chest: ['incline', 'convpress', 'pecfly', 'frontraise', 'smithInc', 'uniPecFly', 'cableFly'],
   rowH: ['rowTW', 'row90', 'cableRow', 'uniRow'],
   vert: ['pulldown', 'uniPull'],
   traps: ['kelso', 'smithShrug'],
   side: ['lat', 'latC', 'latDB'],
-  delt2: ['revFly', 'shoulderPress', 'cableRear', 'frontraise'],
+  delt2: ['revFly', 'shoulderPress', 'cableRear'],
   tri: ['ohext', 'pushdown', 'crossExt', 'ezPush'],
   bi: ['preach', 'cableCurl', 'inclineCurl', 'preachU', 'elbowDB', 'dbcurl'],
   fore: ['revcurl'],
@@ -408,7 +419,7 @@ const REG: Record<string, string> = {
   revFly: 'rear',
   cableRear: 'rear',
   shoulderPress: 'front',
-  frontraise: 'front',
+  frontraise: 'upper',
   ohext: 'long head',
   crossExt: 'lateral head',
   pushdown: 'lateral head',
@@ -480,7 +491,7 @@ export function autoTpl(f1: MuscleGroup[], f2: MuscleGroup[], prev?: Templates):
         sup: SUPER[r] ? 1 : undefined,
         reg: REG[v],
         range: r === 'neck' ? [6, 10] : e.c ? [5, 8] : [5, 10],
-        rest: sd || r === 'neck' ? 90 : e.c ? 180 : 150,
+        rest: r === 'neck' ? 90 : e.c ? 180 : 150,
         sides: sd ? 1 : undefined,
       } as Slot;
     });
@@ -489,5 +500,13 @@ export function autoTpl(f1: MuscleGroup[], f2: MuscleGroup[], prev?: Templates):
   return tpl;
 }
 
+/** warm-up sets before a slot's working sets: 2 (compound) or 1 for the session's first exercise of a muscle, else 0 */
+export function warmupSets(s: AnySession, i: number): number {
+  const views = slotsOf(s),
+    at = views.findIndex((x) => x.i === i);
+  if (at < 0) return 0;
+  const e = EX[views[at].ex];
+  return views.slice(0, at).some((x) => EX[x.ex].g === e.g) ? 0 : e.c ? 2 : 1;
+}
 /** all sets planned in a session */
 export const countSets = (s: AnySession) => slotsOf(s).reduce((sum, x) => sum + x.sl.sets, 0);

@@ -533,6 +533,7 @@
                 </button>
               </small>
             </div>
+            {#if resting}<button id="restSkip" onclick={endRest}>Skip</button>{/if}
           </div>
         {/if}
         <button class="primary" id="log" disabled={resting && !done} onclick={log}>

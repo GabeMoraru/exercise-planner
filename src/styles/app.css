@@ -1423,6 +1423,15 @@ h2.fieldLabel {
     transform: scale(0.6);
   }
 }
+#restSkip {
+  flex: none;
+  min-width: 48px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: #ffffff0a;
+  color: var(--violet);
+  font-size: var(--t-label);
+}
 #restUndo {
   min-height: 32px;
   padding: 0 8px;
@@ -1451,6 +1460,10 @@ h2.fieldLabel {
   .restGo {
     width: 40px;
     height: 40px;
+  }
+  #restSkip {
+    min-width: 44px;
+    padding: 0 7px;
   }
   .exThumb .repPreview {
     width: 60px;

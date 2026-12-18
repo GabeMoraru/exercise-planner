@@ -59,8 +59,8 @@ import open, {launch} from './support/app.js';
     assert.match(await text('#rest small'), /20 × 5 · RIR 1/, 'receipt of the logged set');
     assert.match(await text('#toast'), /logged/);
     assert.equal(await p.locator('#toast.act').count(), 0, 'no toast action while the rest bar shows');
-    // the rest gates the next set: its numbers show, but nothing logs until rest ends; no extra time, no skip
-    assert.equal(await p.locator('#restAdd, #restSkip').count(), 0, 'no +30s or Skip');
+    // the rest gates the next set: its numbers show, but nothing logs until rest ends (or Skip); no extra time
+    assert.equal(await p.locator('#restAdd').count(), 0, 'no +30s');
     assert(await p.locator('#log').isDisabled(), 'Log set waits for the rest');
     assert.match(await text('#log'), /^Log .+ after rest$/, 'Log set names the next set');
     assert.equal(await p.locator('.setFields.gated[inert]').count(), 1, 'set fields locked during rest');
@@ -104,15 +104,14 @@ import open, {launch} from './support/app.js';
     assert.equal(await p.inputValue('#R'), '5', 'undo restores the reps');
     assert.equal(await p.locator('[data-rir="1"][aria-pressed=true]').count(), 1, 'undo restores reps in reserve');
 
-    // once the rest runs out the next set unlocks and logs
+    // Skip ends the rest and unlocks the next set
     await logSet();
-    await p.clock.fastForward(((await seconds()) + 1) * 1000);
-    await p.waitForTimeout(100);
-    assert.equal(await p.locator('#rest.done').count(), 1, 'rest finishes');
-    assert.equal(await p.locator('.setFields[inert]').count(), 0, 'set fields unlock');
-    assert(await p.locator('#log').isEnabled(), 'Log set unlocks');
+    await tap('#restSkip');
+    await p.waitForTimeout(400);
+    assert.equal(await p.locator('#rest').count(), 0, 'Skip ends the rest');
+    assert(await p.locator('#log').isEnabled(), 'Skip unlocks Log set');
 
-    // a superset's A goes straight to B (no timer), then B rests and the rest runs out
+    // a superset's A goes straight to B (no timer), then B rests and the rest runs out, unlocking the next set
     await logSet();
     assert.match(await text('#rest .restText b'), /^Go: /, 'after A: go to B');
     await logSet();
@@ -121,6 +120,8 @@ import open, {launch} from './support/app.js';
     await p.waitForTimeout(100);
     assert.equal(await p.locator('#rest.done').count(), 1, 'rest finishes');
     assert.equal(await text('#toast'), 'Rest done');
+    assert.equal(await p.locator('.setFields[inert]').count(), 0, 'set fields unlock');
+    assert(await p.locator('#log').isEnabled(), 'Log set unlocks');
 
     // finishing plays its haptic once: the Session screen's own "done: go to Today" is the same navigation
     await p.evaluate(() => {

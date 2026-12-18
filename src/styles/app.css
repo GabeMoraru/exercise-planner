@@ -2096,13 +2096,11 @@ main.setup section {
   background: var(--mint);
   color: #0d2a22;
 }
-.cd.off {
+/* Usual week No lift days ahead look like a No lift date, so a weekday's mode shows on the calendar */
+.cd.off,
+.cd.rest:not(:disabled) {
   background: #532f3f;
   color: #ffc6ce;
-}
-.cd.rest {
-  background: #23232f;
-  color: #d2d2df;
 }
 .cd small {
   color: inherit;

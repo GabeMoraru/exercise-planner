@@ -1,7 +1,6 @@
 // Scheduler regression tests. Run: node test/schedule.js (needs Playwright + Chromium).
 // Loads index.html with its internals exposed and checks plan() against fixed dates.
-import {chromium} from 'playwright';
-import open from './support/app.js';
+import open, {launch} from './support/app.js';
 import GYMS from './support/gyms.js';
 const CASES = [
   {
@@ -230,7 +229,7 @@ CASES.push(
   },
 );
 (async () => {
-  const b = await chromium.launch();
+  const b = await launch();
   let fail = 0;
   for (const c of CASES) {
     const p = await b.newPage();

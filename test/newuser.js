@@ -1,8 +1,7 @@
 // New accounts. Run: node test/newuser.js (needs Playwright + Chromium).
 // A new account starts with an empty db: it must get the setup screen, never the owner's legacy setup,
 // also after a reload; an account whose writes the server refuses keeps its setup on the device and is told once.
-import {chromium} from 'playwright';
-import open from './support/app.js';
+import open, {launch} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 // writes refused by the server (Firestore rules) keep saving on the device; the toasts shown are collected
 function watchToasts() {
@@ -33,7 +32,7 @@ const check = (ok, name, info) => {
   console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : '\n  ' + JSON.stringify(info)));
 };
 (async () => {
-  const b = await chromium.launch();
+  const b = await launch();
   try {
     // both accounts at once, each in its own context
     await Promise.all(

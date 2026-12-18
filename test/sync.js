@@ -1,8 +1,7 @@
 // Sync regression tests. Run: node test/sync.js (needs Playwright + Chromium).
 // Every save comes back as a Firestore snapshot. Open views must keep working after that echo.
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright';
-import open from './support/app.js';
+import open, {launch} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 import GYMS from './support/gyms.js';
 const cfg = {
@@ -18,7 +17,7 @@ const cfg = {
   eqv: 2,
 };
 (async () => {
-  const b = await chromium.launch(),
+  const b = await launch(),
     p = await b.newPage({viewport: {width: 390, height: 844}});
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));

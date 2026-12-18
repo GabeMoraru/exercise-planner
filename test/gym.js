@@ -1,7 +1,6 @@
 // Training location regression tests. Run: node test/gym.js (needs Playwright + Chromium).
 // Today-only switch, lock after the first logged set, one-off "Other gym" with separate history, frozen per-gym versions.
-import {chromium} from 'playwright';
-import open from './support/app.js';
+import open, {launch} from './support/app.js';
 import GYMS from './support/gyms.js';
 const cfg = {
   days: [0, 1, 2, 3, 4, 5, 6].map((d) => ({g: [2, 3, 4].includes(d) ? 'work' : 'home', s: 'pref'})),
@@ -21,7 +20,7 @@ const check = (ok, name, info = '') => {
   console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : '\n  ' + info));
 };
 (async () => {
-  const b = await chromium.launch(),
+  const b = await launch(),
     p = await b.newPage();
   await p.clock.setFixedTime(new Date('2026-12-19T09:00:00')); // Saturday: home gym, UB is next
   await p.addInitScript((c) => localStorage.setItem('wp1', JSON.stringify({cfg: c, sess: {}})), cfg);

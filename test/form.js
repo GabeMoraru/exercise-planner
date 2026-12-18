@@ -1,10 +1,10 @@
 // Run with Playwright + Chromium. Exercise the actual player and its view controls.
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright';
-import open from './support/app.js';
+import open, {launch} from './support/app.js';
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await launch({gpu: true});
+  const software = await launch();
   try {
     const p = await browser.newPage({
       viewport: {width: 375, height: 812},
@@ -21,8 +21,8 @@ import open from './support/app.js';
     await p.setViewportSize({width: 490, height: 812});
     await p.waitForFunction((w) => document.querySelector('.studio canvas').width > w, widthBefore);
     await p.setViewportSize({width: 375, height: 812});
-    // every preset renders; at 1x, since CI draws WebGL in software and 3x is 9 times the pixels
-    const plain = await browser.newPage({viewport: {width: 375, height: 812}, reducedMotion: 'reduce'});
+    // every preset renders, through the 2D renderer: the poses and equipment are the same, and CI emulates WebGL slowly
+    const plain = await software.newPage({viewport: {width: 375, height: 812}, reducedMotion: 'reduce'});
     plain.on('pageerror', (e) => errors.push(e.message));
     await open(plain);
     const count = await plain.evaluate(async () => {
@@ -101,7 +101,7 @@ import open from './support/app.js';
     assert.deepEqual(errors, []);
     console.log('Passed rotation, preset reset and guide toggling');
   } finally {
-    await browser.close();
+    await Promise.all([browser.close(), software.close()]);
   }
 })().catch((e) => {
   console.error(e);

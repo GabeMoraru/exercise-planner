@@ -1,10 +1,9 @@
 // Usual week shows on the calendar. Run: node test/calendar.js (needs Playwright + Chromium).
 // A weekday's Lift/No lift tap must visibly change that weekday's days ahead, even where no workout moves.
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright';
-import open from './support/app.js';
+import open, {launch} from './support/app.js';
 
-const browser = await chromium.launch();
+const browser = await launch();
 try {
   const page = await browser.newPage({viewport: {width: 390, height: 844}});
   await page.clock.setFixedTime(new Date('2026-12-18T12:00:00'));

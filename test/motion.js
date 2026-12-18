@@ -158,8 +158,18 @@ const shots = process.env.SHOTS;
           };
         });
         const sheetState = () => p.evaluate(() => window.sheetState());
+        // wait for the sheet to come to rest instead of a fixed time: CI runners animate slower
+        const settle = (expect_open) =>
+          p.waitForFunction(
+            (expect_open) => {
+              const state = window.sheetState();
+              return state.open === expect_open && state.animations === 0 && !state.closing;
+            },
+            expect_open,
+            {timeout: 5000},
+          );
         const closedCleanly = async (how) => {
-          await p.waitForTimeout(450);
+          await settle(false).catch(() => {});
           assert.deepEqual(
             await sheetState(),
             {open: false, inline: '', closing: false, transform: 'none', animations: 0},
@@ -168,7 +178,7 @@ const shots = process.env.SHOTS;
         };
         const openJump = async () => {
           await tap('#jump');
-          await p.waitForTimeout(500);
+          await settle(true).catch(() => {});
           const state = await sheetState();
           assert(
             state.open && state.transform === 'none' && !state.inline,
@@ -189,13 +199,13 @@ const shots = process.env.SHOTS;
         await closedCleanly('flick down');
         await openJump();
         await p.evaluate(() => window.dragSheet(50, 5, 60));
-        await p.waitForTimeout(600);
+        await settle(true).catch(() => {});
         const kept = await sheetState();
         assert(kept.open && kept.transform === 'none' && !kept.inline && !kept.closing, 'short drag snaps back');
         await p.evaluate(() => document.getElementById('shClose').click());
         await p.waitForTimeout(80);
         await p.evaluate(() => (T.sheet.open = true));
-        await p.waitForTimeout(500);
+        await settle(true).catch(() => {});
         const back = await sheetState();
         assert(back.open && back.transform === 'none' && !back.closing, 'reopened mid-close: ' + JSON.stringify(back));
         await p.keyboard.press('Escape');

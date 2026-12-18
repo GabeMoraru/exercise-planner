@@ -100,12 +100,17 @@ function setsAndRir(b: Block, m: number, ex: string, extra = 0) {
 // reps: 4-6 for everything except neck and core, which stay at 8-12 (never that heavy)
 export const REPS = (ex: string | null | undefined): [number, number] | null =>
   !ex || !EX[ex] ? null : EX[ex].g === 'neck' || EX[ex].g === 'abs' ? [8, 12] : [4, 6];
-/** a session's slot with this week's sets, RIR targets and rep range */
+// leg presses and the hack squat are the most demanding lifts: 5 minutes after each set
+const LONG_REST_EXERCISES = new Set(['legpress', 'legpressM', 'plateLP', 'hack']);
+export const LONG_REST_SECONDS = 300;
+/** a session's slot with this week's sets, RIR targets, rep range and rest */
 export function slotAt(s: Session | PlannedSession, i: number): Slot {
   const sl = baseSlot(s, i);
   if (!sl) return sl;
-  const r = REPS(exAt(s, i));
-  return r ? {...sl, range: r} : sl;
+  const ex = exAt(s, i),
+    r = REPS(ex),
+    rest = ex && LONG_REST_EXERCISES.has(ex) ? LONG_REST_SECONDS : sl.rest;
+  return {...sl, rest, ...(r && {range: r})};
 }
 function baseSlot(s: Session | PlannedSession, i: number): Slot {
   const b = blockOf(s),

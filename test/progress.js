@@ -72,7 +72,7 @@ const check = (ok, name, info = '') => {
   // generated blocks: 1-2 sets an exercise, accessories 1, every other exercise reaches 2 by the last week,
   // nothing prescribed past failure, free-weight compounds never below 0-1
   r = await p.evaluate(() => {
-    const out = {over: [], acc: [], short: [], fail: [], free: [], focus: []};
+    const out = {over: [], acc: [], short: [], fail: [], free: [], focus: [], rest: [], longRest: 0};
     for (const b of T.blocks().filter((x) => x.gen)) {
       const lower = ['quads', 'hams', 'calves'];
       if (!b.f1.some((g) => lower.includes(g)) || b.f1.every((g) => lower.includes(g))) out.focus.push(b.id);
@@ -93,6 +93,9 @@ const check = (ok, name, info = '') => {
                 out.short.push(tag);
               if (sl.rir.some((v) => v < 0)) out.fail.push(tag);
               if (e.c && ['bar', 'db', 'smith'].includes(e.eq) && sl.rir.some((v) => v < 0.5)) out.free.push(tag);
+              const long = ['legpress', 'legpressM', 'plateLP', 'hack'].includes(ex);
+              if (long) out.longRest++;
+              if (long !== (sl.rest === 300)) out.rest.push(`${tag} ${sl.rest}s`);
             });
           }
     }
@@ -104,6 +107,11 @@ const check = (ok, name, info = '') => {
   check(!r.fail.length, 'no set prescribed past failure', r.fail.slice(0, 5).join('; '));
   check(!r.free.length, 'free-weight compounds stop at 0-1', r.free.slice(0, 5).join('; '));
   check(!r.focus.length, 'every block has an upper and a lower focus', r.focus.join('; '));
+  check(
+    r.longRest && !r.rest.length,
+    'leg presses and hack squat rest 5 minutes, nothing else does',
+    r.rest.slice(0, 5).join('; '),
+  );
   // a station whose only history is its BASE seed keeps that seed as "last time" once today's session logs there
   r = await p.evaluate(() => {
     const st = T.store;

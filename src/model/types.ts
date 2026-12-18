@@ -103,6 +103,8 @@ export interface SetEntry {
   reps: number;
   rir: number;
   ts?: number;
+  /** the rest after this set was cut short with Skip (it earns fewer points) */
+  restSkipped?: 1;
 }
 export interface Session {
   id: string;
@@ -158,6 +160,8 @@ export interface Config {
   /** a block's workouts, frozen on its first session */
   frozen?: Record<string, Templates>;
   onboarding?: 1;
+  /** by Monday: a finished week's [target, target after announced skips], frozen so later schedule changes keep its result */
+  weekTargets?: Record<DateKey, [number, number]>;
   /** older saves only, migrated by norm() */
   rec?: Record<DateKey, 1>;
   fri?: Record<DateKey, 1>;

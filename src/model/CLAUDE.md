@@ -20,3 +20,8 @@ Loads when Claude reads a file here. No UI imports in `model/`.
 - `verOf(block, gym)` = per-gym exercises; fill-ins avoid the previous block's picks there. `freezeVer()` stores them in `cfg.ver` on first session.
 - Only today's session can switch gym (`chooseGym`); locked after the first set. "Other gym" = one-off `cfg.visits['x_'+date]` (own equipment and history; first sets estimated 10% under your gyms). Test: `gym.js`.
 - New users start at Mesocycle 1 after setup. `cfg.onboarding` hides the tab bar through gym setup and Schedule; `goTo` clears it. Saved cfg with data but no `gyms` → legacy two gyms (`legacy:1`, Meso 4, `SEED`, `BASE`). Empty cfg stays empty.
+
+## Points
+
+- `points.svelte.ts`: XP, levels, weekly target, streak, badges; all derived from finished sessions. XP never goes down and never reads load, reps or RIR. Set 10 (5 if its rest was skipped: `SetEntry.restSkipped`, set by the rest bar's Skip), finish 50, every set 25, week target 100, block 300, × streak bonus (+10%/week on target, max +50%).
+- Week target = the most workouts the week's lift days hold (from the first workout, outside deload, never 3 in a row counting last week's end), max `WEEK_TARGET` (4). Result: hit (streak +1), held (short only by `cfg.skip` days: streak stays), missed (streak 0). `settleWeeks()` (App effect) freezes finished weeks in `cfg.weekTargets`. Guide section `points` reads the numbers. Test: `points.js`.

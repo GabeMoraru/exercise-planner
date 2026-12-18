@@ -43,13 +43,22 @@ export async function openGuide(arrival: SheetArrival = 'forward') {
   const {default: GuideSheet} = await import('../guide/GuideSheet.svelte');
   return openSheet('Guide', GuideSheet, {}, {arrival});
 }
-/** one Guide section; Back returns to the contents */
-export async function openGuideSection(id: string, arrival: SheetArrival = 'forward') {
+/** one Guide section; Back returns to the contents, or to `back` when opened from elsewhere */
+export async function openGuideSection(
+  id: string,
+  arrival: SheetArrival = 'forward',
+  back: () => void = () => openGuide('back'),
+) {
   const [{default: GuideSection}, {GUIDE}] = await Promise.all([
     import('../guide/GuideSection.svelte'),
     import('../guide/content.ts'),
   ]);
   const section = GUIDE.find((s) => s.id === id);
   if (!section) throw new Error(`No guide section "${id}"`);
-  return openSheet(section.title, GuideSection, {section}, {arrival, onClose: () => openGuide('back')});
+  return openSheet(section.title, GuideSection, {section}, {arrival, onClose: back});
+}
+/** level, streak, this week and badges; its code loads on first open */
+export async function openProgress(arrival: SheetArrival = 'forward') {
+  const {default: ProgressSheet} = await import('./ProgressSheet.svelte');
+  return openSheet('Progress', ProgressSheet, {}, {arrival});
 }

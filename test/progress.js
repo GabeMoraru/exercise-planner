@@ -59,7 +59,11 @@ const check = (ok, name, info = '') => {
   check(r.load > 230, 'top of range with reps to spare adds weight', JSON.stringify(r));
   // a 10 lb step on 60 lb can't land in 4-6: reps go above the range until it can, instead of stalling at 60 x 6
   r = await rx({load: 60, reps: 6, rir: 1});
-  check(r.load === 60 && r.reps === 7 && /Add a rep/.test(r.why), 'step too big: add a rep first', JSON.stringify(r));
+  check(
+    r.load === 60 && r.reps === 7 && /\+1 rep, weight step too big/.test(r.why),
+    'step too big: add a rep first',
+    JSON.stringify(r),
+  );
   r = await rx({load: 60, reps: 10, rir: 1});
   check(r.load === 60 && r.reps === 10, 'rep bridge stops at 4 over the range', JSON.stringify(r));
   // a rep past failure is not a full rep: 6 @ +1 is 5 full reps, not the top of the range

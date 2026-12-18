@@ -3,7 +3,7 @@
   import type {Action} from 'svelte/action';
   import {slide} from 'svelte/transition';
   import {goTo} from '../../app/navigation.ts';
-  import {endRest, finish, startRest} from '../../app/session.ts';
+  import {endRest, finish, skipRest, startRest} from '../../app/session.ts';
   import {openSheet} from '../../app/sheet.svelte.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {timeLabel} from '../../lib/dates.ts';
@@ -291,6 +291,13 @@
       beat_last,
       past_failure: rir === PAST_FAILURE,
       undo_last_log: undo,
+      mark_rest_skipped: () => {
+        // the stored copy (a state proxy), and only while it is still this log
+        const logged = s.log[slotKey]?.[at.k];
+        if (s.done || !logged || logged.ts !== entry.ts) return;
+        logged.restSkipped = 1;
+        saveSess(s.id);
+      },
     });
     toast(rir === PAST_FAILURE ? 'Past failure: stop a rep sooner' : moving_on ? at.name + ' logged' : headline);
     if (rir === PAST_FAILURE) buzz([60, 40, 60]);
@@ -458,11 +465,9 @@
           <div class="steps">
             {@render stepper('L', 'Weight (lb)', L)}{@render stepper('R', 'Reps', R)}
           </div>
-          {#if !p.feeler}
+          {#if !p.feeler && p.why}
             <p class="coach">
-              <span>{p.why}</span>{#if p.last}<span>
-                  Last: {p.last.load} × {p.last.reps} @ {rirLabel(p.last.rir)}
-                </span>{/if}
+              <span>{p.why}</span>
             </p>
           {/if}
           <div class="fieldRow">
@@ -486,9 +491,7 @@
             {/each}
           </div>
           <p class={['rirCaption', rv === PAST_FAILURE && 'over']} use:pulse={rv}>
-            {rv == null
-              ? 'How many more reps could you do?'
-              : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
+            {rv == null ? '' : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
           </p>
         </div>
         {#if rest}
@@ -533,7 +536,7 @@
                 </button>
               </small>
             </div>
-            {#if resting}<button id="restSkip" onclick={endRest}>Skip</button>{/if}
+            {#if resting}<button id="restSkip" onclick={skipRest}>Skip</button>{/if}
           </div>
         {/if}
         <button class="primary" id="log" disabled={resting && !done} onclick={log}>

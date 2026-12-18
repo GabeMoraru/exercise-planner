@@ -1,5 +1,6 @@
 /* Exercise selection, per-gym versions, history, and load prescription. */
-import {BASE, EX, ORDER, STEP, TPL} from './data.ts';
+import {fmtL} from '../lib/format.ts';
+import {BASE, EX, ORDER, STEP, TPL, rirLabel} from './data.ts';
 import {blockOf, blocks, phase, slotAt, templatesOf, type Phase} from './plan.svelte.ts';
 import {gymById, gymName, gyms, isVisit, store} from './store.svelte.ts';
 import type {
@@ -187,6 +188,8 @@ function choose(
   }
   return {load: Math.round(L * 10) / 10, reps: Math.max(lo, Math.min(L + step > mx ? hi + 4 : hi, r)), rir: t};
 }
+const logLabel = (e: SetEntry) => fmtL(e.load) + ' lb × ' + e.reps + ' @ ' + rirLabel(e.rir) + ' RIR';
+const repsAdded = (n: number) => (n > 0 ? '+' + n + ' rep' + (n > 1 ? 's' : '') + ', ' : '');
 /** the load, reps and RIR to aim for on a set, and why */
 export function prescribe(sess: AnySession, slotIdx: number, setIdx: number): Prescription {
   const slot = slotAt(sess, slotIdx),
@@ -202,14 +205,15 @@ export function prescribe(sess: AnySession, slotIdx: number, setIdx: number): Pr
   const last = prevEntry(key, setIdx, id);
   if (prior) {
     const S0 = strength(prior.load, prior.reps, prior.rir) * 0.97;
-    return {...choose(S0, t, lo, hi, step, prior.load, mx), why: 'From your last set'};
+    return {...choose(S0, t, lo, hi, step, prior.load, mx), why: ''};
   }
   const bk = blockOf(sess),
     ph: Phase = bk.gen ? phase(bk, sess.micro || 1) : {};
   if (last) {
     const S0 = strength(last.load, last.reps, last.rir) * (ph.acc ? 1 : 1.025);
     let p = choose(S0, t, lo, hi, step, last.load, mx);
-    if (ph.acc) return {...p, why: 'Easy week: no push', last};
+    const was = 'Last time ' + logLabel(last) + ' · ';
+    if (ph.acc) return {...p, why: was + 'easy week, no push', last};
     // reps, then load: once last time reached the top of the range, go up a step if the reps there still land in range.
     // A rep past failure (RIR +1) is not a full rep, so it doesn't count toward the top.
     const bridge = last.reps + Math.min(0, last.rir) >= hi && p.load <= last.load;
@@ -220,13 +224,13 @@ export function prescribe(sess: AnySession, slotIdx: number, setIdx: number): Pr
     }
     let why =
       p.load > last.load
-        ? 'Top of range hit: add weight'
+        ? was + 'top of range, add weight'
         : p.load < last.load
-          ? 'Lighter to stay in range'
+          ? was + 'too heavy, go lighter'
           : bridge && p.reps > hi
-            ? 'Add a rep, then weight'
-            : 'Same weight, beat last time';
-    if (t < last.rir && p.load === last.load && p.reps <= hi) why = 'Harder RIR target this week';
+            ? was + repsAdded(p.reps - last.reps) + 'weight step too big'
+            : was + 'beat it';
+    if (t < last.rir && p.load === last.load && p.reps <= hi) why = was + 'harder RIR target this week';
     return {...p, why, last};
   }
   if (isVisit(sess.gym)) {

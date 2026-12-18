@@ -14,6 +14,8 @@ const heading=(title,extra='')=>`<div class="heading"><h2>${title}</h2>${extra}<
 function goTo(name){
  const old=view,previous=$('tabs').querySelector('[aria-current=true]');
  if(old!==name)$('toast').classList.remove('on');
+ // onboarding (gym setup, then the schedule) ends at the first other screen
+ if(st.cfg.onboarding&&name!=='setup'&&name!=='week'){delete st.cfg.onboarding;saveCfg()}
  view=name;render();v.scrollTop=0;scrollTo(0,0);buzz(6);
  if(old===view)return;
  v.focus({preventScroll:true});
@@ -32,10 +34,10 @@ $('tabs').innerHTML=Object.entries(tabs).map(([k,name])=>`<button data-view="${k
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>goTo(b.dataset.view));
 function render(){
  const session=view==='sess',screen=!st.cfg.gyms?'welcome':view;
- const bar=$('header'),shown=!bar.hidden;
- bar.hidden=session||!st.cfg.gyms;
- // the bottom tab bar docks back in when leaving a session
- if(!shown&&!bar.hidden&&getComputedStyle($('tabs')).position==='fixed')motion($('tabs'),[{transform:'translateY(100%)'},{transform:'none'}],340);
+ const bar=$('header'),tabs=$('tabs'),shown=!bar.hidden&&!tabs.hidden;
+ bar.hidden=session||!st.cfg.gyms;tabs.hidden=!!st.cfg.onboarding;
+ // the bottom tab bar docks in when leaving a session or finishing onboarding
+ if(!shown&&!bar.hidden&&!tabs.hidden&&getComputedStyle(tabs).position==='fixed')motion(tabs,[{transform:'translateY(100%)'},{transform:'none'}],340);
  // entrance animations (charts, meters, the dumbbell) play when a screen opens, not on every redraw
  const entering=v.dataset.shown!==screen;
  if(entering){v.dataset.shown=screen;clearTimeout(render.t);render.t=setTimeout(()=>v.classList.remove('enter'),1200)}
@@ -307,7 +309,7 @@ function vWelcome(){
  $('samplePrev').onclick=()=>show(-1);
  $('sampleNext').onclick=()=>show(1);
  $('go').onclick=()=>{
-  st.cfg={...CFG0,gyms:[{id:'g'+Date.now().toString(36),name:'My gym',ic:'home',db:100,eq:[...EQALL]}],days:[0,1,2,3,4,5,6].map(d=>({g:null,s:[1,2,4,6].includes(d)?'pref':'rest'})),maxRow:2};
+  st.cfg={...CFG0,gyms:[{id:'g'+Date.now().toString(36),name:'My gym',ic:'home',db:100,eq:[...EQALL]}],days:[0,1,2,3,4,5,6].map(d=>({g:null,s:[1,2,4,6].includes(d)?'pref':'rest'})),maxRow:2,onboarding:1};
   saveCfg();goTo('setup')}
 }
 function daysHTML(){const G=gyms(),c=st.cfg;return `<section>${heading('Usual week')}<p class="note">Choose your available lifting days. The plan uses at most 4 a week, never more than 2 in a row.</p>

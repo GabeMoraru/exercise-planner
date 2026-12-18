@@ -22,6 +22,8 @@ export interface RestState {
   undo_last_log: () => void;
   /** set only when the set beat last time, e.g. "+5 lb vs last" */
   beat_last?: string;
+  /** set when the set went a rep past failure: the receipt shows in red */
+  past_failure?: boolean;
 }
 
 export const ui = $state({

@@ -409,7 +409,10 @@
             move(pageIndex, j < 0 ? seq.findLastIndex((x) => x.e === n) : j);
           }}
         >
-          {#snippet meta(x)}{EX[x.ex].m}{/snippet}
+          {#snippet meta(x)}
+            {@const warmups = warmupLabel(warmupSets(s, x.i))}
+            {EX[x.ex].m + (warmups ? ' · ' : '')}<span class="warmups">{warmups}</span>
+          {/snippet}
           {#snippet side(x)}
             {@const n = loggedSets(s, x.i)}
             <span class={['ssCount', n >= x.sl.sets && 'ok']}>

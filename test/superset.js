@@ -119,6 +119,24 @@ const check = (ok, name, info = '') => {
     'session shows one superset card (no separate exercise header) with A1 B1 A2 B2',
     tabs.join(' '),
   );
+  // each half of the pair shows its warm-up count, like a single exercise's header
+  const warmups = await p.evaluate(() => {
+    const s = Object.values(T.store.sess).find((x) => x.started && !x.done),
+      pair = T.pagesOf(s).find((pg) => pg.length > 1);
+    return pair.map((x, n) => {
+      const sets = T.warmupSets(s, x.i);
+      return {
+        sets,
+        want: T.EX[x.ex].m + (sets ? ` · ${sets} warm-up${sets > 1 ? 's' : ''}` : ''),
+        text: document.querySelector(`.ssEx[data-pick="${n}"] small`).textContent.trim(),
+      };
+    });
+  });
+  check(
+    warmups.some((w) => w.sets > 0) && warmups.every((w) => w.text === w.want),
+    'superset picker shows each exercise’s warm-up count',
+    JSON.stringify(warmups),
+  );
   const logSet = async () => {
     await p.fill('#L', '100');
     await p.fill('#R', '5');

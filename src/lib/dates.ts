@@ -1,4 +1,5 @@
-import {DAYS} from '../model/data.js';
+// @ts-nocheck
+import {DAYS} from '../model/data.ts';
 /* Dates as local "YYYY-MM-DD" strings */
 export const pad = (n) => String(n).padStart(2, '0');
 const ds = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());

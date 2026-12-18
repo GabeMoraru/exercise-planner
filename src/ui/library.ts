@@ -1,10 +1,11 @@
-import {$, esc} from '../lib/dom.js';
-import {EX, MUSC, rirLabel} from '../model/data.js';
-import {buzz, exHistory, fmtL, sparkPts, stations, stepOf, strength, toast} from '../model/select.js';
-import {gyms, isVisit, saveCfg, st} from '../model/store.js';
-import {HOW, demoPlayer, demoStart, exCues, formView} from './demo/form.js';
-import {icon, motion, revealRows} from './icons.js';
-import {closeSheet, gymIcon, gymName, names, panel, render, sheet, shortDate, tabs, v} from './views.js';
+// @ts-nocheck
+import {$, esc} from '../lib/dom.ts';
+import {EX, MUSC, rirLabel} from '../model/data.ts';
+import {buzz, exHistory, fmtL, sparkPts, stations, stepOf, strength, toast} from '../model/select.ts';
+import {gyms, isVisit, saveCfg, st} from '../model/store.ts';
+import {HOW, demoPlayer, demoStart, exCues, formView} from './demo/form.ts';
+import {icon, motion, revealRows} from './icons.ts';
+import {closeSheet, gymIcon, gymName, names, panel, render, sheet, shortDate, tabs, v} from './views.ts';
 /* Exercises: one list across gyms. An exercise's sheet holds its form demo, and per gym its machine setup and history. */
 export let hg = '',
   query = '',

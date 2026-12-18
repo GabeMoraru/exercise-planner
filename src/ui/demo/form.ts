@@ -1,9 +1,10 @@
-import {$, esc} from '../../lib/dom.js';
-import {EX} from '../../model/data.js';
-import {studioGPU} from './gpu.js';
-import {formStudio} from './studio.js';
-import {icon, reduce} from '../icons.js';
-import {panel, sheet} from '../views.js';
+// @ts-nocheck
+import {$, esc} from '../../lib/dom.ts';
+import {EX} from '../../model/data.ts';
+import {studioGPU} from './gpu.ts';
+import {formStudio} from './studio.ts';
+import {icon, reduce} from '../icons.ts';
+import {panel, sheet} from '../views.ts';
 /* Form notes: w = muscles worked (main · also), s = setup, d = how to do it. First setup line shows in the session. */
 export const HOW = {
   pecfly: {

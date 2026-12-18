@@ -1,6 +1,7 @@
-import {EX, LADDER, M4} from './data.js';
-import {autoTpl, ex0, exAt} from './select.js';
-import {doneList, st} from './store.js';
+// @ts-nocheck
+import {EX, LADDER, M4} from './data.ts';
+import {autoTpl, ex0, exAt} from './select.ts';
+import {doneList, st} from './store.ts';
 // auto plan: focus rotates each mesocycle; 12 micros = easy week + 10 + deload. A block's tpl freezes on its first session.
 const ROT = [
   {f1: ['chest', 'back'], f2: ['delts', 'triceps']},

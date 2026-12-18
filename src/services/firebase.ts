@@ -1,3 +1,4 @@
+// @ts-nocheck
 /* The real sync backend: Firebase Auth (Google sign-in) and Firestore, behind the small interface cloud.js uses.
    cloud.js loads this module on demand, so the first screen never waits for the SDK.
    test/support/firebase.js implements the same interface as window.firebaseStandIn. */

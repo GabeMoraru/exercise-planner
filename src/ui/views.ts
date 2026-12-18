@@ -1,9 +1,10 @@
-import {add, dow, nice, pad, pd, today} from '../lib/dates.js';
-import {$, esc} from '../lib/dom.js';
-import {DAYS, EQ, EQALL, EX, MUSC, TPL, rirLabel} from '../model/data.js';
-import {TT, blkOf, blockAt, clearBlockCache, curBlock, microNo, microOf, slotAt} from '../model/plan.js';
-import {plan, toggleDay} from '../model/schedule.js';
-import {buzz, clearVersionCache, exAt, exHistory, fmtL, pagesOf, prescribe, slotsOf, toast} from '../model/select.js';
+// @ts-nocheck
+import {add, dow, nice, pad, pd, today} from '../lib/dates.ts';
+import {$, esc} from '../lib/dom.ts';
+import {DAYS, EQ, EQALL, EX, MUSC, TPL, rirLabel} from '../model/data.ts';
+import {TT, blkOf, blockAt, clearBlockCache, curBlock, microNo, microOf, slotAt} from '../model/plan.ts';
+import {plan, toggleDay} from '../model/schedule.ts';
+import {buzz, clearVersionCache, exAt, exHistory, fmtL, pagesOf, prescribe, slotsOf, toast} from '../model/select.ts';
 import {
   CFG0,
   col,
@@ -21,12 +22,12 @@ import {
   setView,
   st,
   view,
-} from '../model/store.js';
-import {authNeeded, firebaseBackend, webAuth} from '../services/cloud.js';
-import {demoPlayer, demoSheet, demoStart, exCues, formView, muscle} from './demo/form.js';
-import {contours, icon, motion, reduce, revealRows, weight} from './icons.js';
-import {histBox, setupRow, setupSheet, vLibrary} from './library.js';
-import {pageRest, renderSess, setName, startSess, timeline, timelineHTML} from './session.js';
+} from '../model/store.ts';
+import {authNeeded, firebaseBackend, webAuth} from '../services/cloud.ts';
+import {demoPlayer, demoSheet, demoStart, exCues, formView, muscle} from './demo/form.ts';
+import {contours, icon, motion, reduce, revealRows, weight} from './icons.ts';
+import {histBox, setupRow, setupSheet, vLibrary} from './library.ts';
+import {pageRest, renderSess, setName, startSess, timeline, timelineHTML} from './session.ts';
 export const tabs = {today: 'Today', week: 'Schedule', hist: 'Exercises'};
 export const v = $('v'),
   panel = $('panel');

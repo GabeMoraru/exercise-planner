@@ -1,4 +1,5 @@
-import {studioGPU} from './gpu.js';
+// @ts-nocheck
+import {studioGPU} from './gpu.ts';
 /* Offline 3D studio. Coordinates in cm, with +x lateral, +y up and +z forward.
    The exercise presets and movement guides live in form.js. */
 export const formStudio = (() => {

@@ -1,7 +1,8 @@
+// @ts-nocheck
 import './styles/app.css';
-import './ui/motion.js';
-import {clearBlockCache} from './model/plan.js';
-import {toast} from './model/select.js';
+import './ui/motion.ts';
+import {clearBlockCache} from './model/plan.ts';
+import {toast} from './model/select.ts';
 import {
   col,
   db,
@@ -19,9 +20,9 @@ import {
   sx,
   uid,
   view,
-} from './model/store.js';
-import {cloudConnect, onWeb} from './services/cloud.js';
-import {panel, render} from './ui/views.js';
+} from './model/store.ts';
+import {cloudConnect, onWeb} from './services/cloud.ts';
+import {panel, render} from './ui/views.ts';
 // on the web the device copy waits for sign-in: it belongs to one account
 const web = onWeb();
 if (!web) local();
@@ -100,7 +101,7 @@ function ready() {
 // dev server only (tests, console): window.T reads any module's live exports, e.g. T.st, T.plan(4)
 if (import.meta.env.DEV)
   Promise.all(
-    Object.values(import.meta.glob(['./**/*.js', '!./main.js', '!./services/firebase.js'])).map((load) => load()),
+    Object.values(import.meta.glob(['./**/*.ts', '!./main.ts', '!./services/firebase.ts'])).map((load) => load()),
   ).then((modules) => {
     window.T = new Proxy({}, {get: (_, name) => modules.find((m) => name in m)?.[name]});
   });

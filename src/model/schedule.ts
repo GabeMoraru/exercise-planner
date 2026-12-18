@@ -1,8 +1,9 @@
-import {add, dow, monday, today} from '../lib/dates.js';
-import {ORDER} from './data.js';
-import {blocks, microNo} from './plan.js';
-import {dayMode, doneList, gymFor, nextTpl, st} from './store.js';
-import {liveSession} from '../ui/views.js';
+// @ts-nocheck
+import {add, dow, monday, today} from '../lib/dates.ts';
+import {ORDER} from './data.ts';
+import {blocks, microNo} from './plan.ts';
+import {dayMode, doneList, gymFor, nextTpl, st} from './store.ts';
+import {liveSession} from '../ui/views.ts';
 // day modes: pref = lift; rest = rest, free for a make-up; off = rest, free only if turned on that week
 const blocked = (d) => st.cfg.days?.[dow(d)]?.s === 'off';
 function allowed(d) {

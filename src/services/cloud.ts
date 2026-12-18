@@ -1,6 +1,7 @@
-import {toast} from '../model/select.js';
-import {local, setPending} from '../model/store.js';
-import {render} from '../ui/views.js';
+// @ts-nocheck
+import {toast} from '../model/select.ts';
+import {local, setPending} from '../model/store.ts';
+import {render} from '../ui/views.ts';
 /* Where data syncs: Google sign-in (Firebase Auth) and Firestore, under data/users/<uid> paths and
    behind the small API the sync code uses (collection().onSnapshot, doc().set). The SDK lives in firebase.js.
    Firestore rules (firestore.rules) let each account read and write only its own path. */
@@ -21,7 +22,7 @@ export const onWeb = () =>
     (FIREBASE.apiKey && /(^|\.)(liftforma\.com|github\.io|localhost)$/.test(location.hostname))
   );
 const firebaseReady = async () =>
-  window.firebaseStandIn || (await import('./firebase.js')).createFirebaseBackend(FIREBASE);
+  window.firebaseStandIn || (await import('./firebase.ts')).createFirebaseBackend(FIREBASE);
 // {db, uid} once this viewer can sync, null to stay on this device
 export async function cloudConnect() {
   if (!onWeb()) return null;

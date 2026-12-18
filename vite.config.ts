@@ -1,7 +1,9 @@
+import {svelte} from '@sveltejs/vite-plugin-svelte';
 import {defineConfig} from 'vite';
 
 export default defineConfig({
-  // relative URLs, so the build works under the GitHub Pages project path
+  plugins: [svelte()],
+  // relative URLs, so the build works under any Pages path
   base: './',
   // the SDK is imported lazily; pre-bundling it up front avoids a dev-server reload on first sign-in
   optimizeDeps: {include: ['firebase/app', 'firebase/auth', 'firebase/firestore']},

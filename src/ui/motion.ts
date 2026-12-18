@@ -1,4 +1,5 @@
-import {reduce} from './icons.js';
+// @ts-nocheck
+import {reduce} from './icons.ts';
 /* Shared interaction motion. Views re-render with innerHTML, which would make
    every change jump. On each click, change or input we note where things were,
    and right after the handler redraws we animate the difference:

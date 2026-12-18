@@ -1,3 +1,4 @@
+// @ts-nocheck
 /* One lazily allocated WebGL surface for the exercise sheet. Reuse its buffers
    across exercises. The 2D layer composites the result with labels and guides. */
 export const studioGPU = (() => {

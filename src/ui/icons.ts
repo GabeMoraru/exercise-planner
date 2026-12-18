@@ -1,3 +1,4 @@
+// @ts-nocheck
 /* Inline artwork keeps the planner usable without a network connection. */
 const paths = {
   pause: 'M8 5v14M16 5v14',

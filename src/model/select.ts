@@ -1,9 +1,10 @@
-import {$} from '../lib/dom.js';
-import {BASE, EX, ORDER, STEP, TPL} from './data.js';
-import {TT, blkOf, blocks, phase, slotAt} from './plan.js';
-import {gymById, gyms, isVisit, st} from './store.js';
-import {motion} from '../ui/icons.js';
-import {gymName} from '../ui/views.js';
+// @ts-nocheck
+import {$} from '../lib/dom.ts';
+import {BASE, EX, ORDER, STEP, TPL} from './data.ts';
+import {TT, blkOf, blocks, phase, slotAt} from './plan.ts';
+import {gymById, gyms, isVisit, st} from './store.ts';
+import {motion} from '../ui/icons.ts';
+import {gymName} from '../ui/views.ts';
 /* ---------- prescription ---------- */
 /* A slot's ex is one exercise, a preference list, or (older saves) {home,work}. The first one the gym's equipment
  allows wins; then another exercise for the same role; null if the gym can't train it. */

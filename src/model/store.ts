@@ -1,6 +1,7 @@
-import {add, dow} from '../lib/dates.js';
-import {MYDAYS, MYGYMS, ORDER} from './data.js';
-import {clearStationIndex, toast} from './select.js';
+// @ts-nocheck
+import {add, dow} from '../lib/dates.ts';
+import {MYDAYS, MYGYMS, ORDER} from './data.ts';
+import {clearStationIndex, toast} from './select.ts';
 /* ---------- state + storage ---------- */
 export const CFG0 = {skip: {}, on: {}, gym: {}, keep: {}, steps: {}, setup: {}, visits: {}, ver: {}};
 export let st = {cfg: {...CFG0}, sess: {}},

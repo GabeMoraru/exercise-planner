@@ -1,8 +1,9 @@
-import {add, today} from '../lib/dates.js';
-import {$, esc} from '../lib/dom.js';
-import {EX, MUSC, RIRS} from '../model/data.js';
-import {TT, blocks, curBlock, microNo} from '../model/plan.js';
-import {DEAD, plan} from '../model/schedule.js';
+// @ts-nocheck
+import {add, today} from '../lib/dates.ts';
+import {$, esc} from '../lib/dom.ts';
+import {EX, MUSC, RIRS} from '../model/data.ts';
+import {TT, blocks, curBlock, microNo} from '../model/plan.ts';
+import {DEAD, plan} from '../model/schedule.ts';
 import {
   buzz,
   exAt,
@@ -16,11 +17,11 @@ import {
   stepOf,
   toast,
   verdict,
-} from '../model/select.js';
-import {doneList, draft, gymFor, saveCfg, saveSess, setDraft, setSx, st, sx} from '../model/store.js';
-import {DEMO, HOW, demoSheet, formView, muscle} from './demo/form.js';
-import {icon, motion} from './icons.js';
-import {histBox, setupRow, setupSheet} from './library.js';
+} from '../model/select.ts';
+import {doneList, draft, gymFor, saveCfg, saveSess, setDraft, setSx, st, sx} from '../model/store.ts';
+import {DEMO, HOW, demoSheet, formView, muscle} from './demo/form.ts';
+import {icon, motion} from './icons.ts';
+import {histBox, setupRow, setupSheet} from './library.ts';
 import {
   closeSheet,
   countSets,
@@ -39,7 +40,7 @@ import {
   timeLabel,
   totalLogged,
   v,
-} from './views.js';
+} from './views.ts';
 /* Training blocks */
 const blockEnd = (b) => b.start + (b.len - b.startMicro + 1) * 4 - 1;
 export function timeline() {

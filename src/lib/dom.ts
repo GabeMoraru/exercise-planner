@@ -1,3 +1,4 @@
+// @ts-nocheck
 /* DOM helpers */
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) =>

@@ -9,7 +9,7 @@
   import {timeLabel} from '../../lib/dates.ts';
   import {buzz, toast} from '../../lib/feedback.svelte.ts';
   import {animate, EASE, reducedMotion} from '../../lib/motion.ts';
-  import {EX, RIRS, rirLabel, SIDE_REST} from '../../model/data.ts';
+  import {EX, PAST_FAILURE, RIRS, rirLabel, SIDE_REST} from '../../model/data.ts';
   import {HOW} from '../../model/how.ts';
   import {templatesOf} from '../../model/plan.svelte.ts';
   import {
@@ -54,7 +54,7 @@
 
   // what each reps-in-reserve pick means, said plainly under the choices
   const RIR_MEANING: Record<number, string> = {
-    [-1]: 'a rep past failure',
+    [PAST_FAILURE]: 'a rep past failure. Stop 1 rep sooner',
     0: 'nothing left',
     0.5: 'maybe one left',
     1: 'one rep left',
@@ -288,9 +288,11 @@
       nothing_left_to_log: !moving_on,
       receipt: `${load} × ${reps} · RIR ${rirLabel(rir)}`,
       beat_last,
+      past_failure: rir === PAST_FAILURE,
       undo_last_log: undo,
     });
-    toast(moving_on ? at.name + ' logged' : headline);
+    toast(rir === PAST_FAILURE ? 'Past failure: stop a rep sooner' : moving_on ? at.name + ' logged' : headline);
+    if (rir === PAST_FAILURE) buzz([60, 40, 60]);
     tick().then(() => {
       if (!at.done) {
         // the page's bar grows from what was logged before to what is logged now
@@ -471,7 +473,7 @@
               data-rir={r.v}
               aria-label="RIR {r.l}"
               aria-pressed={rv === r.v}
-              class={p.rir === r.v ? 'goal' : ''}
+              class={[p.rir === r.v && 'goal', r.v === PAST_FAILURE && 'over']}
               onclick={() => {
                 ui.draft[id + 'I'] = r.v;
                 buzz(6);
@@ -481,7 +483,7 @@
             </button>
           {/each}
         </div>
-        <p class="rirCaption" use:pulse={rv}>
+        <p class={['rirCaption', rv === PAST_FAILURE && 'over']} use:pulse={rv}>
           {rv == null ? 'How many more reps could you do?' : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
         </p>
         {#if rest}
@@ -517,7 +519,7 @@
               <b use:pulse={rest.ends_at}>
                 {rest.ends_at ? timeLabel(Math.ceil(left / 1000)) : rest.headline}
               </b>
-              <small>
+              <small class={[rest.past_failure && 'over']}>
                 {rest.receipt}{#if rest.beat_last}<span class="beatChip">{rest.beat_last}</span>{/if}<button
                   id="restUndo"
                   onclick={rest.undo_last_log}

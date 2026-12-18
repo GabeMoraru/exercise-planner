@@ -36,10 +36,13 @@
     );
   }
   const current = $derived(page[picked]?.i ?? index);
-  const setup = () =>
+  // Back runs after this sheet is gone (its props are then undefined): read everything now
+  function setup() {
+    const [shownSession, shownIndex, shownPick] = [session, current, pair ? picked : 0];
     openMachineSetup(page[picked].ex + '@' + session.gym, () =>
-      openSlotSheet(session, current, pair ? picked : 0, 'back'),
+      openSlotSheet(shownSession, shownIndex, shownPick, 'back'),
     );
+  }
 </script>
 
 {#if pair}

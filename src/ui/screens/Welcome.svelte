@@ -73,7 +73,10 @@
 </script>
 
 {#if ui.booting}
-  <p role="status">Loading your plan…</p>
+  <div class="boot" role="status">
+    <span class="visuallyHidden">Loading your plan</span>
+    <div class="welcomeMark" aria-hidden="true"><Brand /></div>
+  </div>
 {:else}
   <div class="welcomeBody">
     <div class="welcomeMark"><Brand /></div>

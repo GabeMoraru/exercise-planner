@@ -1850,22 +1850,14 @@ h2.fieldLabel {
       0 64px 0 var(--surface);
   }
   .sheetBody {
-    padding: 10px var(--pad) calc(24px + var(--bottom));
+    padding: 18px var(--pad) calc(24px + var(--bottom));
   }
   .sheetHead {
     touch-action: pan-x;
-    flex-wrap: wrap;
-    gap: 8px;
   }
   .sheetHead h2 {
     flex: 1;
     min-width: 0;
-  }
-  .sheetHead:before {
-    content: '';
-    height: 5px;
-    flex-basis: 100%;
-    background: linear-gradient(#595866, #595866) center/38px 100% no-repeat;
   }
   .session {
     padding-top: 10px;
@@ -2451,6 +2443,27 @@ main.welcome {
   min-height: 100svh;
   padding-block: clamp(18px, 4vh, 50px) calc(22px + var(--bottom));
 }
+.boot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  justify-self: center;
+}
+.boot:before {
+  content: '';
+  position: absolute;
+  width: 260px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #8061ed52, transparent);
+}
+.boot .welcomeMark {
+  position: relative;
+  font-size: 1.75rem;
+}
+.boot .welcomeMark svg {
+  width: 46px;
+}
 .welcomeBody {
   display: grid;
   grid-template-columns: 0.9fr 1.1fr;
@@ -2683,6 +2696,40 @@ main.welcome {
   .row > svg:last-child,
   #go svg {
     transition: transform 0.24s var(--curve);
+  }
+  /* waiting for the account's data: the three slashes sweep through in turn over a breathing glow */
+  .boot:before {
+    animation: bootGlow 2.4s ease-in-out infinite;
+  }
+  .boot .welcomeMark path {
+    animation: bootSlash 1.5s ease-in-out infinite;
+  }
+  .boot .welcomeMark path:nth-child(2) {
+    animation-delay: 0.14s;
+  }
+  .boot .welcomeMark path:last-child {
+    animation-delay: 0.28s;
+  }
+  .boot .welcomeMark {
+    animation: lift 0.6s var(--curve) backwards;
+  }
+  @keyframes bootSlash {
+    0%,
+    100% {
+      opacity: 0.2;
+      transform: translate(-5px, 6px);
+    }
+    35%,
+    65% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes bootGlow {
+    50% {
+      opacity: 0.4;
+      scale: 1.15;
+    }
   }
   @keyframes slash {
     from {
@@ -3436,14 +3483,11 @@ main.setup section {
   border-top: 1px solid var(--line);
   padding-top: 14px;
 }
-/* the coach line under a slot's targets: why this load, and the rep tempo */
+/* the coach line under a slot's targets: why this load */
 .slotWhy {
   margin: -4px 0 14px;
   font-size: var(--t-label);
   color: var(--muted);
-}
-.slotWhy span {
-  margin: 0 6px;
 }
 /* supersets: one card holds both exercises (A then B, no rest between) */
 .ssCard {

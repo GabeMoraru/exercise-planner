@@ -13,15 +13,17 @@ const dow=s=>pd(s).getDay();
 const monday=s=>add(s,-((dow(s)+6)%7));
 const nice=s=>{const d=pd(s);return DAYS[d.getDay()]+', '+d.toLocaleDateString(undefined,{month:'short',day:'numeric'})};
 function local(){try{const j=localStorage.getItem('wp1');if(j){st=Object.assign(st,JSON.parse(j));st.cfg=norm(st.cfg);known=!!st.cfg.gyms}}catch(e){}}
-/* A saved setup without gyms predates editable gyms: it is Gabe's, so it keeps his gyms, days and the Meso 4 carry-over. */
+/* A saved setup without gyms predates editable gyms: it is Gabe's, so it keeps his gyms, days and the Meso 4 carry-over.
+   An empty one is a new user's, cached before setup: it stays empty so they get the setup screen. */
+const hasData=c=>!!(c.fri||c.days||['on','skip','gym','keep','steps','setup'].some(k=>Object.keys(c[k]||{}).length));
 function norm(c){
  c={...CFG0,...c};
- if(!c.gyms){
+ if(!c.gyms&&hasData(c)){
   c.gyms=JSON.parse(JSON.stringify(MYGYMS));c.days=MYDAYS.map(([g,s])=>({g,s}));c.maxRow=2;c.legacy=1;
   for(const m in c.fri||{})if(c.fri[m])c.on[add(m,4)]=1}
  (c.days||[]).forEach(x=>{if(x.s==='alt')x.s='rest';else if(x.s==='ask')x.s='off'});
  // v2: 'cable' used to mean the dual tower; keep those gyms able to do flys
- if(!(c.eqv>=2)){c.gyms.forEach(g=>{if(g.eq.includes('cable')&&!g.eq.includes('cable2'))g.eq.push('cable2')});c.eqv=2}
+ if(c.gyms&&!(c.eqv>=2)){c.gyms.forEach(g=>{if(g.eq.includes('cable')&&!g.eq.includes('cable2'))g.eq.push('cable2')});c.eqv=2}
  delete c.fri;return c}
 function saveLocal(){
  stationIndex=null;
@@ -29,7 +31,9 @@ function saveLocal(){
 }
 async function save(key){const cached=saveLocal();if(!col){if(!cached)toast('Storage unavailable. Keep this screen open.');return}try{
  if(key==='cfg')await db.doc(col+'/cfg').set(st.cfg);else await db.doc(col+'/'+key).set(st.sess[key]);
-}catch(e){toast(cached?'Saved on this device only':'Unable to save. Keep this screen open.')}}
+}catch(e){
+ // a viewer who may not write gets this on every save: say it once per visit
+ if(!cached)toast('Unable to save. Keep this screen open.');else if(!save.warned){save.warned=1;toast('Saving on this device only')}}}
 const saveCfg=()=>save('cfg'),saveSess=id=>save(id);
 
 /* ---------- scheduling ---------- */

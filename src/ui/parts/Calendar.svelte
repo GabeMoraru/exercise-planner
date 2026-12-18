@@ -22,7 +22,7 @@
   const first = $derived(pd(month));
   const lead = $derived((first.getDay() + 6) % 7);
   const label = $derived(first.toLocaleDateString('en-US', {month: 'long', year: 'numeric'}));
-  const LABELS = {rest: 'Rest', off: 'No lift', dead: 'Dead week', free: 'Rest'} as Record<string, string>;
+  const LABELS = {rest: 'No lift', off: 'No lift', dead: 'Dead week', free: 'Rest'} as Record<string, string>;
   const days = $derived.by(() => {
     const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(),
       live = liveSession();

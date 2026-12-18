@@ -12,9 +12,11 @@ Commands and layout: README. Gate: `npm run check` and `npm test` (CI runs both)
 - Runes only in `.svelte` / `.svelte.ts`. Never write state inside a `$derived` or template. Model caches are module-level `$derived`.
 - Unsaved UI state: `ui` (`app/ui.svelte.ts`). Date: `lib/clock.svelte.ts` (reactive).
 - Today↔Session is a View Transition (`goTo`): `ui.view` changes a frame later.
-- Sheets: `openSheet(title, Component, props, {arrival, onClose})`. Rest timer: `startRest`/`endRest` (`app/session.ts`); its bar holds the set's Undo. While it runs the next set's fields are inert and Log set is disabled (no skip, no added time).
+- Sheets: `openSheet(title, Component, props, {arrival, onClose})`. Rest timer: `startRest`/`endRest` (`app/session.ts`); its bar holds the set's Undo. While it runs the next set's fields are inert and Log set is disabled (Skip ends it early; no added time).
 - Class names, ids, `data-*` are the contract: tests read them; keep when editing markup. No hover styles: use `:active`.
 - Motion: every tap that changes the UI animates. Reduced motion: no movement, opacity fades ≤150ms. Use `animate()`/`arrive()` (`lib/motion.ts`) or `use:pill` (choice group), `use:pulse={value}` (changing value), `use:reveal` (lists) from `ui/motion.ts`.
+
+Guide (header book icon): bullets in `ui/guide/content.ts`, numbers read from the model. Changing a training rule: update its Guide text too. Test: `guide.js`.
 
 Planning, schedule, gym and superset rules: `src/model/CLAUDE.md` (loads when a model file is read).
 

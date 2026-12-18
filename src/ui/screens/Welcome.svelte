@@ -8,7 +8,7 @@
   import RepPreview from '../demo/RepPreview.svelte';
   import Icon from '../Icon.svelte';
   import Brand from '../parts/Brand.svelte';
-  import {demoSheet} from '../sheets/index.ts';
+  import {demoSheet, openGuideSection} from '../sheets/index.ts';
 
   const DEMOS = [
     ['latM', 'Lateral raise'],
@@ -114,5 +114,6 @@
       </div>
     </section>
     <button class="primary" id="go" onclick={setUp}>Set up my gym <Icon name="arrow" size={22} /></button>
+    <button class="text" id="howItWorks" onclick={() => openGuideSection('basics')}>How Forma works</button>
   </div>
 {/if}

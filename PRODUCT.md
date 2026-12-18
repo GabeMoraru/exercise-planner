@@ -4,11 +4,11 @@
 
 ## Platform
 
-web
+web, used on iPhone from a Safari Add to Home Screen icon. Desktop browsers work but are out of scope.
 
 ## Users
 
-Lifters planning upper and lower body workouts and checking exercise form before and between sets.
+iPhone-only for now. Lifters planning upper and lower body workouts and checking exercise form before and between sets.
 
 ## Product Purpose
 
@@ -21,5 +21,6 @@ Forma is a Svelte web app that saves to local storage and, signed in with Google
 ## Product Principles
 
 - Keep logging quick on a phone.
+- Optimize for phone viewing and performance: small screens, touch targets, fast load and interaction, low battery use.
 - Make movement, setup and tempo easy to inspect.
 - Keep history and prescriptions tied to the right gym.

@@ -1,6 +1,10 @@
 # Notes for agents
 
-Svelte 5 (runes) + strict TS + Vite, mobile-first web (Chrome, Safari). Commands and layout: README. Gate: `npm run check` and `npm test` (CI runs both). Keep UI text short. Changing a path, name or rule documented here, in `src/model/CLAUDE.md` or in README: fix the doc in the same change. Delete lines the code now shows.
+Svelte 5 (runes) + strict TS + Vite.
+
+**Audience: iPhone users only**, running the site from its Safari "Add to Home Screen" icon (standalone, no browser chrome). Design, test and fix for that first (320×568 and 390×844; `mobile.js`): fit and read well on a small touch screen, and keep load, taps and animation fast on a phone CPU/GPU and battery (small bundle, no layout thrash, lazy-load heavy code). Desktop still works but is out of scope: never trade iPhone quality for it.
+
+Commands and layout: README. Gate: `npm run check` and `npm test` (CI runs both). Keep UI text short. Changing a path, name or rule documented here, in `src/model/CLAUDE.md` or in README: fix the doc in the same change. Delete lines the code now shows.
 
 ## State and UI
 

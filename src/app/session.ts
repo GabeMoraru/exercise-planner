@@ -68,14 +68,6 @@ export function startRest({
   ui.rest = {...details, ends_at: seconds ? Date.now() + total_ms : null, total_ms, finished: false};
   scheduleRestEnd();
 }
-/** Adds time to a running rest. */
-export function addRest(seconds: number) {
-  const rest = ui.rest;
-  if (!rest?.ends_at || rest.finished) return;
-  rest.ends_at += seconds * 1000;
-  rest.total_ms = Math.max(rest.total_ms, rest.ends_at - Date.now());
-  scheduleRestEnd();
-}
 export function endRest() {
   clearTimeout(restFinishTimer);
   clearTimeout(restClearTimer);

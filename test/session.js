@@ -1,4 +1,4 @@
-// Run with Playwright. The workout loop: rest timer after a logged set, undo of a logged set, undo of skipping today,
+// Run with Playwright. The workout loop: rest timer after a logged set gates the next one, undo of a logged set, undo of skipping today,
 // controls clear of overlays on small phones, one navigation per finish.
 import assert from 'node:assert/strict';
 import open, {launch} from './support/app.js';
@@ -59,9 +59,16 @@ import open, {launch} from './support/app.js';
     assert.match(await text('#rest small'), /20 × 5 · RIR 1/, 'receipt of the logged set');
     assert.match(await text('#toast'), /logged/);
     assert.equal(await p.locator('#toast.act').count(), 0, 'no toast action while the rest bar shows');
-    const before = await seconds();
-    await tap('#restAdd');
-    assert((await seconds()) >= before + 29, '+30s adds time');
+    // the rest gates the next set: its numbers show, but nothing logs until rest ends; no extra time, no skip
+    assert.equal(await p.locator('#restAdd, #restSkip').count(), 0, 'no +30s or Skip');
+    assert(await p.locator('#log').isDisabled(), 'Log set waits for the rest');
+    assert.match(await text('#log'), /^Log .+ after rest$/, 'Log set names the next set');
+    assert.equal(await p.locator('.setFields.gated[inert]').count(), 1, 'set fields locked during rest');
+    assert.equal(
+      await p.locator('#L').evaluate((input) => getComputedStyle(input.closest('.setFields')).opacity),
+      '1',
+      'the next set’s prescription stays fully readable',
+    );
 
     // on a small phone every rest and logger control is reachable (nothing covers its centre)
     for (const [width, height] of [
@@ -73,7 +80,9 @@ import open, {launch} from './support/app.js';
       await p.locator('#restUndo').scrollIntoViewIfNeeded();
       await p.waitForTimeout(300);
       const covered = await p.evaluate(() =>
+        // the gated set fields are locked on purpose while the rest runs
         [...document.querySelectorAll('#rest button, .logger button, .logger input')].flatMap((control) => {
+          if (control.closest('[inert]')) return [];
           const box = control.getBoundingClientRect();
           if (!box.width || box.bottom < 0 || box.top > innerHeight) return [];
           const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
@@ -95,15 +104,13 @@ import open, {launch} from './support/app.js';
     assert.equal(await p.inputValue('#R'), '5', 'undo restores the reps');
     assert.equal(await p.locator('[data-rir="1"][aria-pressed=true]').count(), 1, 'undo restores reps in reserve');
 
-    // adjusting the next set during rest keeps the countdown; Skip ends it
+    // once the rest runs out the next set unlocks and logs
     await logSet();
-    await p.locator('#L').focus();
-    await tap('.step [data-add="1"]');
-    await p.waitForTimeout(300);
-    assert.equal(await p.locator('#rest').count(), 1, 'editing the next set keeps the rest');
-    await tap('#restSkip');
-    await p.waitForTimeout(400);
-    assert.equal(await p.locator('#rest').count(), 0, 'Skip ends the rest');
+    await p.clock.fastForward(((await seconds()) + 1) * 1000);
+    await p.waitForTimeout(100);
+    assert.equal(await p.locator('#rest.done').count(), 1, 'rest finishes');
+    assert.equal(await p.locator('.setFields[inert]').count(), 0, 'set fields unlock');
+    assert(await p.locator('#log').isEnabled(), 'Log set unlocks');
 
     // a superset's A goes straight to B (no timer), then B rests and the rest runs out
     await logSet();
@@ -135,7 +142,7 @@ import open, {launch} from './support/app.js';
     assert.equal(await p.evaluate(() => T.ui.view), 'hist', 'the newer screen change wins');
 
     assert.deepEqual(errors, []);
-    console.log('Passed session loop: rest timer, undo log, undo skip, finish');
+    console.log('Passed session loop: rest timer gate, undo log, undo skip, finish');
   } finally {
     await browser.close();
   }

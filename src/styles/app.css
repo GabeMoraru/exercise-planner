@@ -1313,6 +1313,16 @@ h2.fieldLabel {
   background: var(--danger);
   color: #3a0d06;
 }
+/* a running rest gates the next set: its prescribed numbers and RIR target stay crisp (to set up the machine);
+   only the controls fade until rest ends */
+.setFields .step button,
+.setFields #rir button {
+  transition: opacity 0.15s;
+}
+.setFields.gated .step button,
+.setFields.gated #rir button:not(.goal) {
+  opacity: 0.3;
+}
 /* rest after a logged set: a mint ring drains over the rest, then glows */
 .restBar {
   display: flex;
@@ -1413,18 +1423,6 @@ h2.fieldLabel {
     transform: scale(0.6);
   }
 }
-#restAdd,
-#restSkip {
-  flex: none;
-  min-width: 48px;
-  padding: 0 10px;
-  border-radius: 13px;
-  background: #ffffff0a;
-  font-size: var(--t-label);
-}
-#restSkip {
-  color: var(--violet);
-}
 #restUndo {
   min-height: 32px;
   padding: 0 8px;
@@ -1453,11 +1451,6 @@ h2.fieldLabel {
   .restGo {
     width: 40px;
     height: 40px;
-  }
-  #restAdd,
-  #restSkip {
-    min-width: 44px;
-    padding: 0 7px;
   }
   .exThumb .repPreview {
     width: 60px;
@@ -2924,7 +2917,7 @@ main.setup section {
 }
 .cd:disabled {
   cursor: default;
-  opacity: 0.45;
+  opacity: 0.5;
 }
 .cd.done:disabled,
 .cd.now:disabled {

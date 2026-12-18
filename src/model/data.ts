@@ -103,8 +103,6 @@ export const MYDAYS: [string, DayMode][] = [
   ['home', 'off'],
   ['home', 'pref'],
 ];
-// rest in seconds between the two sides of a unilateral set (a slot's own rest follows the second side)
-export const SIDE_REST = 60;
 // equipment types: default load step in lb
 export const STEP: Record<Loading, number> = {stack: 5, cable: 2.5, plate: 10, db: 5, plateHand: 5, smith: 10, bar: 5};
 // exercise catalog. eq: equipment type; per-gym names where machines differ
@@ -330,19 +328,18 @@ Object.entries<Requirement[]>({
   pushEZs: [CBL, 'bench'],
   pushEZ: [CBL],
 }).forEach(([k, q]) => (EX[k].q = q));
-// slot: ex (string or {home,work}), sets, rir targets per set, range, rest(s), sides (sets are L/R), ask (keep/drop pending), sup (superset with the slot before)
-// sup: superset, done straight after the slot before it with no rest between
+// slot: ex (string or {home,work}), sets, rir targets per set, range, sides (sets are L/R), ask (keep/drop pending), sup (superset with the slot before)
+// sup: superset, done straight after the slot before it with no rest between (slotAt() sets each slot's rest)
 const S = (
   ex: Slot['ex'],
   sets: number,
   rir: number[],
-  o: {range?: [number, number]; rest?: number; sides?: 1; ask?: 1; sup?: 1} = {},
+  o: {range?: [number, number]; sides?: 1; ask?: 1; sup?: 1} = {},
 ): Slot => ({
   ex,
   sets,
   rir,
   range: o.range || [5, 10],
-  rest: o.rest || 150,
   sides: o.sides,
   ask: o.ask,
   sup: o.sup,
@@ -354,7 +351,7 @@ export const TPL: Templates = {
     slots: [
       S('pecfly', 1, [1]),
       S('incline', 2, [1, 0.5]),
-      S({home: 'rowH', work: 'rowW'}, 2, [1, 1], {range: [4, 8], rest: 180}),
+      S({home: 'rowH', work: 'rowW'}, 2, [1, 1], {range: [4, 8]}),
       S({home: 'kelsoH', work: 'kelsoW'}, 2, [1, 0.5], {sup: 1}),
       S('pushdown', 1, [0]),
       S('ohext', 1, [1]),
@@ -368,21 +365,21 @@ export const TPL: Templates = {
     name: 'Lower A',
     type: 'L',
     slots: [
-      S('toepress', 2, [1, 0.5], {sides: 1, rest: 90}),
+      S('toepress', 2, [1, 0.5], {sides: 1}),
       S('legext', 2, [1, 0.5]),
       S({home: 'curlS', work: 'curlL'}, 1, [0.5]),
-      S('legpress', 1, [1.5], {rest: 180}),
+      S('legpress', 1, [1.5]),
       S('adduct', 1, [1]),
       S({home: 'crunchM', work: 'crunchC'}, 2, [1, 0.5]),
       S('wrist', 2, [1, 0]),
-      S('neck', 2, [1, 1], {range: [6, 10], rest: 90}),
+      S('neck', 2, [1, 1], {range: [6, 10]}),
     ],
   },
   UB: {
     name: 'Upper B',
     type: 'U',
     slots: [
-      S({home: 'rowH', work: 'rowW'}, 2, [1, 1], {range: [4, 8], rest: 180}),
+      S({home: 'rowH', work: 'rowW'}, 2, [1, 1], {range: [4, 8]}),
       S({home: 'kelsoH', work: 'kelsoW'}, 2, [1, 0.5], {sup: 1}),
       S('latC', 2, [1, 1]),
       S('pushdown', 1, [0]),
@@ -398,14 +395,14 @@ export const TPL: Templates = {
     name: 'Lower B',
     type: 'L',
     slots: [
-      S('toepress', 2, [1, 0.5], {sides: 1, rest: 90}),
-      S('legextU', 2, [1, 0.5], {sides: 1, rest: 90}),
+      S('toepress', 2, [1, 0.5], {sides: 1}),
+      S('legextU', 2, [1, 0.5], {sides: 1}),
       S({home: 'curlS', work: 'curlL'}, 1, [0.5]),
       S('adduct', 1, [1]),
-      S('legpressM', 1, [1], {range: [5, 8], rest: 180}),
+      S('legpressM', 1, [1], {range: [5, 8]}),
       S({home: 'crunchM', work: 'crunchC'}, 2, [1, 0.5]),
       S('wrist', 2, [1, 0]),
-      S('neck', 2, [1, 1], {range: [6, 10], rest: 90}),
+      S('neck', 2, [1, 1], {range: [6, 10]}),
     ],
   },
 };

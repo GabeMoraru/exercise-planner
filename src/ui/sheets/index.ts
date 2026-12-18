@@ -5,6 +5,7 @@ import {EX} from '../../model/data.ts';
 import {DEMO} from '../demo/form.ts';
 import type {Session} from '../../model/types.ts';
 import DemoSheet from './DemoSheet.svelte';
+import InstallSheet from './InstallSheet.svelte';
 import MachineSetupSheet from './MachineSetupSheet.svelte';
 import SlotSheet from './SlotSheet.svelte';
 import {slotAt} from '../../model/plan.svelte.ts';
@@ -29,4 +30,11 @@ export function openSlotSheet(session: Session, index: number, pick = 0, arrival
     {session, index: pair ? page[pick].i : index, note: pair ? '' : timeLabel(slotAt(session, index).rest)},
     {arrival},
   );
+}
+/** In Safari on an iPhone or iPad (not opened from the Home Screen): how to add Forma to the Home Screen */
+export function offerHomeScreen() {
+  const agent = navigator.userAgent,
+    iOS = /iP(hone|ad|od)/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
+  if (!iOS || (navigator as Navigator & {standalone?: boolean}).standalone) return;
+  openSheet('Add to Home Screen', InstallSheet, {});
 }

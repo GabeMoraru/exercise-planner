@@ -2,21 +2,32 @@
 
 Hypertrophy planner (Upper/Lower ×2), a web app on GitHub Pages.
 
-- `index.html` + `css/` + `js/` – the app, no build step. Opened from a file or an unknown host it saves to `localStorage` only.
-- On GitHub Pages it signs in with Google (Firebase) and syncs to Firestore (one doc `cfg`, one per session `s_<date>_<tpl>`).
+- Mobile-first web app (Chrome, Safari), built with [Vite](https://vite.dev) from plain ES modules in `src/`. Served from an unknown host it saves to `localStorage` only.
+- On GitHub Pages and `localhost` it signs in with Google (Firebase) and syncs to Firestore (one doc `cfg`, one per session `s_<date>_<tpl>`).
 
 ## Exercise demonstrations
 
-`js/form.js` owns the exercise poses, camera presets, orbit controls and movement guides. `js/studio.js` poses the athlete and builds the equipment. The main view uses `js/gpu.js` for WebGL when available. A software renderer draws small previews and handles browsers without WebGL. All assets ship with the app.
+`src/ui/demo/form.js` owns the exercise poses, camera presets, orbit controls and movement guides. `src/ui/demo/studio.js` poses the athlete and builds the equipment. The main view uses `src/ui/demo/gpu.js` for WebGL when available. A software renderer draws small previews and handles browsers without WebGL. All assets ship with the app.
 
 The anatomical model, grip inset, equipment and movement guides share 3D exercise landmarks in both presets and during rotation. Each demonstration loops automatically at the exercise’s programmed tempo. No model downloads or asset generation are required.
 
 ## Development
 
 ```sh
-npm install && npm run test:install   # Playwright + Chromium, dev only
-npm run check                         # files load in order, scripts parse as one
+npm install && npm run test:install   # deps + Playwright Chromium
+npm run dev                           # dev server with hot reload (localhost signs in with Google)
+npm run check                         # ESLint, Prettier check, production build
 npm test                              # every test/*.js; or run one: node test/form.js
+npm run format                        # apply Prettier
 ```
 
-Open `index.html` directly in a browser to use the app. Merging to `main` publishes it to GitHub Pages.
+| Path            | What                                                                    |
+| --------------- | ----------------------------------------------------------------------- |
+| `src/main.js`   | entry: boot and sync                                                    |
+| `src/model/`    | catalog, state and saving, blocks, scheduling, exercise selection       |
+| `src/ui/`       | views, sheets, session logger, motion, icons; `demo/` 3D exercise demos |
+| `src/services/` | sync (`cloud.js`) and the Firebase SDK behind it (`firebase.js`)        |
+| `src/lib/`      | DOM and date helpers                                                    |
+| `public/`       | manifest and icons, copied as-is                                        |
+
+Merging to `main` builds `dist/` and publishes it to GitHub Pages (`.github/workflows/deploy.yml`).

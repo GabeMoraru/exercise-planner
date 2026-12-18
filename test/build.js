@@ -10,7 +10,12 @@ import {build, preview} from 'vite';
 const outDir = mkdtempSync(join(tmpdir(), 'forma-dist-'));
 await build({logLevel: 'error', build: {outDir, emptyOutDir: true}});
 // served under a sub-path, like the GitHub Pages project URL
-const server = await preview({logLevel: 'error', base: '/exercise-planner/', build: {outDir}, preview: {host: '127.0.0.1', port: 0}});
+const server = await preview({
+  logLevel: 'error',
+  base: '/exercise-planner/',
+  build: {outDir},
+  preview: {host: '127.0.0.1', port: 0},
+});
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({viewport: {width: 390, height: 844}});

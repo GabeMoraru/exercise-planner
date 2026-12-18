@@ -16,7 +16,7 @@ export interface RestState {
   headline: string;
   /** true once nothing is left to log after this set (it was an update, or the last set): the bar shows a check */
   nothing_left_to_log: boolean;
-  /** what was just logged, e.g. "100 × 6 · RIR 2-1" */
+  /** what was just logged, e.g. "100 × 6 · RIR 1-2" */
   receipt: string;
   /** takes the logged set back (the bar's Undo button) */
   undo_last_log: () => void;

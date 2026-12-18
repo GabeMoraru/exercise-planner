@@ -1,4 +1,5 @@
-local();pending=!known;render();
+// on the web the device copy waits for sign-in: it belongs to one account
+const web=onWeb();if(!web)local();pending=!known;render();
 window.claude?.hot?.snapshot?.(()=>({view,sx,draft,hg,query}));
 const resume=d=>{
  if(!d?.view)return;
@@ -7,8 +8,9 @@ const resume=d=>{
 };
 window.claude?.hot?.ready?window.claude.hot.ready(resume):0;
 (async()=>{try{
- db=await window.claude?.use?.('db');const user=db&&await window.claude.use('user');
- if(!db||!user)throw 0;uid=await user.id();col='data/users/'+uid;
+ const cloud=await cloudConnect();
+ if(!cloud)throw 0;db=cloud.db;uid=cloud.uid;col='data/users/'+uid;
+ if(web){pending=!known;render()}
  const timer=setTimeout(()=>{toast('Working from this device for now');ready()},10000);
  db.collection(col).onSnapshot(q=>{clearTimeout(timer);if(q.metadata?.fromCache&&!q.docs.length)return;
   let hasCfg=false;const was=canon([st.cfg,st.sess]),held=[st.cfg,{...st.sess}];
@@ -20,7 +22,7 @@ window.claude?.hot?.ready?window.claude.hot.ready(resume):0;
   const same=canon([st.cfg,st.sess])===was;
   if(same){st.cfg=held[0];Object.assign(st.sess,held[1])}
   _bc=null;saveLocal();const first=pending;pending=false;if(view!=='sess'&&!panel.open&&(first||!same))render()},e=>{clearTimeout(timer);toast('Sync paused; saving on this device');ready()});
-}catch(e){ready()}})();
+}catch(e){if(web&&!known)local();ready()}})();
 // JSON with sorted keys, so a synced copy compares equal to the local one
 function canon(x){return JSON.stringify(x,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0)):v)}
 function ready(){if(pending){pending=false;render()}}

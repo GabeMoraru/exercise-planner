@@ -33,16 +33,17 @@ function goTo(name){
 $('tabs').innerHTML=Object.entries(tabs).map(([k,name])=>`<button data-view="${k}"><i class="tabFill"></i>${icon(k,22)}${name}</button>`).join('');
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>goTo(b.dataset.view));
 function render(){
- const session=view==='sess',screen=!st.cfg.gyms?'welcome':view;
+ const session=view==='sess',screen=authNeeded?'signin':!st.cfg.gyms?'welcome':view;
  const bar=$('header'),tabs=$('tabs'),shown=!bar.hidden&&!tabs.hidden;
- bar.hidden=session||!st.cfg.gyms;tabs.hidden=!!st.cfg.onboarding;
+ bar.hidden=session||!st.cfg.gyms||authNeeded;tabs.hidden=!!st.cfg.onboarding;
  // the bottom tab bar docks in when leaving a session or finishing onboarding
  if(!shown&&!bar.hidden&&!tabs.hidden&&getComputedStyle(tabs).position==='fixed')motion(tabs,[{transform:'translateY(100%)'},{transform:'none'}],340);
  // entrance animations (charts, meters, the dumbbell) play when a screen opens, not on every redraw
  const entering=v.dataset.shown!==screen;
  if(entering){v.dataset.shown=screen;clearTimeout(render.t);render.t=setTimeout(()=>v.classList.remove('enter'),1200)}
  const keep=entering||v.classList.contains('enter');
- if(!st.cfg.gyms)vWelcome();
+ if(authNeeded)vSignIn();
+ else if(!st.cfg.gyms)vWelcome();
  else if(session)renderSess();
  else{
   document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.view===view));
@@ -312,6 +313,48 @@ function vWelcome(){
   st.cfg={...CFG0,gyms:[{id:'g'+Date.now().toString(36),name:'My gym',ic:'home',db:100,eq:[...EQALL]}],days:[0,1,2,3,4,5,6].map(d=>({g:null,s:[1,2,4,6].includes(d)?'pref':'rest'})),maxRow:2,onboarding:1};
   saveCfg();goTo('setup')}
 }
+// web app only: Firebase accounts (cloud.js)
+function vSignIn(){
+ v.className='welcome signin';
+ v.innerHTML=`<div class="welcomeBody">
+ <div class="welcomeMark">${document.querySelector('.brand').innerHTML}</div>
+ <div class="intro"><h1>Plan your <em>next lift.</em></h1>
+ <p>Sign in to keep your plan and history on every device.</p></div>
+ <section class="authCard" aria-label="Sign in">
+ <button class="primary" id="google">Continue with Google</button>
+ <p class="authOr">or</p>
+ <form id="authForm" novalidate>
+ <label>Email<input id="authEmail" name="email" type="email" autocomplete="email" inputmode="email" required></label>
+ <label>Password<input id="authPass" name="password" type="password" autocomplete="current-password" minlength="6" required></label>
+ <p class="authMsg" id="authMsg" role="status"></p>
+ <button class="primary" id="authGo">Sign in</button>
+ <div class="authLinks"><button type="button" class="text" id="authMode">Create account</button><button type="button" class="text" id="authReset">Forgot password?</button></div>
+ </form></section></div>`;
+ let create=false;
+ const say=(m,ok)=>{$('authMsg').textContent=m;$('authMsg').classList.toggle('ok',!!ok);if(m)motion($('authMsg'),[{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],220)};
+ const busy=on=>v.querySelectorAll('.authCard button').forEach(b=>b.disabled=on);
+ const run=async job=>{busy(true);say('');const m=await job;busy(false);say(m);return m};
+ $('google').onclick=()=>run(webAuth.google());
+ $('authMode').onclick=()=>{
+  create=!create;say('');buzz(6);
+  $('authGo').textContent=create?'Create account':'Sign in';
+  $('authMode').textContent=create?'I have an account':'Create account';
+  $('authPass').autocomplete=create?'new-password':'current-password';
+  $('authReset').hidden=create;
+  motion($('authGo'),[{scale:.96},{scale:1}],220)
+ };
+ $('authReset').onclick=async()=>{
+  const email=$('authEmail').value.trim();
+  if(!email)return say('Enter your email first.');
+  if(!await run(webAuth.reset(email)))say('Reset link sent. Check your email.',1)
+ };
+ $('authForm').onsubmit=e=>{
+  e.preventDefault();
+  const email=$('authEmail').value.trim(),pass=$('authPass').value;
+  if(!email||!pass)return say('Enter your email and password.');
+  run(create?webAuth.create(email,pass):webAuth.signIn(email,pass))
+ }
+}
 function daysHTML(){const G=gyms(),c=st.cfg;return `<section>${heading('Usual week')}<p class="note">Choose your available lifting days. The plan uses at most 4 a week, never more than 2 in a row.</p>
  <div class="surface">${WEEK.map(d=>{const x=c.days[d],mode=c.days[d].s==='pref'?'pref':'rest';return `<div class="row wk"><span class="datebox">${DAYS[d]}</span><div class="wkBody">
   <div class="choices">${MODES.map(([k,l])=>`<button aria-label="${DAYS[d]} · ${l}" data-wd="${d}" data-mode="${k}" aria-pressed="${mode===k}">${l}</button>`).join('')}</div>
@@ -345,8 +388,10 @@ function vSetup(){
  <p class="note">Tap a gym to name it and check its equipment. New gyms start with everything selected.</p>
  <section>${heading('Your gyms',G.length<3?`<button class="text" id="addGym">${icon('plus',16)}Add gym</button>`:'')}
  <div class="surface">${G.map(g=>`<button class="row" data-gid="${g.id}">${icon(g.ic)}<span class="name">${esc(g.name)}<small>${g.eq.length} of ${EQALL.length} items${g.eq.includes('db')?' · dumbbells to '+g.db+' lb':''}</small></span>${icon('right',17)}</button>`).join('')}</div></section>
- <button class="primary" id="setupDone">Review schedule ${icon('arrow')}</button>`;
+ <button class="primary" id="setupDone">Review schedule ${icon('arrow')}</button>
+ ${fbAuth?.currentUser?`<p class="note account">${esc(fbAuth.currentUser.email||'Signed in')} · <button class="text" id="signOut">Sign out</button></p>`:''}`;
  $('setupDone').onclick=()=>goTo('week');
+ if($('signOut'))$('signOut').onclick=()=>webAuth.signOut();
  if($('addGym'))$('addGym').onclick=()=>gymSheet();
  v.querySelectorAll('[data-gid]').forEach(b=>b.onclick=()=>gymSheet(b.dataset.gid));
 

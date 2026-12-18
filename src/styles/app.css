@@ -3629,6 +3629,10 @@ main.setup section {
   letter-spacing: 0;
   color: var(--muted);
 }
+/* "2 warm-ups" stays on one line */
+.ssTxt .warmups {
+  white-space: nowrap;
+}
 .ssCount {
   flex: none;
   display: flex;

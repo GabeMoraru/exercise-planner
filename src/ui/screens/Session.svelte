@@ -465,11 +465,9 @@
           <div class="steps">
             {@render stepper('L', 'Weight (lb)', L)}{@render stepper('R', 'Reps', R)}
           </div>
-          {#if !p.feeler}
+          {#if !p.feeler && p.why}
             <p class="coach">
-              <span>{p.why}</span>{#if p.last}<span>
-                  Last: {p.last.load} × {p.last.reps} @ {rirLabel(p.last.rir)}
-                </span>{/if}
+              <span>{p.why}</span>
             </p>
           {/if}
           <div class="fieldRow">
@@ -493,9 +491,7 @@
             {/each}
           </div>
           <p class={['rirCaption', rv === PAST_FAILURE && 'over']} use:pulse={rv}>
-            {rv == null
-              ? 'How many more reps could you do?'
-              : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
+            {rv == null ? '' : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
           </p>
         </div>
         {#if rest}

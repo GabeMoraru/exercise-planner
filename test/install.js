@@ -44,19 +44,26 @@ async function finishOnboarding(p) {
         // every scene in order; the touch dot rests on the element each tap names
         for (let scene = 0; scene < 6; scene++) {
           await p.waitForSelector(`.a2hsScreen[data-step="${scene}"]`, {timeout: 5000});
-          await p.waitForTimeout(1000);
-          const aim = await p.evaluate((k) => {
-            const target = document.querySelector(`[data-target="${k}"]`);
-            const touch = document.querySelector('.a2hsTouch');
-            if (!target) return {shown: touch.classList.contains('shown')};
-            const a = target.getBoundingClientRect(),
-              b = touch.getBoundingClientRect();
-            const x = b.left + b.width / 2,
-              y = b.top + b.height / 2;
-            return {shown: true, inside: x > a.left && x < a.right && y > a.top && y < a.bottom};
-          }, scene);
-          if (scene < 5) assert(aim.inside, `the dot presses tap ${scene + 1} (${width}px)`);
-          else assert.equal(aim.shown, false, 'no dot on the Home Screen');
+          // the dot glides to its target (app.css .a2hsTouch), slower on a busy runner: wait for it to land
+          if (scene < 5)
+            await p
+              .waitForFunction(
+                (k) => {
+                  const target = document.querySelector(`[data-target="${k}"]`);
+                  const a = target.getBoundingClientRect(),
+                    b = document.querySelector('.a2hsTouch').getBoundingClientRect();
+                  const x = b.left + b.width / 2,
+                    y = b.top + b.height / 2;
+                  return x > a.left && x < a.right && y > a.top && y < a.bottom;
+                },
+                scene,
+                {timeout: 1500},
+              )
+              .catch(() => assert.fail(`the dot presses tap ${scene + 1} (${width}px)`));
+          else {
+            await p.waitForTimeout(1000);
+            assert.equal(await p.locator('.a2hsTouch.shown').count(), 0, 'no dot on the Home Screen');
+          }
         }
         // Pause holds the clip; Play picks up where it was
         await p.locator('#a2hsPlay').tap();

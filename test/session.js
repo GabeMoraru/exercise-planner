@@ -47,7 +47,14 @@ import open from './support/app.js';
     };
 
     // log a set: a rest countdown with the receipt and Undo; the toast only says so (no button over the controls)
+    // on a small phone, logging moves to the next screen and brings the rest bar into view, not the top of the page
+    await p.setViewportSize({width: 320, height: 568});
     await logSet();
+    await p.waitForTimeout(700);
+    assert(
+      await p.evaluate(() => document.getElementById('restUndo').getBoundingClientRect().bottom <= innerHeight),
+      'the rest bar and its Undo are in view after moving on',
+    );
     assert.equal(await logged(), 1);
     assert.match(await text('#rest .restText b'), /^\d+:\d\d$/, 'rest countdown shows');
     assert.match(await text('#rest small'), /20 × 5 · RIR 1/, 'receipt of the logged set');

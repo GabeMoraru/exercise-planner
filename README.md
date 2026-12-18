@@ -2,7 +2,7 @@
 
 Hypertrophy planner (Upper/Lower ×2), a web app on GitHub Pages.
 
-- Mobile-first web app (Chrome, Safari), built with [Svelte 5](https://svelte.dev) and TypeScript, bundled by [Vite](https://vite.dev). Served from an unknown host it saves to `localStorage` only.
+- Web app for iPhone, run from Safari's Add to Home Screen icon (desktop works, out of scope), built with [Svelte 5](https://svelte.dev) and TypeScript, bundled by [Vite](https://vite.dev). Served from an unknown host it saves to `localStorage` only.
 - On GitHub Pages and `localhost` it signs in with Google (Firebase) and syncs to Firestore (one doc `cfg`, one per session `s_<date>_<tpl>`).
 
 ## Exercise demonstrations

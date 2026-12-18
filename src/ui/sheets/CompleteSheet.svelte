@@ -2,9 +2,9 @@
   import type {Action} from 'svelte/action';
   import {closeSheet} from '../../app/sheet.svelte.ts';
   import {reducedMotion} from '../../lib/motion.ts';
-  import {levelOf, levelStart, type SessionPoints} from '../../model/points.svelte.ts';
+  import type {SessionPoints} from '../../model/points.svelte.ts';
   import Icon from '../Icon.svelte';
-  import XpBar from '../parts/XpBar.svelte';
+  import XpGain from '../parts/XpGain.svelte';
 
   let {
     sets,
@@ -17,6 +17,8 @@
     next,
     earned,
     xpBefore,
+    streak,
+    newBadges,
   }: {
     sets: number;
     gym: string;
@@ -28,12 +30,9 @@
     next: {name: string; day: string} | null;
     earned: SessionPoints | null;
     xpBefore: number;
+    streak: number;
+    newBadges: string[];
   } = $props();
-  // where the level bar starts and ends (0-1 of a level)
-  const levelBefore = $derived(levelOf(xpBefore));
-  const xpAfter = $derived(xpBefore + (earned?.total ?? 0));
-  const levelAfter = $derived(levelOf(xpAfter));
-  const share = (xp: number, level: number) => (xp - levelStart(level)) / (levelStart(level + 1) - levelStart(level));
   const compared = $derived(up + same + down);
   const plural = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's');
 
@@ -83,21 +82,7 @@
     .filter(Boolean)
     .join(' · ')}
 </p>
-{#if earned}
-  <div class="xpGain" style="--i:4">
-    <p class="xpHead">
-      <b>+<span use:countUp={earned.total}>{earned.total}</span> XP</b>
-      <span class={[levelAfter > levelBefore && 'levelUp']}>Level {levelAfter}</span>
-    </p>
-    <XpBar
-      from={levelAfter > levelBefore ? share(xpBefore, levelBefore) : share(xpBefore, levelAfter)}
-      to={share(xpAfter, levelAfter)}
-      levelUp={levelAfter > levelBefore}
-      delay={900}
-    />
-    <p class="xpLines">{earned.lines.map((line) => `${line.label} +${line.xp}`).join(' · ')}</p>
-  </div>
-{/if}
+{#if earned}<XpGain {earned} {xpBefore} {streak} {newBadges} />{/if}
 {#if next}
   <p class="nextUp" style="--i:5"><span>Next</span><b>{next.name} · {next.day}</b><Icon name="week" size={18} /></p>
 {/if}

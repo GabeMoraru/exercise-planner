@@ -62,10 +62,10 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     const lines = (id) => p.evaluate((id) => T.sessionPoints(id).lines.map((x) => x.label + ' ' + x.xp), id);
     const first = await lines('s_2027-01-04_UA');
     assert(first.includes('1 set 10') && first.includes('1 set, rest skipped 5'), 'a skipped rest earns 5: ' + first);
-    assert(first.includes('Workout finished 50'));
-    assert((await lines('s_2027-01-08_LB')).includes('Week target reached 100'), 'the 4th workout reaches the target');
+    assert(first.includes('Finished 50'));
+    assert((await lines('s_2027-01-08_LB')).includes('Week target 100'), 'the 4th workout reaches the target');
     assert(
-      (await lines('s_2027-01-18_LB')).some((x) => x.startsWith('Streak bonus ×1.1')),
+      (await lines('s_2027-01-18_LB')).some((x) => x.startsWith('Streak ×1.1')),
       'a week after one on target earns +10%',
     );
     // what you lift never changes XP
@@ -129,7 +129,7 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await tap('#confirmFinish');
     await fresh.waitForSelector('dialog[open] .xpGain');
     assert.match(await fresh.locator('.xpHead b').innerText(), /^\+\d+ XP$/);
-    assert.match(await fresh.locator('.xpLines').innerText(), /rest skipped \+5/);
+    assert.match(await fresh.locator('.xpChips').innerText(), /\+5\s+1 set, rest skipped/);
     const fits = () =>
       fresh.evaluate(() => {
         const dialog = document.querySelector('dialog[open]');

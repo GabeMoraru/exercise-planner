@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  {ignores: ['dist/', 'node_modules/', 'test-results/']},
+  {ignores: ['dist/', 'node_modules/', 'test-results/', 'public/']},
   js.configs.recommended,
   // empty catches are deliberate: storage or a browser feature being unavailable is not an error
   {

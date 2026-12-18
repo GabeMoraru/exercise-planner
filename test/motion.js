@@ -31,6 +31,8 @@ const shots=process.env.SHOTS;
     return n
    };
    const day=await p.evaluate(()=>T.dow(T.today())),other=(day+1)%7;
+   // today must be a Lift day so Today has a session (#place, #start) whatever day the test runs
+   if(await p.locator(`[data-wd="${day}"][data-mode=pref]`).getAttribute('aria-pressed')!=='true'){await tap(`[data-wd="${day}"][data-mode=pref]`);await p.waitForTimeout(500)}
    const lift=await p.locator(`[data-wd="${other}"][data-mode=pref]`).getAttribute('aria-pressed');
    const mode=lift==='true'?'rest':'pref';
    const pill=async()=>{await tap(`[data-wd="${other}"][aria-pressed=false]`);await p.waitForTimeout(60);const n=await p.locator('.mGhost').count();await p.waitForTimeout(450);return n};

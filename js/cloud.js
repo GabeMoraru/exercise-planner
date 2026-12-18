@@ -7,7 +7,7 @@ const FIREBASE={apiKey:'AIzaSyBvIu7s-J8DkClN4vK_gA4V5C2RCFOrbYc',authDomain:'for
 const FB_SDK='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
 let authNeeded=false,fbAuth=null;
 // the web app with Firebase set up (a test may supply its own window.firebase)
-const onWeb=()=>!!(window.firebase||FIREBASE.apiKey&&/(^|\.)(github\.io|localhost)$/.test(location.hostname));
+const onWeb=()=>!!(window.firebase||FIREBASE.apiKey&&/(^|\.)(github\.io|liftforma\.com|localhost)$/.test(location.hostname));
 const loadScript=src=>new Promise((done,fail)=>{const s=document.createElement('script');s.src=src;s.onload=done;s.onerror=fail;document.head.append(s)});
 async function firebaseReady(){
  if(!window.firebase)for(const part of ['app','auth','firestore'])await loadScript(FB_SDK+part+'-compat.js');

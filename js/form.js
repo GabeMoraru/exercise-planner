@@ -760,12 +760,12 @@ const formView=(()=>{
 })();
 const {specs:DEMO,html:demoPlayer,start:demoStart}=formView;
 const cueList=(a,t)=>a?.length?`<h3 class="cueHead">${t}</h3><ul class="cues">${a.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:'';
+// an exercise's Setup and Do cues, as shown under its form demo
+const exCues=ex=>cueList(HOW[ex]?.s,'Setup')+cueList(HOW[ex]?.d,'Do');
 function demoSheet(ex,back){
  const d=DEMO[ex],e=EX[ex],w=HOW[ex];if(!d)return;
- const list=(t,a)=>cueList(a,t);
  sheet(e.n,`${back?`<button class="text" id="dmBack">${icon('left',16)}Back</button>`:''}<p class="note">${esc(w?.w||e.m)}</p>${demoPlayer(ex)}
- ${list('Setup',w?.s)}${list('Do',w?.d)}
- <a class="primary" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.n)}" target="_blank" rel="noopener">${icon('play',18)} Watch a video</a>`);
+ ${exCues(ex)}`);
  if(back)$('dmBack').onclick=back;
  demoStart()}
 /* Mirrored muscle maps, cropped to the relevant upper or lower body. */

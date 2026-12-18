@@ -41,7 +41,7 @@ function exSheet(ex,g,how){
  const e=EX[ex],gs=exGyms(ex),cur=gs.find(x=>x.g===g)||gs[0];
  const k=cur?.k||ex+'@'+(g||gyms()[0].id),h=exHistory(k).slice().reverse(),back=()=>exSheet(ex,cur?.g,'back');
  sheet(e.n,`<p class="note">${esc(HOW[ex]?.w||e.m)}</p>${demoPlayer(ex)}
- ${cueList(HOW[ex]?.s,'Setup')}${cueList(HOW[ex]?.d,'Do')}
+ ${exCues(ex)}
  ${gs.length>1?`<div class="pair exGym">${gs.map(x=>`<button data-xg="${x.g}" aria-pressed="${x===cur}">${icon(gymIcon(x.g),18)}${gymName(x.g)}${isVisit(x.g)?' '+shortDate(x.g.slice(2)):''}</button>`).join('')}</div>`:`<p class="note">${gymName(cur?.g)}</p>`}
  ${setupRow(k)}
  ${trend(exHistory(k))}${histTable(h)}`,how);

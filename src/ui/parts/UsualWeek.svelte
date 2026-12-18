@@ -55,8 +55,16 @@
               </button>
             {/each}
           </div>
-          {#if gyms().length > 1 && mode === 'pref'}
-            <select data-wg={d} aria-label="{DAYS[d]} gym" value={gymOf(d)} onchange={(e) => setGym(e, d)}>
+          {#if gyms().length > 1}
+            <!-- always present with several gyms: it fades in and out in place, so nothing around it jumps -->
+            <select
+              class:away={mode !== 'pref'}
+              inert={mode !== 'pref'}
+              data-wg={d}
+              aria-label="{DAYS[d]} gym"
+              value={gymOf(d)}
+              onchange={(e) => setGym(e, d)}
+            >
               {#each gyms() as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
             </select>
           {/if}

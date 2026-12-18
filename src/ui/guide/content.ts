@@ -1,7 +1,6 @@
 /* The Guide: how Forma trains you, in short bullets. Numbers come from the model so the text follows the rules. */
 import {timeLabel} from '../../lib/dates.ts';
-import {REST_SECONDS, SIDE_REST} from '../../model/data.ts';
-import {LEN, LONG_REST_SECONDS} from '../../model/plan.svelte.ts';
+import {LEN, LONG_REST_SECONDS, REST_SECONDS, UNILATERAL_REST_SECONDS} from '../../model/plan.svelte.ts';
 
 export interface GuidePart {
   heading: string;
@@ -144,11 +143,10 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Rest',
         points: [
-          `Compounds: ${minutes(REST_SECONDS.compound)}. Isolations: ${minutes(REST_SECONDS.isolation)}.`,
+          `Most exercises: ${minutes(REST_SECONDS)}.`,
           `Leg presses and hack squat: ${minutes(LONG_REST_SECONDS)}. They are the most demanding lifts.`,
-          `Neck: ${REST_SECONDS.neck} s.`,
-          `One side at a time: ${SIDE_REST} s between sides, full rest after the second.`,
-          'The timer starts when you log a set.',
+          `One side at a time: ${UNILATERAL_REST_SECONDS} s between sides and after the set.`,
+          'The timer starts when you log a set. The next set unlocks when it ends.',
         ],
       },
       {

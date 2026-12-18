@@ -4,7 +4,7 @@ import {EX, LADDER, M4} from './data.ts';
 import {DEAD, plan} from './schedule.svelte.ts';
 import {autoTpl, exAt, primaryExercise} from './select.svelte.ts';
 import {doneList, store} from './store.svelte.ts';
-import type {Block, DateKey, MuscleGroup, PlannedSession, Session, Slot, Templates} from './types.ts';
+import type {Block, DateKey, MuscleGroup, PlannedSession, PrescribedSlot, Session, Slot, Templates} from './types.ts';
 
 // auto plan: each block has an upper and a lower focus, primary (f1) and secondary (f2). Muscles without focus in one
 // block get it in the next, so over three blocks each is primary once. Accessory muscles are never a focus.
@@ -101,17 +101,25 @@ function setsAndRir(b: Block, m: number, ex: string, extra = 0) {
 // reps: 4-6 for everything except neck and core, which stay at 8-12 (never that heavy)
 export const REPS = (ex: string | null | undefined): [number, number] | null =>
   !ex || !EX[ex] ? null : EX[ex].g === 'neck' || EX[ex].g === 'abs' ? [8, 12] : [4, 6];
-// leg presses and the hack squat are the most demanding lifts: 5 minutes after each set
+// rest after a set: leg presses and the hack squat (the most demanding lifts) 5 min, unilateral work 1 min
+// (also between its two sides), everything else 2:30
 const LONG_REST_EXERCISES = new Set(['legpress', 'legpressM', 'plateLP', 'hack']);
-export const LONG_REST_SECONDS = 300;
+export const LONG_REST_SECONDS = 300,
+  UNILATERAL_REST_SECONDS = 60,
+  REST_SECONDS = 150;
+const restAfter = (ex: string | null | undefined, sides: Slot['sides']) =>
+  ex && LONG_REST_EXERCISES.has(ex)
+    ? LONG_REST_SECONDS
+    : sides || (ex && EX[ex]?.uni)
+      ? UNILATERAL_REST_SECONDS
+      : REST_SECONDS;
 /** a session's slot with this week's sets, RIR targets, rep range and rest */
-export function slotAt(s: Session | PlannedSession, i: number): Slot {
+export function slotAt(s: Session | PlannedSession, i: number): PrescribedSlot {
   const sl = baseSlot(s, i);
   if (!sl) return sl;
   const ex = exAt(s, i),
-    r = REPS(ex),
-    rest = ex && LONG_REST_EXERCISES.has(ex) ? LONG_REST_SECONDS : sl.rest;
-  return {...sl, rest, ...(r && {range: r})};
+    r = REPS(ex);
+  return {...sl, rest: restAfter(ex, sl.sides), ...(r && {range: r})};
 }
 function baseSlot(s: Session | PlannedSession, i: number): Slot {
   const b = blockOf(s),

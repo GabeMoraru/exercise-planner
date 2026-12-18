@@ -1,5 +1,5 @@
 /* Exercise selection, per-gym versions, history, and load prescription. */
-import {BASE, EX, ORDER, REST_SECONDS, STEP, TPL} from './data.ts';
+import {BASE, EX, ORDER, STEP, TPL} from './data.ts';
 import {blockOf, blocks, phase, slotAt, templatesOf, type Phase} from './plan.svelte.ts';
 import {gymById, gymName, gyms, isVisit, store} from './store.svelte.ts';
 import type {
@@ -491,7 +491,6 @@ export function autoTpl(f1: MuscleGroup[], f2: MuscleGroup[], prev?: Templates):
         sup: SUPER[r] ? 1 : undefined,
         reg: REG[v],
         range: r === 'neck' ? [6, 10] : e.c ? [5, 8] : [5, 10],
-        rest: r === 'neck' ? REST_SECONDS.neck : e.c ? REST_SECONDS.compound : REST_SECONDS.isolation,
         sides: sd ? 1 : undefined,
       } as Slot;
     });

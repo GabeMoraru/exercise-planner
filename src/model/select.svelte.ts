@@ -151,10 +151,13 @@ const baseHistory = (key: string): HistoryEntry[] => {
     base: 1,
   }));
 };
-/** a station's history, oldest first */
-export const exHistory = (key: string): HistoryEntry[] => stationIndex.get(key) ?? baseHistory(key);
+/** a station's history, oldest first, leaving out one session (today's, so it compares with earlier days) */
+export function exHistory(key: string, excludedSessionId?: string): HistoryEntry[] {
+  const logged = (stationIndex.get(key) ?? []).filter((e) => e.sid !== excludedSessionId);
+  return logged.length ? logged : baseHistory(key);
+}
 export function prevEntry(key: string, setIdx: number, beforeSid?: string): SetEntry | null {
-  const h = exHistory(key).filter((e) => e.sid !== beforeSid);
+  const h = exHistory(key, beforeSid);
   for (let i = h.length - 1; i >= 0; i--) {
     const x = h[i].sets[setIdx] || h[i].sets[0];
     if (x) return x;

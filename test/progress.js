@@ -58,6 +58,30 @@ const check = (ok, name, info = '') => {
   check(r.load === 230 && r.reps === 6, 'below the top: same weight, one more rep', JSON.stringify(r));
   r = await rx({load: 230, reps: 6, rir: 2});
   check(r.load > 230, 'top of range with reps to spare adds weight', JSON.stringify(r));
+  // a station whose only history is its BASE seed keeps that seed as "last time" once today's session logs there
+  r = await p.evaluate(() => {
+    const st = T.store;
+    delete st.sess.h;
+    const s = {id: 't', tpl: 'UB', date: '2026-12-19', gym: 'home', log: {}, blk: 'm4', micro: 9};
+    const i = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].find((i) => T.exAt(s, i) === 'kelsoH'),
+      station = 'kelsoH@home';
+    const before = T.prevEntry(station, 0, 't');
+    st.sess.t = {...s, log: {['UB:' + i]: [{load: 240, reps: 5, rir: 1}]}};
+    const after = T.prevEntry(station, 0, 't'),
+      shown = T.exHistory(station, 't');
+    delete st.sess.t;
+    return {before, after, shown};
+  });
+  check(
+    r.before?.load === 230 && r.after?.load === 230,
+    "BASE stays last time after today's first set",
+    JSON.stringify(r),
+  );
+  check(
+    r.shown.length === 1 && r.shown[0].base,
+    "history without today's session falls back to BASE",
+    JSON.stringify(r),
+  );
   await b.close();
   process.exit(fail ? 1 : 0);
 })();

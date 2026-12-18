@@ -523,10 +523,7 @@
       </div>
     </div>
     <HistBox
-      history={exHistory(key)
-        .filter((x) => x.sid !== s.id)
-        .slice()
-        .reverse()}
+      history={exHistory(key, s.id).slice().reverse()}
       first_time_hint="First time: pick a weight you can lift {p.reps}× with {rirLabel(p.rir)} left."
     />
     <SetupRow station={key} onclick={() => openMachineSetup(key)} />

@@ -3,7 +3,7 @@ import {today} from '../lib/clock.svelte.ts';
 import {weekdayAndDayOfMonth} from '../lib/dates.ts';
 import {buzz, toast} from '../lib/feedback.svelte.ts';
 import {curBlock, microNo, preview, templatesOf} from '../model/plan.svelte.ts';
-import {points, sessionPoints} from '../model/points.svelte.ts';
+import {badges, points, sessionPoints} from '../model/points.svelte.ts';
 import {plan} from '../model/schedule.svelte.ts';
 import {exAt, freezeVer, pagesOf, prevEntry, slotsOf, verdict} from '../model/select.svelte.ts';
 import {gymFor, gymName, loggedSets, saveCfg, saveSess, store, totalLogged} from '../model/store.svelte.ts';
@@ -125,7 +125,12 @@ export function finish(s: Session) {
       else if (result) same++;
     });
   });
-  const xpBefore = points().xp;
+  const xpBefore = points().xp,
+    earnedBefore = new Set(
+      badges()
+        .filter((b) => b.earned)
+        .map((b) => b.id),
+    );
   s.done = true;
   s.finished = Date.now();
   saveSess(s.id);
@@ -142,5 +147,9 @@ export function finish(s: Session) {
     next: nextWorkout(),
     earned: sessionPoints(s.id) ?? null,
     xpBefore,
+    streak: points().streak,
+    newBadges: badges()
+      .filter((b) => b.earned && !earnedBefore.has(b.id))
+      .map((b) => b.name),
   });
 }

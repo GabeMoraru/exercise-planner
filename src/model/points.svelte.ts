@@ -160,13 +160,13 @@ const ledger = $derived.by(() => {
       lines: PointsLine[] = [];
     if (full) lines.push({label: plural(full, 'set'), xp: full * POINTS.set});
     if (skipped) lines.push({label: plural(skipped, 'set') + ', rest skipped', xp: skipped * POINTS.setRestSkipped});
-    lines.push({label: 'Workout finished', xp: POINTS.finish});
-    if (sets.length >= countSets(s)) lines.push({label: 'Every set logged', xp: POINTS.allSets});
-    if (week.result === 'hit' && count === week.target) lines.push({label: 'Week target reached', xp: POINTS.week});
-    if (lastOfBlock.has(index)) lines.push({label: 'Block finished', xp: POINTS.block});
+    lines.push({label: 'Finished', xp: POINTS.finish});
+    if (sets.length >= countSets(s)) lines.push({label: 'Every set', xp: POINTS.allSets});
+    if (week.result === 'hit' && count === week.target) lines.push({label: 'Week target', xp: POINTS.week});
+    if (lastOfBlock.has(index)) lines.push({label: 'Block done', xp: POINTS.block});
     const base = lines.reduce((sum, x) => sum + x.xp, 0),
       bonus = Math.round(base * (week.multiplier - 1));
-    if (bonus) lines.push({label: `Streak bonus ×${week.multiplier.toFixed(1)}`, xp: bonus});
+    if (bonus) lines.push({label: `Streak ×${week.multiplier.toFixed(1)}`, xp: bonus});
     out.set(s.id, {id: s.id, lines, total: base + bonus});
   });
   return out;

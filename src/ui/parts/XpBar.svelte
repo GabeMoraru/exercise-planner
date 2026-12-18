@@ -19,10 +19,18 @@
           {transform: `scaleX(${to})`},
         ]
       : [{transform: `scaleX(${from})`}, {transform: `scaleX(${to})`}];
-    animate(bar, frames, {duration: levelUp ? 1300 : 800, delay, easing: EASE.out, fill: 'backwards'});
+    // once full, a shine sweeps across it
+    animate(bar, frames, {duration: levelUp ? 1300 : 800, delay, easing: EASE.out, fill: 'backwards'})
+      ?.finished.then(() =>
+        animate(bar.firstElementChild, [{transform: 'translateX(-100%)'}, {transform: 'translateX(260%)'}], {
+          duration: 750,
+          easing: EASE.in,
+        }),
+      )
+      .catch(() => {});
   };
 </script>
 
 <span class="xpBar" role="progressbar" aria-label="Level progress" aria-valuenow={Math.round(to * 100)}>
-  <b style:transform="scaleX({to})" use:fill></b>
+  <b style:transform="scaleX({to})" use:fill><i class="shine"></i></b>
 </span>

@@ -105,6 +105,8 @@ export const MYDAYS: [string, DayMode][] = [
 ];
 // rest in seconds between the two sides of a unilateral set (a slot's own rest follows the second side)
 export const SIDE_REST = 60;
+/** rest after a generated slot's set, seconds (leg presses and hack squat: LONG_REST_SECONDS, plan.svelte.ts) */
+export const REST_SECONDS = {compound: 180, isolation: 150, neck: 90};
 // equipment types: default load step in lb
 export const STEP: Record<Loading, number> = {stack: 5, cable: 2.5, plate: 10, db: 5, plateHand: 5, smith: 10, bar: 5};
 // exercise catalog. eq: equipment type; per-gym names where machines differ

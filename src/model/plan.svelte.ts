@@ -17,8 +17,9 @@ const ROTATION: {f1: MuscleGroup[]; f2: MuscleGroup[]}[] = [
 const ACCESSORY: MuscleGroup[] = ['adductors', 'abs', 'forearms', 'neck'];
 // free-weight compounds stop at 0-1 RIR: failure there costs too much fatigue. Machines and isolations may reach 0.
 const FREE_WEIGHT = ['bar', 'db', 'smith'];
-const AHEAD = 3,
-  LEN = 12;
+const AHEAD = 3;
+/** weeks in a generated block: an easy week, then build weeks */
+export const LEN = 12;
 
 function computeBlocks(): Block[] {
   const legacy = store.cfg.legacy;

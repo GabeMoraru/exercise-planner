@@ -6,6 +6,7 @@
   import {animate, arrive, viewTransitionRunning} from './lib/motion.ts';
   import {store} from './model/store.svelte.ts';
   import {account} from './services/cloud.svelte.ts';
+  import Icon from './ui/Icon.svelte';
   import Brand from './ui/parts/Brand.svelte';
   import SheetHost from './ui/SheetHost.svelte';
   import Tabs from './ui/Tabs.svelte';
@@ -17,6 +18,7 @@
   import SignIn from './ui/screens/SignIn.svelte';
   import Today from './ui/screens/Today.svelte';
   import Welcome from './ui/screens/Welcome.svelte';
+  import {openGuide} from './ui/sheets/index.ts';
 
   let main: HTMLElement;
   let tabBar = $state<HTMLElement>();
@@ -95,6 +97,7 @@
 <header id="header" hidden={headerHidden}>
   <button class="brand" data-view="today" aria-label="Forma home" onclick={() => goTo('today')}><Brand /></button>
   <Tabs hidden={tabsHidden} bind:element={tabBar} />
+  <button id="guideBtn" class="round" aria-label="Guide" onclick={() => openGuide()}><Icon name="guide" /></button>
 </header>
 <main id="v" tabindex="-1" class={[screenClass, entering && 'enter']} bind:this={main}>
   {#if screen === 'signin'}

@@ -4,7 +4,7 @@
    Firestore rules (firestore.rules) let each account read and write only its own path. */
 // The web app's Firebase config. Not a secret: the rules decide who reads what.
 // Empty: the web version has no sign-in and saves on the device only.
-const FIREBASE={apiKey:'',authDomain:'',projectId:'',appId:''};
+const FIREBASE={apiKey:'AIzaSyBvIu7s-J8DkClN4vK_gA4V5C2RCFOrbYc',authDomain:'forma-44da8.firebaseapp.com',projectId:'forma-44da8',appId:'1:1085582015154:web:e41f6ff849fd44f55de7ab'};
 const FB_SDK='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
 let authNeeded=false,fbAuth=null;
 // the web app with Firebase set up (a test may supply its own window.firebase); never inside Claude

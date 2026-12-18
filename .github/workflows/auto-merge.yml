@@ -29,7 +29,8 @@ jobs:
           SHA: ${{ github.event.workflow_run.head_sha }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
-          PR=$(gh api "repos/$REPO/pulls?state=open&head=$OWNER:$BRANCH" \
+          # query as fields, not in the path: gh api expands ":branch" in a path (branch/... names)
+          PR=$(gh api -X GET "repos/$REPO/pulls" -f state=open -f head="$OWNER:$BRANCH" \
             --jq '.[] | select(.user.login == "GabeMoraru" and (.draft | not) and .head.sha == env.SHA) | .number')
           if [ -z "$PR" ]; then echo "No open, ready PR by GabeMoraru at $SHA; nothing to merge."; exit 0; fi
           # GitHub needs a moment to work out mergeability; retry a few times.

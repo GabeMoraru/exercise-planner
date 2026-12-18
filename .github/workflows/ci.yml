@@ -1,4 +1,4 @@
-# Lint, format check, production build, then the Playwright suite. Read-only token, so running PR code here is safe.
+# Lint, format check, types and production build, alongside the Playwright suite. Read-only token, so running PR code here is safe.
 # Auto-merge (auto-merge.yml) waits for this to pass.
 name: CI
 on:
@@ -8,8 +8,12 @@ on:
     branches: [main]
 permissions:
   contents: read
+# a new push to a PR cancels its older run; runs on main always finish
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  test:
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,5 +23,28 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npx playwright install --with-deps chromium
-      - run: npm test
+  test:
+    runs-on: ubuntu-latest
+    # test files split over two runners (node --test-shard); WebGL draws in software, so CPU is the limit
+    strategy:
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # tests run headless, which needs only the headless shell; it is cached per Playwright version.
+      # The runner image already has its system libraries, so a cache hit skips apt (10-30 s).
+      - id: playwright
+        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps --only-shell chromium
+      - run: node --test --test-shard=${{ matrix.shard }}/2 "test/*.js"

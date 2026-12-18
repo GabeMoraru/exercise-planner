@@ -2,10 +2,11 @@
 // Served on 127.0.0.1, not localhost, so the app stays on the device unless a test supplies window.firebaseStandIn.
 import {fileURLToPath} from 'node:url';
 import {createServer} from 'vite';
-let server;
-async function appUrl() {
-  if (!server) {
-    server = await createServer({
+// one server per test process; the promise is shared, so pages opened at once wait for the same server
+let url;
+const appUrl = () =>
+  (url ??= (async () => {
+    const server = await createServer({
       root: fileURLToPath(new URL('../..', import.meta.url)),
       logLevel: 'error',
       server: {host: '127.0.0.1', port: 0, hmr: false, watch: null},
@@ -13,9 +14,8 @@ async function appUrl() {
     await server.listen();
     // never keep a finished test process alive
     server.httpServer.unref();
-  }
-  return server.resolvedUrls.local[0];
-}
+    return server.resolvedUrls.local[0];
+  })());
 export default async (p, wait = 300) => {
   await p.goto(await appUrl());
   await p.waitForFunction(() => window.T);

@@ -1496,20 +1496,24 @@ function watchPreview(canvas: HTMLCanvasElement, key: string) {
     cost: 0,
   };
   previewState.set(canvas, state);
-  previewObserver ??= new IntersectionObserver((entries) => {
-    for (const {target, isIntersecting} of entries) {
-      const canvas = target as HTMLCanvasElement,
-        state = previewState.get(canvas);
-      if (!state) continue;
-      state.seen = isIntersecting;
-      if (!isIntersecting) continue;
-      if (state.draw) {
-        drawn.add(canvas);
-        rankedAt = 0;
-        runPreviews();
-      } else if (!state.started) startPreview(canvas, state);
-    }
-  });
+  previewObserver ??= new IntersectionObserver(
+    (entries) => {
+      for (const {target, isIntersecting} of entries) {
+        const canvas = target as HTMLCanvasElement,
+          state = previewState.get(canvas);
+        if (!state) continue;
+        state.seen = isIntersecting;
+        if (!isIntersecting) continue;
+        if (state.draw) {
+          drawn.add(canvas);
+          rankedAt = 0;
+          runPreviews();
+        } else if (!state.started) startPreview(canvas, state);
+      }
+      // a row draws before it scrolls into view, so no blank tile flashes past
+    },
+    {rootMargin: '240px 0px'},
+  );
   // re-observing delivers a fresh entry, so a swapped key starts drawing at once
   previewObserver.unobserve(canvas);
   previewObserver.observe(canvas);

@@ -1,26 +1,31 @@
-# Builds the app with Vite and publishes dist/ to GitHub Pages on every push to main.
-# Needs Settings > Pages > Source set to "GitHub Actions".
+# Builds main with Vite and publishes dist/ to GitHub Pages on every push to main, and after each auto-merge
+# (auto-merge.yml calls it). Needs Settings > Pages > Source set to "GitHub Actions".
 name: Deploy
 on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
   pages: write
   id-token: write
-concurrency:
-  group: pages
-  cancel-in-progress: false
 jobs:
   # one job: a second one would wait in the queue again
   deploy:
     runs-on: ubuntu-latest
+    # one deploy at a time; a newer one waiting replaces an older one, and builds main as it is then, so nothing is lost
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # main, not the triggering commit: after an auto-merge that is the commit before the merge
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 24

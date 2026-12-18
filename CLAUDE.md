@@ -28,7 +28,7 @@ Every `EX` key needs `HOW` (muscles, setup, cues; own words, repo is public) and
 
 ## Deploy and accounts
 
-- https://liftforma.com: push to `main` → `deploy.yml` → GitHub Pages (Source = GitHub Actions; DNS at Porkbun; `public/CNAME`). PRs by GabeMoraru auto-merge after CI (`auto-merge.yml`), then start `deploy.yml` (a `GITHUB_TOKEN` merge triggers no push workflows).
+- https://liftforma.com: push to `main` → `deploy.yml` → GitHub Pages (Source = GitHub Actions; DNS at Porkbun; `public/CNAME`). PRs by GabeMoraru auto-merge after CI (`auto-merge.yml`), which then runs `deploy.yml` as its own job (a `GITHUB_TOKEN` merge triggers no push workflows).
 - Firebase SDK only in `services/firebase.ts`. Empty `FIREBASE` config (`services/cloud.svelte.ts`) or an unknown host = device-only saves. Google sign-in on our own domain: `authDomain` liftforma.com, helper in `public/__/` (copied from `forma-44da8.firebaseapp.com/__/auth/*`; refresh if sign-in breaks after an SDK update), redirect URI `https://liftforma.com/__/auth/handler` in the Google OAuth client.
 - Firestore `data/users/<uid>/<doc>` = `{j: JSON}`; `firestore.rules` (paste into the console) = own account only. Refused writes still save locally; say so once per visit. Device copy `wp1` belongs to account `wp1u`; cleared on sign out or account change.
 - Tests use stand-in `window.firebaseStandIn` (`test/support/firebase.js`). Test: `web.js`.

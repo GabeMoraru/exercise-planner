@@ -8,7 +8,7 @@ import type {Block, DateKey, MuscleGroup, PlannedSession, Session, Slot, Templat
 
 // auto plan: each block has an upper and a lower focus, primary (f1) and secondary (f2). Muscles without focus in one
 // block get it in the next, so over three blocks each is primary once. Accessory muscles are never a focus.
-// 10 micros = easy week + 9 build weeks; the dead week between blocks is the deload. A block's tpl freezes on its first session.
+// 12 micros = easy week + 11 build weeks; the dead week between blocks is the deload. A block's tpl freezes on its first session.
 const ROTATION: {f1: MuscleGroup[]; f2: MuscleGroup[]}[] = [
   {f1: ['chest', 'back', 'quads'], f2: ['delts', 'triceps', 'hams']},
   {f1: ['delts', 'traps', 'hams'], f2: ['chest', 'biceps', 'calves']},
@@ -18,11 +18,11 @@ const ACCESSORY: MuscleGroup[] = ['adductors', 'abs', 'forearms', 'neck'];
 // free-weight compounds stop at 0-1 RIR: failure there costs too much fatigue. Machines and isolations may reach 0.
 const FREE_WEIGHT = ['bar', 'db', 'smith'];
 const AHEAD = 3,
-  LEN = 10;
+  LEN = 12;
 
 function computeBlocks(): Block[] {
   const legacy = store.cfg.legacy;
-  const m4 = {...M4, len: store.cfg.m4len || 10};
+  const m4 = {...M4, len: store.cfg.m4len || M4.len};
   const out: Block[] = legacy ? [m4] : [];
   let start = legacy ? (m4.len - m4.startMicro + 1) * 4 : 0;
   const done = doneList().length;

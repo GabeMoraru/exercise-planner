@@ -8,7 +8,8 @@
   import Icon from '../Icon.svelte';
   import {reveal} from '../motion.ts';
   import XpBar from '../parts/XpBar.svelte';
-  import {openGuideSection, openProgress} from './index.ts';
+  import {canShare, friends, sharing} from '../../app/friends.svelte.ts';
+  import {openFriends, openGuideSection, openProgress} from './index.ts';
 
   const progress = $derived(points());
   const week = $derived(progress.week);
@@ -70,6 +71,22 @@
     <dd>{progress.best}<small>wk</small></dd>
   </div>
 </dl>
+
+{#if canShare()}
+  <button class="row friendsLink" id="friendsLink" onclick={() => openFriends()}>
+    <span class="guideNum" aria-hidden="true"><Icon name="friends" size={17} /></span>
+    <span class="name">
+      Friends<small>
+        {sharing()
+          ? friends.loaded
+            ? friends.list.length + (friends.list.length === 1 ? ' friend' : ' friends') + ' · this week’s board'
+            : 'This week’s board, invites and cheers'
+          : 'Share your progress with friends'}
+      </small>
+    </span>
+    <Icon name="right" size={17} />
+  </button>
+{/if}
 
 <h3 class="cueHead">This week</h3>
 <ol class="weekDays" aria-label="This week">

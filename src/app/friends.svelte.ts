@@ -1,0 +1,235 @@
+/* Sharing with friends: the shared profile and keeping it published, friends and their progress, invites and cheers.
+   Device-only saves (no sign-in) have none of it. Data access is services/social.ts. */
+import {today} from '../lib/clock.svelte.ts';
+import {monday} from '../lib/dates.ts';
+import {toast} from '../lib/feedback.svelte.ts';
+import {templatesOf} from '../model/plan.svelte.ts';
+import {badges, points, sessionPoints} from '../model/points.svelte.ts';
+import {doneList, saveCfg, store, totalLogged} from '../model/store.svelte.ts';
+import {account} from '../services/cloud.svelte.ts';
+import * as social from '../services/social.ts';
+import type {Cheer, Invite, SharedProfile} from '../services/social.ts';
+
+const NAME_MAX = 24;
+export const canShare = () => account.signedIn;
+export const sharing = () => account.signedIn && !!store.cfg.share?.on;
+export const shareName = () => store.cfg.share?.name || account.firstName || 'Friend';
+
+/** what friends see: activity only, never loads, reps or RIR */
+const profile = $derived.by((): SharedProfile => {
+  const p = points(),
+    week = monday(today());
+  let weekXp = 0;
+  const recent = doneList()
+    .filter((s) => totalLogged(s))
+    .slice(-5)
+    .reverse()
+    .map((s) => ({
+      id: s.id,
+      date: s.date,
+      label: templatesOf(s)[s.tpl].name,
+      sets: totalLogged(s),
+      minutes: s.started && s.finished ? Math.max(1, Math.round((s.finished - s.started) / 60000)) : null,
+    }));
+  doneList().forEach((s) => {
+    if (monday(s.date) === week) weekXp += sessionPoints(s.id)?.total ?? 0;
+  });
+  return {
+    name: shareName(),
+    level: p.level,
+    xp: p.xp,
+    streak: p.streak,
+    best: p.best,
+    week: {monday: week, done: p.week.done, target: p.week.target},
+    weekXp,
+    recent,
+    badges: badges()
+      .filter((b) => b.earned)
+      .map((b) => b.id),
+  };
+});
+export const sharedProfile = (): SharedProfile => profile;
+
+// published only when it changed, a moment after the last change (a finish changes several things at once)
+let published = '';
+let publishTimer: ReturnType<typeof setTimeout> | undefined;
+/** Keeps the shared profile current while sharing (App effect). */
+export function keepPublished(next: SharedProfile) {
+  const json = JSON.stringify(next);
+  if (json === published) return;
+  clearTimeout(publishTimer);
+  publishTimer = setTimeout(() => {
+    social.publishProfile(next).then(
+      () => (published = json),
+      () => {},
+    );
+  }, 600);
+}
+
+/** Turns sharing on or off; off takes the profile down at once. False when it could not change. */
+export async function setSharing(on: boolean): Promise<boolean> {
+  const was = store.cfg.share;
+  try {
+    if (on) {
+      store.cfg.share = {on: 1, name: shareName()};
+      await social.publishProfile(profile);
+      published = JSON.stringify(profile);
+    } else {
+      store.cfg.share = {name: shareName()};
+      clearTimeout(publishTimer);
+      await social.unpublishProfile();
+      published = '';
+    }
+    saveCfg();
+    return true;
+  } catch {
+    store.cfg.share = was;
+    toast(on ? 'Couldn’t turn on sharing. Try again.' : 'Couldn’t stop sharing. Try again.');
+    return false;
+  }
+}
+export function setShareName(typed: string) {
+  const name = typed.trim().slice(0, NAME_MAX);
+  if (!name || name === shareName()) return;
+  store.cfg.share = {...store.cfg.share, name};
+  saveCfg();
+}
+
+/* ---------- friends ---------- */
+export interface FriendView {
+  uid: string;
+  name: string;
+  /** null: not sharing right now */
+  profile: SharedProfile | null;
+}
+export const friends = $state({list: [] as FriendView[], loaded: false, loading: false});
+export async function loadFriends() {
+  if (!sharing() || friends.loading) return;
+  friends.loading = true;
+  try {
+    const list = await social.listFriends();
+    friends.list = await Promise.all(
+      list.map(async (f) => {
+        const p = await social.readProfile(f.uid);
+        return {uid: f.uid, name: p?.name || f.name, profile: p};
+      }),
+    );
+    friends.loaded = true;
+  } catch {
+    toast('Couldn’t load friends');
+  } finally {
+    friends.loading = false;
+  }
+}
+/** a friend's XP this week (0 when their last share is from an earlier week) */
+export const weekXpOf = (p: SharedProfile | null) => (p && p.week.monday === monday(today()) ? p.weekXp : 0);
+
+export async function removeFriend(uid: string) {
+  try {
+    await social.removeFriend(uid);
+    friends.list = friends.list.filter((f) => f.uid !== uid);
+    return true;
+  } catch {
+    toast('Couldn’t remove. Try again.');
+    return false;
+  }
+}
+
+/* ---------- invites ---------- */
+export const inviteLink = (code: string) => `${location.origin}/#add=${code}`;
+/** Makes an invite and hands it to the share sheet (or copies it). */
+export async function shareInvite(): Promise<string | null> {
+  let code: string;
+  try {
+    code = await social.createInvite(shareName());
+  } catch {
+    toast('Couldn’t make an invite. Try again.');
+    return null;
+  }
+  const text = `Train with me on Forma. Add me with code ${code}`,
+    url = inviteLink(code);
+  try {
+    if (navigator.share) await navigator.share({title: 'Forma', text, url});
+    else {
+      await navigator.clipboard.writeText(text + ': ' + url);
+      toast('Invite copied');
+    }
+  } catch {
+    // closing the share sheet is fine: the code still shows
+  }
+  return code;
+}
+/** an invite code from an opened link (#add=CODE), kept until it is used */
+const PENDING_KEY = 'formaAdd';
+export function takeLinkedCode() {
+  const match = /^#add=([A-Za-z0-9]+)/.exec(location.hash);
+  if (!match) return;
+  try {
+    sessionStorage.setItem(PENDING_KEY, social.normalizeCode(match[1]));
+  } catch {
+    // no storage: the link just opens the app
+  }
+  history.replaceState(null, '', location.pathname + location.search);
+}
+export function pendingCode(): string | null {
+  try {
+    const code = sessionStorage.getItem(PENDING_KEY);
+    sessionStorage.removeItem(PENDING_KEY);
+    return code;
+  } catch {
+    return null;
+  }
+}
+export type InviteLookup = {ok: true; invite: Invite} | {ok: false; message: string};
+export async function lookUpInvite(typed: string): Promise<InviteLookup> {
+  const code = social.normalizeCode(typed);
+  if (code.length !== social.CODE_LENGTH) return {ok: false, message: `Codes have ${social.CODE_LENGTH} characters`};
+  const invite = await social.readInvite(code);
+  if (!invite) return {ok: false, message: 'That code didn’t work. It may have expired.'};
+  if (invite.from === account.uid) return {ok: false, message: 'That’s your own code'};
+  return {ok: true, invite};
+}
+/** Adds the inviter as a friend (turning sharing on: friends see each other). */
+export async function acceptInvite(typed: string, invite: Invite): Promise<boolean> {
+  try {
+    if (!sharing() && !(await setSharing(true))) return false;
+    await social.acceptInvite(social.normalizeCode(typed), invite, shareName());
+    friends.loaded = false;
+    return true;
+  } catch {
+    toast('Couldn’t add. Try again.');
+    return false;
+  }
+}
+
+/* ---------- cheers ---------- */
+export const cheered = (friendUid: string, session: string) => !!store.cfg.cheered?.includes(friendUid + '_' + session);
+export async function cheer(friendUid: string, session: string, label: string): Promise<boolean> {
+  try {
+    await social.sendCheer(friendUid, session, label, shareName());
+  } catch {
+    toast('Couldn’t cheer. Try again.');
+    return false;
+  }
+  store.cfg.cheered = [...(store.cfg.cheered ?? []), friendUid + '_' + session].slice(-50);
+  saveCfg();
+  return true;
+}
+export const cheers = $state({list: [] as Cheer[]});
+/** Loads cheers received; says so once for new ones. */
+export async function checkCheers() {
+  if (!sharing()) return;
+  try {
+    cheers.list = await social.listCheers();
+  } catch {
+    return;
+  }
+  const seen = store.cfg.cheersSeen ?? 0,
+    fresh = cheers.list.filter((c) => c.at > seen);
+  if (!fresh.length) return;
+  toast(
+    fresh.length === 1 ? `${fresh[0].name} cheered your ${fresh[0].label}` : `${fresh.length} new cheers from friends`,
+  );
+  store.cfg.cheersSeen = fresh[0].at;
+  saveCfg();
+}

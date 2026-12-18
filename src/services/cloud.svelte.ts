@@ -13,7 +13,14 @@ const FIREBASE = {
   appId: '1:1085582015154:web:e41f6ff849fd44f55de7ab',
 };
 /** signedOut: show the sign-in screen */
-export const account = $state({signedOut: false, signedIn: false, email: null as string | null});
+export const account = $state({
+  signedOut: false,
+  signedIn: false,
+  email: null as string | null,
+  uid: null as string | null,
+  /** the Google account's first name, the default name friends see */
+  firstName: '',
+});
 let backend: SyncBackend | null = null;
 
 /** the web app with Firebase set up (a test may supply window.firebaseStandIn) */
@@ -22,6 +29,9 @@ export const onWeb = () =>
     window.firebaseStandIn ||
     (FIREBASE.apiKey && /(^|\.)(liftforma\.com|github\.io|localhost)$/.test(location.hostname))
   );
+
+/** the backend once signed in, for documents outside the account's own (services/social.ts) */
+export const signedInBackend = (): SyncBackend | null => (account.signedIn ? backend : null);
 
 /** documents under the signed-in account, already decoded */
 export interface AccountDocs {
@@ -52,6 +62,8 @@ export async function cloudConnect(onSignedIn: (sameAccount: boolean) => void): 
   account.signedOut = false;
   account.signedIn = true;
   account.email = user.email || null;
+  account.uid = user.uid;
+  account.firstName = (user.displayName || '').trim().split(/\s+/)[0] || (user.email || '').split('@')[0];
   // the device copy belongs to one account: another account's starts empty
   let sameAccount = false;
   try {

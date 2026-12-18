@@ -377,6 +377,15 @@ export const GUIDE: GuideSection[] = [
           'A workout missed without telling Forma resets it.',
         ],
       },
+      {
+        heading: 'Friends',
+        points: [
+          'Signed in, turn on sharing in Progress, then Friends.',
+          'Friends see your level, streak and workouts. Never weights, reps or RIR.',
+          'Invite with a code. The week’s board ranks you by XP earned this week.',
+          'Tap a friend’s workout to cheer it.',
+        ],
+      },
     ],
   },
   {

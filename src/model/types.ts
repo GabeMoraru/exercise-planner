@@ -162,6 +162,12 @@ export interface Config {
   onboarding?: 1;
   /** by Monday: a finished week's [target, target after announced skips], frozen so later schedule changes keep its result */
   weekTargets?: Record<DateKey, [number, number]>;
+  /** sharing with friends: on, and the name they see */
+  share?: {on?: 1; name: string};
+  /** the newest friend's cheer already shown (ms) */
+  cheersSeen?: number;
+  /** cheers sent, "<friend uid>_<session id>", newest last */
+  cheered?: string[];
   /** older saves only, migrated by norm() */
   rec?: Record<DateKey, 1>;
   fri?: Record<DateKey, 1>;

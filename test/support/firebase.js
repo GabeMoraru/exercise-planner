@@ -1,6 +1,6 @@
 // A stand-in for the Firebase backend (src/services/firebase.js): same interface, set as window.firebaseStandIn. Use: p.addInitScript(fakeFirebase, seed).
-// Accounts and documents live in sessionStorage so they survive reloads. Writes outside
-// data/users/<signed-in uid>/ are refused, like firestore.rules; seed.readOnly refuses every write.
+// Accounts and documents live in sessionStorage so they survive reloads. Reads and writes follow firestore.rules
+// (the account's own data/users/<uid>/, share/, invites/); seed.readOnly refuses every write.
 // seed (applied on the first load only): uid = already signed in, docs = {path: {j: JSON}}.
 // Google sign-in signs in window.googleAs (an email, new ones get an account); window.popupError makes the popup fail with that code.
 export default function fakeFirebase(seed = {}) {
@@ -65,9 +65,12 @@ export default function fakeFirebase(seed = {}) {
       return () => {};
     },
     setDocument(path, v) {
-      if (seed.readOnly || !current || !path.startsWith('data/users/' + current.uid + '/'))
-        return fail('permission-denied');
-      if (Object.keys(v).join() !== 'j' || typeof v.j !== 'string') return fail('invalid-shape');
+      if (seed.readOnly || !mayWrite(path, v)) return fail('permission-denied');
+      if (
+        (path.startsWith('data/users/') || /^share\/[^/]+$/.test(path)) &&
+        (Object.keys(v).join() !== 'j' || typeof v.j !== 'string')
+      )
+        return fail('invalid-shape');
       docs[path] = v;
       keep('fbDocs', docs);
       subs.forEach(
@@ -75,5 +78,49 @@ export default function fakeFirebase(seed = {}) {
       );
       return Promise.resolve();
     },
+    getDocument(path) {
+      if (!mayRead(path)) return fail('permission-denied');
+      return Promise.resolve(docs[path] ?? null);
+    },
+    listDocuments(path) {
+      if (!current || !new RegExp(`^share/${current.uid}/(friends|cheers)$`).test(path))
+        return fail('permission-denied');
+      return Promise.resolve(snapshot(path).docs);
+    },
+    deleteDocument(path) {
+      const me = current?.uid,
+        friend = /^share\/([^/]+)\/friends\/([^/]+)$/.exec(path);
+      if (!me || !(path === 'share/' + me || (friend && (friend[1] === me || friend[2] === me))))
+        return fail('permission-denied');
+      delete docs[path];
+      keep('fbDocs', docs);
+      return Promise.resolve();
+    },
   };
+  // firestore.rules, in short
+  function isFriend(owner) {
+    return !!docs[`share/${owner}/friends/${current?.uid}`];
+  }
+  function mayRead(path) {
+    const me = current?.uid;
+    if (!me) return false;
+    if (path.startsWith('data/users/' + me + '/') || path.startsWith('invites/')) return true;
+    const shared = /^share\/([^/]+)$/.exec(path);
+    return !!shared && (shared[1] === me || isFriend(shared[1]));
+  }
+  function mayWrite(path, v) {
+    const me = current?.uid;
+    if (!me) return false;
+    if (path.startsWith('data/users/' + me + '/') || path === 'share/' + me) return true;
+    if (path.startsWith('invites/')) return !docs[path] && v.from === me;
+    const friend = /^share\/([^/]+)\/friends\/([^/]+)$/.exec(path);
+    if (friend) {
+      const [, owner, who] = friend,
+        invite = docs['invites/' + v.code];
+      return owner !== who && (owner === me || (who === me && invite?.from === owner && invite.exp > Date.now()));
+    }
+    const cheer = /^share\/([^/]+)\/cheers\/([^/]+)$/.exec(path);
+    if (cheer) return !docs[path] && v.from === me && cheer[2] === me + '_' + v.session && isFriend(cheer[1]);
+    return false;
+  }
 }

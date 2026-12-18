@@ -4,6 +4,9 @@ import {timeLabel} from '../../lib/dates.ts';
 import {EX} from '../../model/data.ts';
 import {DEMO} from '../demo/form.ts';
 import type {Session} from '../../model/types.ts';
+import {friends, lookUpInvite} from '../../app/friends.svelte.ts';
+import {toast} from '../../lib/feedback.svelte.ts';
+import type {Invite} from '../../services/social.ts';
 import DemoSheet from './DemoSheet.svelte';
 import MachineSetupSheet from './MachineSetupSheet.svelte';
 import SlotSheet from './SlotSheet.svelte';
@@ -53,4 +56,25 @@ export async function openGuideSection(
 export async function openProgress(arrival: SheetArrival = 'forward') {
   const {default: ProgressSheet} = await import('./ProgressSheet.svelte');
   return openSheet('Progress', ProgressSheet, {}, {arrival});
+}
+/** sharing, this week's board, invites and cheers; Back returns to Progress */
+export async function openFriends(arrival: SheetArrival = 'forward') {
+  const {default: FriendsSheet} = await import('../friends/FriendsSheet.svelte');
+  return openSheet('Friends', FriendsSheet, {}, {arrival, onClose: () => openProgress('back')});
+}
+/** one friend's progress; Back returns to Friends */
+export async function openFriend(uid: string, arrival: SheetArrival = 'forward') {
+  const {default: FriendSheet} = await import('../friends/FriendSheet.svelte');
+  const name = friends.list.find((f) => f.uid === uid)?.name || 'Friend';
+  return openSheet(name, FriendSheet, {uid}, {arrival, onClose: () => openFriends('back')});
+}
+/** an invite (typed or from a link) to accept; one that doesn't work only says so */
+export async function openAddFriend(code: string, invite?: Invite) {
+  if (!invite) {
+    const found = await lookUpInvite(code);
+    if (!found.ok) return toast(found.message);
+    invite = found.invite;
+  }
+  const {default: AddFriendSheet} = await import('../friends/AddFriendSheet.svelte');
+  return openSheet('Add friend', AddFriendSheet, {code, invite});
 }

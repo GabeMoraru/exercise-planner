@@ -698,6 +698,7 @@ td small {
   color: inherit;
 }
 [role='switch'] {
+  flex: none;
   width: 50px;
   position: relative;
 }
@@ -707,6 +708,7 @@ td small {
   border-radius: 18px;
   width: 50px;
   height: 30px;
+  transition: background-color var(--dur-base);
 }
 [role='switch'] i {
   position: absolute;
@@ -716,6 +718,7 @@ td small {
   border-radius: 50%;
   background: white;
   box-shadow: 0 2px 6px #0004;
+  transition: left var(--dur-base) var(--ease-spring);
 }
 [role='switch'][aria-checked='true']:before {
   background: #9c83fa;
@@ -4414,4 +4417,207 @@ dialog .ssPick {
   background: linear-gradient(100deg, transparent 30%, #ffffff55 50%, transparent 70%);
   transform: translateX(-100%);
   animation: sweep 0.8s 0.6s var(--ease-in) both;
+}
+/* Friends: the share switch, the weekly board, invites, a friend's workouts to cheer */
+.switchRow {
+  min-height: 64px;
+}
+.friendsBody {
+  animation: enter 0.36s var(--ease-out) both;
+}
+.shareName {
+  display: block;
+  margin-top: 8px;
+  color: #cbcbd8;
+  font-size: 0.875rem;
+}
+.shareName input {
+  margin-top: 5px;
+  color: white;
+}
+.board {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.friendRow {
+  min-height: 64px;
+  gap: 12px;
+}
+.board li + li .friendRow:before {
+  position: absolute;
+  content: '';
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: var(--line);
+}
+.rank {
+  width: 16px;
+  flex: none;
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 700;
+  text-align: center;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--violet-soft);
+  color: var(--violet);
+  font:
+    650 0.9375rem/1 Unbounded,
+    sans-serif;
+}
+.avatar.big {
+  width: 64px;
+  height: 64px;
+  margin: 8px auto 14px;
+  font-size: 1.5rem;
+  animation: pop 0.5s 0.1s var(--ease-spring) both;
+}
+.friendRow.me .avatar {
+  background: var(--violet);
+  color: var(--on-violet);
+}
+.friendRow em {
+  font-style: normal;
+  color: var(--muted);
+  font-weight: 600;
+}
+.weekXp {
+  flex: none;
+  font:
+    600 0.9375rem/1 Unbounded,
+    sans-serif;
+  letter-spacing: -0.02em;
+}
+.weekXp small {
+  margin-left: 3px;
+  color: var(--muted);
+  font:
+    650 0.6875rem Manrope,
+    sans-serif;
+}
+#invite {
+  width: 100%;
+  margin-top: 16px;
+}
+.inviteCode {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--violet-soft);
+  color: var(--muted);
+  font-size: var(--t-label);
+}
+.inviteCode b {
+  color: var(--text);
+  font:
+    600 1.5rem/1.2 Unbounded,
+    sans-serif;
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+.addCode {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.addCode input {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.addCode input::placeholder {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.addCode .round {
+  background: var(--raised);
+}
+.cheerList {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  margin: 0 0 12px;
+  list-style: none;
+  font-size: 0.875rem;
+}
+.cheerList li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+.cheerList svg {
+  flex: none;
+  color: var(--danger);
+}
+.cheerList b {
+  color: var(--text);
+}
+.recentList {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.recentList .row {
+  min-height: 64px;
+}
+.cheerBtn {
+  position: relative;
+  color: var(--muted);
+  background: var(--raised);
+}
+.cheerBtn.on,
+.cheerBtn:disabled.on {
+  opacity: 1;
+  color: var(--danger);
+  background: #ffb4a826;
+}
+.cheerBtn.on svg {
+  fill: currentColor;
+}
+.badgeChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.badgeChips span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--violet-soft);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+.badgeChips svg {
+  color: var(--violet);
+}
+.removeFriend {
+  display: flex;
+  margin: 18px auto 4px;
+  color: var(--muted);
+}
+.removeFriend.armed {
+  color: var(--danger);
+  animation: pop 0.35s var(--ease-spring);
+}
+.addFriend {
+  text-align: center;
+}
+#acceptInvite {
+  width: 100%;
+  margin-top: 16px;
+}
+.friendsLink {
+  margin: 0 0 4px;
 }

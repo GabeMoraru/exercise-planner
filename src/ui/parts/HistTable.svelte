@@ -14,13 +14,17 @@
     <tbody>
       {#each history as x, n (n)}
         <tr>
-          <td>{shortDate(x.date)}{#if x.base}<small>Before app</small>{/if}</td>
-          <td
-            >{#each x.sets as s, k (k)}{#if k}<br />{/if}{s.load == null
+          <td>
+            {shortDate(x.date)}{#if x.base}<small>Before app</small>{/if}
+          </td>
+          <td>
+            {#each x.sets as s, k (k)}{#if k}<br />{/if}{s.load == null
                 ? s.reps + ' reps'
-                : fmtL(s.load) + ' × ' + s.reps}{/each}</td
-          >
-          <td>{#each x.sets as s, k (k)}{#if k}<br />{/if}{rirLabel(s.rir)}{/each}</td>
+                : fmtL(s.load) + ' × ' + s.reps}{/each}
+          </td>
+          <td>
+            {#each x.sets as s, k (k)}{#if k}<br />{/if}{rirLabel(s.rir)}{/each}
+          </td>
         </tr>
       {/each}
     </tbody>

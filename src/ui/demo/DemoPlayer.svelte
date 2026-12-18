@@ -1,6 +1,6 @@
 <!-- The exercise sheet's 3D demo: camera presets, guides toggle, rep clock and orbit. mountDemo runs it. -->
 <script lang="ts">
-  import {iconSvg} from '../icons.ts';
+  import Icon from '../Icon.svelte';
   import {demoLabels, mountDemo} from './form.ts';
 
   let {key}: {key: string} = $props();
@@ -11,11 +11,11 @@
   <section data-demo={key} class="studio" {@attach mountDemo}>
     <div class="dmTop">
       <div class="dmAngles" role="group" aria-label="Camera">
-        <button class="dmMain" aria-pressed="true">{@html iconSvg('homeView', 16)} Main</button>
+        <button class="dmMain" aria-pressed="true"><Icon name="homeView" size={16} /> Main</button>
         <button class="dmView" aria-pressed="false">{labels.view}</button>
       </div>
       <button class="dmGuides" aria-label="Movement guides" aria-pressed="true">
-        {@html iconSvg('guides', 17)} Guides
+        <Icon name="guides" size={17} /> Guides
       </button>
     </div>
     <div class="dmStage">
@@ -25,10 +25,10 @@
     <div class="repCycle" aria-hidden="true"><i></i></div>
     <div class="dmOrbit">
       <!-- mountDemo fills the label and icon to match the play state -->
-      <button class="playback" data-k="playback" aria-label="Pause demonstration"></button>{@html iconSvg(
-        'orbit',
-        18,
-      )}<span>Drag to rotate</span>
+      <button class="playback" data-k="playback" aria-label="Pause demonstration"></button><Icon
+        name="orbit"
+        size={18}
+      /><span>Drag to rotate</span>
     </div>
     <div class="dmKey">
       <span class="dmTarget">{labels.target}</span>{#if labels.other}<span class="dmTarget dmOther">

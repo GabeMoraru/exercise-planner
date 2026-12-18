@@ -24,10 +24,10 @@
 <div class="ssPick" role="group" aria-label="Superset exercises" use:pill>
   {#each page as x, n (x.i)}
     {#if n}<span class="ssGap" aria-hidden="true"></span>{/if}
-    <button class="ssEx" data-pick={n} aria-pressed={n === selected} onclick={() => onpick(n)}
-      ><span class="ssMus"><Muscle group={EX[x.ex].g} delt={EX[x.ex].delt} /><b>{'AB'[n]}</b></span><span class="ssTxt"
-        >{EX[x.ex].n}<small>{@render meta(x)}</small></span
-      >{@render side?.(x)}</button
-    >
+    <button class="ssEx" data-pick={n} aria-pressed={n === selected} onclick={() => onpick(n)}>
+      <span class="ssMus"><Muscle group={EX[x.ex].g} delt={EX[x.ex].delt} /><b>{'AB'[n]}</b></span><span class="ssTxt">
+        {EX[x.ex].n}<small>{@render meta(x)}</small>
+      </span>{@render side?.(x)}
+    </button>
   {/each}
 </div>

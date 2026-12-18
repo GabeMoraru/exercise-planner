@@ -32,7 +32,7 @@ const cfg = {
     await p.waitForTimeout(400);
   };
   const monday = () =>
-    p.evaluate(() => [T.st.cfg.days[1].s, document.querySelector('[data-wd="1"][aria-pressed=true]').dataset.mode]);
+    p.evaluate(() => [T.store.cfg.days[1].s, document.querySelector('[data-wd="1"][aria-pressed=true]').dataset.mode]);
   for (const mode of ['rest', 'pref', 'rest', 'pref']) {
     await pick(mode);
     assert.deepEqual(await monday(), [mode, mode], `Monday ${mode} after the save echoed back`);

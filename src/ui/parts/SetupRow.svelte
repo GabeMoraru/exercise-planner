@@ -12,12 +12,12 @@
 
 <button class={['row setupRow', saved.length && 'filled']} id="exSetup" {onclick}>
   <Icon name="gear" />
-  <span class="name"
-    >Machine setup{#if saved.length}<span class="setupVals"
-        >{#each [...saved.map(([a, b]) => [SETUP_LABELS[a] || a, b]), ['Weight step', step]] as [label, value] (label)}<span
-            ><small>{label}</small><b>{value}</b></span
-          >{/each}</span
-      >{:else}<small>No seat or pad settings · {step} steps</small>{/if}</span
-  >
+  <span class="name">
+    Machine setup{#if saved.length}<span class="setupVals">
+        {#each [...saved.map( ([a, b]) => [SETUP_LABELS[a] || a, b] ), ['Weight step', step]] as [label, value] (label)}<span>
+            <small>{label}</small><b>{value}</b>
+          </span>{/each}
+      </span>{:else}<small>No seat or pad settings · {step} steps</small>{/if}
+  </span>
   <Icon name="right" size={17} />
 </button>

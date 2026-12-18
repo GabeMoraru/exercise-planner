@@ -34,7 +34,7 @@ const check = (ok, name, info = '') => {
       for (const d of ['UA', 'UB'])
         for (const g of ['home', 'work', 'x']) {
           if (g === 'x')
-            T.st.cfg.visits = {
+            T.store.cfg.visits = {
               x: {id: 'x', name: 'Other', eq: ['db', 'bench', 'smith', 'cable', 'cable2', 'pulldown', 'cableRow']},
             };
           const s = {id: 'p', tpl: d, date: '2026-12-19', gym: g, log: {}, blk: bk.id, micro: 3},
@@ -137,7 +137,7 @@ const check = (ok, name, info = '') => {
   st = await p.evaluate(() => ({
     tab: document.querySelector('.setTabs [aria-pressed=true]').textContent,
     toast: document.getElementById('toast').textContent,
-    log: Object.keys(T.st.sess[Object.keys(T.st.sess)[0]].log),
+    log: Object.keys(T.store.sess[Object.keys(T.store.sess)[0]].log),
   }));
   check(
     /A2$/.test(st.tab) && /^Rest/.test(st.toast) && st.log.length === 2,

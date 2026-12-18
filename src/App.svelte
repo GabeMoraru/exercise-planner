@@ -4,6 +4,7 @@
   import {animate} from './lib/motion.ts';
   import {store} from './model/store.svelte.ts';
   import {account} from './services/cloud.svelte.ts';
+  import Brand from './ui/parts/Brand.svelte';
   import SheetHost from './ui/SheetHost.svelte';
   import Tabs from './ui/Tabs.svelte';
   import Toast from './ui/Toast.svelte';
@@ -51,10 +52,10 @@
   });
 
   // the bottom tab bar docks in when leaving a session or finishing onboarding
-  let barShown = !headerHidden && !tabsHidden;
+  let barShown: boolean | undefined;
   $effect(() => {
     const shown = !headerHidden && !tabsHidden;
-    if (shown && !barShown && tabBar && getComputedStyle(tabBar).position === 'fixed')
+    if (shown && barShown === false && tabBar && getComputedStyle(tabBar).position === 'fixed')
       animate(tabBar, [{transform: 'translateY(100%)'}, {transform: 'none'}], 340);
     barShown = shown;
   });
@@ -62,14 +63,7 @@
 
 <a href="#v" class="skip">Skip to workout</a>
 <header id="header" hidden={headerHidden}>
-  <button class="brand" data-view="today" aria-label="Forma home" onclick={() => goTo('today')}
-    ><svg viewBox="0 0 38 32" aria-hidden="true"
-      ><path fill="#c3b3ff" d="M0 29 12 4Q13 2 15 2H22L9 29Z" /><path
-        fill="#a68bff"
-        d="M13 29 25 4Q26 2 28 2H35L22 29Z"
-      /><path fill="#8061ed" d="M26 29 32 16H38L32 29Z" /></svg
-    >Forma</button
-  >
+  <button class="brand" data-view="today" aria-label="Forma home" onclick={() => goTo('today')}><Brand /></button>
   <Tabs hidden={tabsHidden} bind:element={tabBar} />
 </header>
 <main id="v" tabindex="-1" class={[screenClass, entering && 'enter']} bind:this={main}>

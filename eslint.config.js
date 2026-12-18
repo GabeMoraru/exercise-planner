@@ -1,20 +1,38 @@
 import js from '@eslint/js';
+import svelte from 'eslint-plugin-svelte';
 import globals from 'globals';
+import ts from 'typescript-eslint';
+import svelteConfig from './svelte.config.js';
 
-export default [
+export default ts.config(
   {ignores: ['dist/', 'node_modules/', 'test-results/', 'public/']},
   js.configs.recommended,
-  // empty catches are deliberate: storage or a browser feature being unavailable is not an error
+  ...ts.configs.recommended,
+  ...svelte.configs.recommended,
   {
+    languageOptions: {globals: globals.browser},
     rules: {
+      // empty catches are deliberate: storage or a browser feature being unavailable is not an error
       'no-empty': ['error', {allowEmptyCatch: true}],
-      'no-unused-vars': ['error', {caughtErrors: 'none', ignoreRestSiblings: true}],
+      // short-circuit and ternary statements are house style (`x || list.push(y)`)
+      '@typescript-eslint/no-unused-expressions': ['error', {allowShortCircuit: true, allowTernary: true}],
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {caughtErrors: 'none', ignoreRestSiblings: true, argsIgnorePattern: '^_'},
+      ],
     },
   },
-  {files: ['src/**/*.js'], languageOptions: {globals: globals.browser}},
+  {
+    files: ['**/*.svelte', '**/*.svelte.ts'],
+    languageOptions: {
+      parserOptions: {projectService: true, extraFileExtensions: ['.svelte'], parser: ts.parser, svelteConfig},
+    },
+  },
+  // the model's Maps and Sets are scratch space inside one computation, never state to observe
+  {files: ['src/model/**'], rules: {'svelte/prefer-svelte-reactivity': 'off'}},
   // tests run in Node; the callbacks they pass to page.evaluate run in the browser
   {
-    files: ['test/**/*.js', '*.config.js'],
+    files: ['test/**/*.js', '*.config.*'],
     languageOptions: {globals: {...globals.node, ...globals.browser, T: 'readonly'}},
   },
-];
+);

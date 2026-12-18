@@ -110,8 +110,7 @@ export function freezeVer(b: Block): boolean {
 }
 const sessEx = (s: AnySession) => verOf(blockOf(s), s.gym)[s.tpl] || dayEx(templatesOf(s)[s.tpl].slots, s.gym);
 /** exercise a session actually used for a slot (pinned when the first set is logged) */
-export const exAt = (s: AnySession, i: number): string =>
-  ('ex' in s && s.ex?.[i]) || (sessEx(s)[i] as string);
+export const exAt = (s: AnySession, i: number): string => ('ex' in s && s.ex?.[i]) || (sessEx(s)[i] as string);
 /** weight step at a station ("<exercise>@<gym>") */
 export const stepOf = (key: string): number => store.cfg.steps[key] ?? STEP[EX[key.split('@')[0]].eq];
 const dbMax = (g: string) => gymById(g)?.db || 1e9;

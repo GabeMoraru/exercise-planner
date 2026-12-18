@@ -13,17 +13,19 @@
   <div class="trend">
     <div class="hint">Estimated strength <strong>{fmtL(strength(first.load, first.reps, first.rir))} lb</strong></div>
     <svg viewBox="0 0 300 80" aria-hidden="true">
-      <defs
-        ><linearGradient id="area" x2="0" y2="1"
-          ><stop stop-color="#78e1c3" stop-opacity=".24" /><stop
-            offset="1"
-            stop-color="#78e1c3"
-            stop-opacity="0"
-          /></linearGradient
-        ></defs
-      >
+      <defs>
+        <linearGradient id="area" x2="0" y2="1">
+          <stop stop-color="#78e1c3" stop-opacity=".24" /><stop offset="1" stop-color="#78e1c3" stop-opacity="0" />
+        </linearGradient>
+      </defs>
       <polygon points="3,80 {sparkPts(history, 300, 80)} 297,80" fill="url(#area)" />
-      <polyline pathLength="1" points={sparkPts(history, 300, 80)} fill="none" stroke="var(--mint)" stroke-width="2.5" />
+      <polyline
+        pathLength="1"
+        points={sparkPts(history, 300, 80)}
+        fill="none"
+        stroke="var(--mint)"
+        stroke-width="2.5"
+      />
     </svg>
     <div class="hint"><small>{shortDate(history[0].date)}</small><small>{shortDate(last.date)}</small></div>
   </div>

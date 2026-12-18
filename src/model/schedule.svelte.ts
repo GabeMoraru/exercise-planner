@@ -90,9 +90,7 @@ function computePlan(n: number): (Session | PlannedSession)[] {
   return out;
 }
 // The plan is greedy, so a shorter plan is a prefix of a longer one: plan once, far enough for the training timeline.
-const horizon = $derived(
-  Math.max(70, blockEnd(blocks()[blocks().length - 1]) - doneList().length + 1),
-);
+const horizon = $derived(Math.max(70, blockEnd(blocks()[blocks().length - 1]) - doneList().length + 1));
 const planned = $derived.by(() => computePlan(horizon));
 /** the next n workouts: a live session first, then planned ones */
 export function plan(n = 8): (Session | PlannedSession)[] {

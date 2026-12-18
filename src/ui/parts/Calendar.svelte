@@ -1,0 +1,144 @@
+<script lang="ts">
+  import {tick} from 'svelte';
+  import type {Action} from 'svelte/action';
+  import {ui} from '../../app/ui.svelte.ts';
+  import {today} from '../../lib/clock.svelte.ts';
+  import {add, nice, pd} from '../../lib/dates.ts';
+  import {buzz} from '../../lib/feedback.svelte.ts';
+  import {animate} from '../../lib/motion.ts';
+  import {TPL} from '../../model/data.ts';
+  import {toggleDay} from '../../model/schedule.svelte.ts';
+  import {dayMode, doneList, gymIcon, gymName, liveSession, saveCfg, store} from '../../model/store.svelte.ts';
+  import type {DateKey, PlannedSession, Session} from '../../model/types.ts';
+  import Icon from '../Icon.svelte';
+
+  // calendar tap: workout -> no lift -> auto; a plain rest day -> forced workout (toggleDay)
+  let {planned, dead}: {planned: (Session | PlannedSession)[]; dead: (d: DateKey) => boolean} = $props();
+
+  const t = $derived(today());
+  const thisMonth = $derived(t.slice(0, 8) + '01');
+  // the month shown never goes before this one
+  const month = $derived(!ui.calendarMonth || ui.calendarMonth < thisMonth ? thisMonth : ui.calendarMonth);
+  const first = $derived(pd(month));
+  const lead = $derived((first.getDay() + 6) % 7);
+  const label = $derived(first.toLocaleDateString('en-US', {month: 'long', year: 'numeric'}));
+  const LABELS = {rest: 'Rest', off: 'No lift', dead: 'Dead week', free: 'Rest'} as Record<string, string>;
+  const days = $derived.by(() => {
+    const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(),
+      live = liveSession();
+    return Array.from({length: n}, (_, k) => {
+      const d = add(month, k),
+        done = doneList().find((x) => x.date === d),
+        active = live?.date === d,
+        it = done || (active ? live : planned.find((x) => x.date === d));
+      const state = it
+        ? done
+          ? 'done'
+          : 'lift'
+        : store.cfg.skip[d]
+          ? 'off'
+          : dead(d)
+            ? 'dead'
+            : dayMode(d) === 'pref' || store.cfg.on[d]
+              ? 'free'
+              : 'rest';
+      return {d, k, it, state, fixed: d < t || !!done || active};
+    });
+  });
+
+  let grid: HTMLElement;
+  let prev: HTMLButtonElement, next: HTMLButtonElement;
+  async function shift(k: number) {
+    const f = pd(month),
+      g = new Date(f.getFullYear(), f.getMonth() + k, 1);
+    ui.calendarMonth = g.getFullYear() + '-' + String(g.getMonth() + 1).padStart(2, '0') + '-01';
+    await tick();
+    animate(
+      grid,
+      [
+        {transform: `translateX(${k * 28}px)`, opacity: 0.4},
+        {transform: 'none', opacity: 1},
+      ],
+      320,
+    );
+    (k > 0 || prev.disabled ? next : prev).focus({preventScroll: true});
+  }
+
+  // a day whose state changed ticks in; the tapped one quicker
+  let tapped: DateKey | null = null;
+  const changed: Action<HTMLElement, string> = (el, signature) => {
+    let last = signature;
+    return {
+      update(now) {
+        if (now === last) return;
+        last = now;
+        animate(
+          el,
+          [
+            {transform: 'scale(.82)', opacity: 0.4},
+            {transform: 'none', opacity: 1},
+          ],
+          el.dataset.day === tapped ? 320 : 520,
+        );
+      },
+    };
+  };
+  function tap(e: MouseEvent, d: DateKey, hasWorkout: boolean, state: string) {
+    tapped = d;
+    toggleDay(d, hasWorkout ? 'workout' : state === 'off' ? 'off' : 'rest');
+    saveCfg();
+    buzz(8);
+    (e.currentTarget as HTMLElement).focus({preventScroll: true});
+  }
+</script>
+
+<section class="cal">
+  <div class="heading">
+    <h2><span id="calTitle">{label}</span></h2>
+    <span class="calNav">
+      <button
+        class="round"
+        id="calPrev"
+        disabled={month <= thisMonth}
+        aria-label="Previous month"
+        bind:this={prev}
+        onclick={() => shift(-1)}
+      >
+        <Icon name="left" size={18} />
+      </button><button class="round" id="calNext" aria-label="Next month" bind:this={next} onclick={() => shift(1)}>
+        <Icon name="right" size={18} />
+      </button>
+    </span>
+  </div>
+  <div class="surface">
+    <div class="calHead">
+      {#each ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as x, i (i)}<span>{x}</span>{/each}
+    </div>
+    <div class="calGrid" bind:this={grid}>
+      {#each {length: lead}, i (i)}<i></i>{/each}
+      {#each days as { d, k, it, state, fixed } (d)}
+        <button
+          class={['cd', state, d === t && 'now']}
+          disabled={fixed}
+          data-day={d}
+          data-w={it ? 1 : ''}
+          aria-label="{nice(d)}{it ? ', ' + TPL[it.tpl].name + ', ' + gymName(it.gym) : ', ' + LABELS[state]}"
+          use:changed={state + (it ? it.tpl + it.gym : '')}
+          onclick={(e) => tap(e, d, !!it, state)}
+        >
+          <b>{k + 1}</b><small>
+            {#if it}{it.tpl}<Icon
+                name={gymIcon(it.gym)}
+                size={10}
+              />{:else if d >= t && (state === 'off' || state === 'free' || state === 'rest')}Rest{/if}
+          </small>
+        </button>
+      {/each}
+    </div>
+    <p class="legend">
+      {#each [['lift', 'Workout'], ['free', 'Rest'], ['off', 'No lift'], ['dead', 'Dead week']] as [k, l] (k)}<span>
+          <span class="k {k}"></span>{l}
+        </span>{/each}
+    </p>
+  </div>
+</section>

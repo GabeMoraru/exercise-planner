@@ -25,7 +25,7 @@ import open from './support/app.js';
       const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
       const keys = Object.keys(T.EX);
       for (const key of keys) {
-        T.demoSheet(key);
+        await T.demoSheet(key);
         const canvas = document.querySelector('.studio canvas');
         const ctx = canvas.getContext('2d');
         for (const selector of ['.dmMain', '.dmView']) {

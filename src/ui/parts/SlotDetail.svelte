@@ -2,7 +2,7 @@
   import {fmtL} from '../../lib/format.ts';
   import {rirLabel} from '../../model/data.ts';
   import {slotAt} from '../../model/plan.svelte.ts';
-import {exAt, exHistory, prescribe} from '../../model/select.svelte.ts';
+  import {exAt, exHistory, prescribe} from '../../model/select.svelte.ts';
   import type {Session} from '../../model/types.ts';
   import Cues from '../demo/Cues.svelte';
   import DemoPlayer from '../demo/DemoPlayer.svelte';
@@ -21,9 +21,9 @@ import {exAt, exHistory, prescribe} from '../../model/select.svelte.ts';
   {@const entry = session.log[session.tpl + ':' + index]?.[k]}
   {@const p = entry || prescribe(session, index, k)}
   <div class="target">
-    <strong>{setName(slot, k)}{entry ? ' ✓' : ''}</strong><b
-      >{p.load == null ? 'Choose load' : fmtL(p.load) + ' lb'} × {p.reps} · {rirLabel(p.rir)} RIR</b
-    >
+    <strong>{setName(slot, k)}{entry ? ' ✓' : ''}</strong><b>
+      {p.load == null ? 'Choose load' : fmtL(p.load) + ' lb'} × {p.reps} · {rirLabel(p.rir)} RIR
+    </b>
   </div>
 {/each}
 <HistBox history={exHistory(station).slice().reverse()} />

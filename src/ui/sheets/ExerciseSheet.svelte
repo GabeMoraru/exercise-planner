@@ -1,0 +1,39 @@
+<script lang="ts">
+  import {shortDate} from '../../lib/dates.ts';
+  import {EX} from '../../model/data.ts';
+  import {HOW} from '../../model/how.ts';
+  import {exHistory} from '../../model/select.svelte.ts';
+  import {gymIcon, gymName, gyms, isVisit} from '../../model/store.svelte.ts';
+  import Cues from '../demo/Cues.svelte';
+  import DemoPlayer from '../demo/DemoPlayer.svelte';
+  import Icon from '../Icon.svelte';
+  import {pill} from '../motion.ts';
+  import HistTable from '../parts/HistTable.svelte';
+  import SetupRow from '../parts/SetupRow.svelte';
+  import Trend from '../parts/Trend.svelte';
+  import {exGyms, openExerciseSheet} from './exercise.ts';
+  import {openMachineSetup} from './index.ts';
+
+  let {ex, gym}: {ex: string; gym?: string} = $props();
+  const gs = $derived(exGyms(ex));
+  const cur = $derived(gs.find((x) => x.g === gym) || gs[0]);
+  const station = $derived(cur?.k || ex + '@' + (gym || gyms()[0].id));
+</script>
+
+<p class="note">{HOW[ex]?.w || EX[ex].m}</p>
+{#key ex}<DemoPlayer key={ex} />{/key}
+<Cues {ex} />
+{#if gs.length > 1}
+  <div class="pair exGym" use:pill>
+    {#each gs as x (x.g)}
+      <button data-xg={x.g} aria-pressed={x === cur} onclick={() => openExerciseSheet(ex, x.g, 'swap')}>
+        <Icon name={gymIcon(x.g)} size={18} />{gymName(x.g)}{isVisit(x.g) ? ' ' + shortDate(x.g.slice(2)) : ''}
+      </button>
+    {/each}
+  </div>
+{:else}
+  <p class="note">{gymName(cur?.g)}</p>
+{/if}
+<SetupRow {station} onclick={() => openMachineSetup(station, () => openExerciseSheet(ex, cur?.g, 'back'))} />
+<Trend history={exHistory(station)} />
+<HistTable history={exHistory(station).slice().reverse()} />

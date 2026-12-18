@@ -13,5 +13,7 @@
   stroke="currentColor"
   stroke-width="1.85"
   stroke-linecap="round"
-  stroke-linejoin="round"><path d={ICONS[name]} /></svg
+  stroke-linejoin="round"
 >
+  <path d={ICONS[name]} />
+</svg>

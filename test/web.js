@@ -20,7 +20,7 @@ const check = (ok, name, info) => {
       main: document.querySelector('main').className.split(' ')[0],
       header: !document.getElementById('header').hidden,
       msg: document.getElementById('authMsg')?.textContent,
-      gyms: (T.st.cfg.gyms || []).map((g) => g.name),
+      gyms: (T.store.cfg.gyms || []).map((g) => g.name),
     }));
   const docOf = (uid) =>
     p.evaluate((uid) => {

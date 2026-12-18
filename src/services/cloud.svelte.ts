@@ -13,7 +13,7 @@ const FIREBASE = {
   appId: '1:1085582015154:web:e41f6ff849fd44f55de7ab',
 };
 /** signedOut: show the sign-in screen */
-export const account = $state({signedOut: false, email: null as string | null});
+export const account = $state({signedOut: false, signedIn: false, email: null as string | null});
 let backend: SyncBackend | null = null;
 
 /** the web app with Firebase set up (a test may supply window.firebaseStandIn) */
@@ -50,6 +50,7 @@ export async function cloudConnect(onSignedIn: (sameAccount: boolean) => void): 
     });
   });
   account.signedOut = false;
+  account.signedIn = true;
   account.email = user.email || null;
   // the device copy belongs to one account: another account's starts empty
   let sameAccount = false;
@@ -73,7 +74,11 @@ export async function cloudConnect(onSignedIn: (sameAccount: boolean) => void): 
     watch: (next, fail) =>
       sync.watchCollection(
         path,
-        (q) => next(q.docs.map((d) => ({id: d.id, value: decode(d.data())})), !!q.metadata?.fromCache),
+        (q) =>
+          next(
+            q.docs.map((d) => ({id: d.id, value: decode(d.data())})),
+            !!q.metadata?.fromCache,
+          ),
         fail,
       ),
     write: (docId, value) => sync.setDocument(path + '/' + docId, {j: JSON.stringify(value)}),

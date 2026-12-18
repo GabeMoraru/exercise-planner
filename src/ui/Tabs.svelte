@@ -30,7 +30,9 @@
       data-view={view}
       aria-current={ui.view === view}
       bind:this={buttons[view as Tab]}
-      onclick={() => goTo(view as Tab)}><i class="tabFill"></i><Icon name={view as Tab} size={22} />{label}</button
+      onclick={() => goTo(view as Tab)}
     >
+      <i class="tabFill"></i><Icon name={view as Tab} size={22} />{label}
+    </button>
   {/each}
 </nav>

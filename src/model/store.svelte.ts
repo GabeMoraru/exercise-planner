@@ -5,7 +5,16 @@ import {toast} from '../lib/feedback.svelte.ts';
 import {MYDAYS, MYGYMS, ORDER} from './data.ts';
 import type {AppData, Config, DateKey, Gym, Session, TemplateId} from './types.ts';
 
-export const emptyConfig = (): Config => ({skip: {}, on: {}, gym: {}, keep: {}, steps: {}, setup: {}, visits: {}, ver: {}});
+export const emptyConfig = (): Config => ({
+  skip: {},
+  on: {},
+  gym: {},
+  keep: {},
+  steps: {},
+  setup: {},
+  visits: {},
+  ver: {},
+});
 /** Everything the app saves. Mutate it in place, then call saveCfg() or saveSess(id). */
 export const store: AppData = $state({cfg: emptyConfig(), sess: {}});
 

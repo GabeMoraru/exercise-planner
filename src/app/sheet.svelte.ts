@@ -1,5 +1,5 @@
 /* The bottom sheet (one <dialog>, see SheetHost.svelte): which content it shows. */
-import type {Component} from 'svelte';
+import {tick, type Component} from 'svelte';
 
 /** how the next content arrives in an open sheet: 'back' slides in from the left, 'swap' redraws in place */
 export type SheetArrival = 'forward' | 'back' | 'swap';
@@ -31,6 +31,8 @@ export function openSheet<Props extends Record<string, unknown>>(
     serial: ++serial,
   };
   sheet.open = true;
+  // resolves once the sheet shows the new content
+  return tick();
 }
 export function closeSheet() {
   sheet.open = false;

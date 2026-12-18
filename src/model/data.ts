@@ -1,4 +1,15 @@
-import type {Block, DayMode, Exercise, Gym, Loading, MuscleGroup, Requirement, Slot, Templates, TemplateId} from './types.ts';
+import type {
+  Block,
+  DayMode,
+  Exercise,
+  Gym,
+  Loading,
+  MuscleGroup,
+  Requirement,
+  Slot,
+  Templates,
+  TemplateId,
+} from './types.ts';
 /* ---------- program data ---------- */
 export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const RIRS: {v: number; l: string}[] = [

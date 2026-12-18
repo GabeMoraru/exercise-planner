@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {closeSheet, sheet} from '../app/sheet.svelte.ts';
+  import {closeSheet, sheet, type SheetContent} from '../app/sheet.svelte.ts';
   import {animate, reducedMotion} from '../lib/motion.ts';
   import Icon from './Icon.svelte';
 
@@ -7,7 +7,7 @@
   let body = $state<HTMLElement>();
   const content = $derived(sheet.content);
   // a closed sheet's content (and any demo in it) goes once the close transition is over
-  let shown = $state(content);
+  let shown = $state<SheetContent | null>(null);
   let unmountTimer: ReturnType<typeof setTimeout> | undefined;
 
   $effect(() => {
@@ -135,11 +135,17 @@
   {#if shown}
     {@const Body = shown.body}
     <div class="sheetBody" bind:this={body}>
+      <!-- svelte-ignore a11y_no_static_element_interactions (dragging down is a touch shortcut; the close button is the accessible way) -->
       <div class="sheetHead" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
         <h2 id="sheetTitle">{shown.title}</h2>
-        <button id="shClose" class="round" aria-label="Close" onclick={() => (shown?.onClose ? shown.onClose() : closeSheet())}
-          ><Icon name="close" /></button
+        <button
+          id="shClose"
+          class="round"
+          aria-label="Close"
+          onclick={() => (shown?.onClose ? shown.onClose() : closeSheet())}
         >
+          <Icon name="close" />
+        </button>
       </div>
       {#key shown.arrival === 'swap' ? shown.body : shown.serial}
         <Body {...shown.props} />

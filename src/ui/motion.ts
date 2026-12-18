@@ -62,10 +62,17 @@ export const pulse: Action<HTMLElement, unknown> = (element, value) => {
     update(next) {
       if (next === last) return;
       last = next;
-      animate(element, [{opacity: 0.4, transform: 'scale(.94)'}, {opacity: 1, transform: 'none'}], {
-        duration: 300,
-        easing: EASE.spring,
-      });
+      animate(
+        element,
+        [
+          {opacity: 0.4, transform: 'scale(.94)'},
+          {opacity: 1, transform: 'none'},
+        ],
+        {
+          duration: 300,
+          easing: EASE.spring,
+        },
+      );
     },
   };
 };

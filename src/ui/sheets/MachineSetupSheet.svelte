@@ -30,8 +30,8 @@
       <label>{SETUP_LABELS[field] || field}<input autocomplete="off" name={field} {value} /></label>
     {/each}
   </div>
-  <label
-    >Weight increment (lb)<input
+  <label>
+    Weight increment (lb)<input
       name="step"
       required
       type="number"
@@ -39,7 +39,7 @@
       step="0.1"
       inputmode="decimal"
       value={stepOf(station)}
-    /></label
-  >
+    />
+  </label>
   <button class="primary">Save settings</button>
 </form>

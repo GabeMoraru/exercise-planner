@@ -15,13 +15,12 @@
   const page = $derived(pagesOf(session).find((q) => q.some((x) => x.i === index)) as SlotView[]);
   const pair = $derived(page.length > 1);
   // A and B switch in place
-  let picked = $state(0);
-  $effect.pre(() => {
-    picked = Math.max(
+  let picked = $derived(
+    Math.max(
       0,
       page.findIndex((x) => x.i === index),
-    );
-  });
+    ),
+  );
   let detail = $state<HTMLElement>();
   function pick(n: number) {
     if (n === picked) return;

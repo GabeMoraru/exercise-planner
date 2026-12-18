@@ -9,7 +9,14 @@
   $effect(() => {
     const {serial, message, shown} = toastState;
     if (serial !== lastSerial && shown && lastMessage && message !== lastMessage)
-      animate(element, [{scale: 0.9, opacity: 0.5}, {scale: 1, opacity: 1}], 260);
+      animate(
+        element,
+        [
+          {scale: 0.9, opacity: 0.5},
+          {scale: 1, opacity: 1},
+        ],
+        260,
+      );
     lastSerial = serial;
     lastMessage = shown ? message : '';
   });

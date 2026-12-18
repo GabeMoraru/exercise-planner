@@ -17,7 +17,7 @@ export function openMachineSetup(station: string, back?: () => void) {
 /** an exercise's form demo and cues */
 export function demoSheet(ex: string, back?: () => void) {
   if (!DEMO[ex]) return;
-  openSheet(EX[ex].n, DemoSheet, {ex, back});
+  return openSheet(EX[ex].n, DemoSheet, {ex, back});
 }
 /** a planned slot's targets, history, setup and form; a superset opens as one sheet with an A/B switch */
 export function openSlotSheet(session: Session, index: number, pick = 0, arrival: SheetArrival = 'forward') {

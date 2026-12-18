@@ -19,7 +19,11 @@ export interface SyncBackend {
   signInWithRedirect(): Promise<unknown>;
   getRedirectResult(): Promise<unknown>;
   signOut(): Promise<void>;
-  watchCollection(path: string, next: (snapshot: CollectionSnapshot) => void, fail: (error: unknown) => void): () => void;
+  watchCollection(
+    path: string,
+    next: (snapshot: CollectionSnapshot) => void,
+    fail: (error: unknown) => void,
+  ): () => void;
   /** each document is stored as {j: JSON}, so Firestore's limits (no nested arrays, no undefined) never bite */
   setDocument(path: string, value: {j: string}): Promise<void>;
 }

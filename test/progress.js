@@ -28,7 +28,7 @@ const check = (ok, name, info = '') => {
   await open(p, 400);
   const rx = async (prev) =>
     p.evaluate((prev) => {
-      const st = T.st,
+      const st = T.store,
         s = {id: 't', tpl: 'UB', date: '2026-12-19', gym: 'home', log: {}, blk: 'm4', micro: 9};
       const i = st.cfg.legacy ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].find((i) => T.exAt(s, i) === 'kelsoH') : 0,
         ex = T.exAt(s, i);
@@ -43,7 +43,7 @@ const check = (ok, name, info = '') => {
         ex: {[i]: ex},
         log: {['UB:' + i]: [prev]},
       };
-      T.clearStationIndex();
+
       return {ex, range: T.slotAt(s, i).range, ...T.prescribe(s, i, 0)};
     }, prev);
   // Gabe's case: Kelso shrug 230 x 6 @ 0-1 last time, 1 RIR this week

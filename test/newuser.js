@@ -35,56 +35,59 @@ const check = (ok, name, info) => {
 (async () => {
   const b = await chromium.launch();
   try {
-    for (const canWrite of [true, false]) {
-      const p = await (await b.newContext()).newPage({viewport: {width: 390, height: 844}}),
-        who = canWrite ? 'member' : 'refused';
-      const errors = [];
-      p.on('pageerror', (e) => errors.push(e.message));
-      await p.addInitScript(fakeFirebase, {uid: 'friend', readOnly: !canWrite});
-      await p.addInitScript(watchToasts);
-      await open(p, 600);
-      let s = await state(p);
-      check(s.screen === 'welcome' && !s.gyms.length, who + ': first visit shows the setup screen', s);
-      await p.reload();
-      await p.waitForTimeout(600);
-      s = await state(p);
-      check(
-        s.screen === 'welcome' && !s.gyms.length && !s.legacy && !Object.keys(s.db).length,
-        who + ': a reload before setup still shows it, and saves nothing',
-        s,
-      );
-      await p.click('#go');
-      await p.waitForTimeout(200);
-      await p.click('#setupDone');
-      await p.waitForTimeout(200);
-      // three Usual week edits, each a save
-      for (const [day, mode] of [
-        [0, 'pref'],
-        [1, 'rest'],
-        [3, 'pref'],
-      ])
-        await p.click(`[data-wd="${day}"][data-mode=${mode}]`);
-      await p.waitForTimeout(300);
-      s = await state(p);
-      check(s.gyms.join() === 'My gym' && !s.legacy, who + ': setup gives their own gym', s);
-      if (canWrite)
-        check(!!s.db['data/users/friend/cfg'] && !s.toasts.length, 'member: setup syncs without warnings', s);
-      else
+    // both accounts at once, each in its own context
+    await Promise.all(
+      [true, false].map(async (canWrite) => {
+        const p = await (await b.newContext()).newPage({viewport: {width: 390, height: 844}}),
+          who = canWrite ? 'member' : 'refused';
+        const errors = [];
+        p.on('pageerror', (e) => errors.push(e.message));
+        await p.addInitScript(fakeFirebase, {uid: 'friend', readOnly: !canWrite});
+        await p.addInitScript(watchToasts);
+        await open(p, 600);
+        let s = await state(p);
+        check(s.screen === 'welcome' && !s.gyms.length, who + ': first visit shows the setup screen', s);
+        await p.reload();
+        await p.waitForTimeout(600);
+        s = await state(p);
         check(
-          s.toasts.filter((t) => t === 'Saving on this device only').length === 1 && s.toasts.length === 1,
-          'refused: refused saves are mentioned once',
-          s.toasts,
+          s.screen === 'welcome' && !s.gyms.length && !s.legacy && !Object.keys(s.db).length,
+          who + ': a reload before setup still shows it, and saves nothing',
+          s,
         );
-      await p.reload();
-      await p.waitForTimeout(600);
-      s = await state(p);
-      check(
-        s.gyms.join() === 'My gym' && !s.legacy && s.screen !== 'welcome',
-        who + ': their setup is back after a reload',
-        s,
-      );
-      check(!errors.length, who + ': no page errors', errors);
-    }
+        await p.click('#go');
+        await p.waitForTimeout(200);
+        await p.click('#setupDone');
+        await p.waitForTimeout(200);
+        // three Usual week edits, each a save
+        for (const [day, mode] of [
+          [0, 'pref'],
+          [1, 'rest'],
+          [3, 'pref'],
+        ])
+          await p.click(`[data-wd="${day}"][data-mode=${mode}]`);
+        await p.waitForTimeout(300);
+        s = await state(p);
+        check(s.gyms.join() === 'My gym' && !s.legacy, who + ': setup gives their own gym', s);
+        if (canWrite)
+          check(!!s.db['data/users/friend/cfg'] && !s.toasts.length, 'member: setup syncs without warnings', s);
+        else
+          check(
+            s.toasts.filter((t) => t === 'Saving on this device only').length === 1 && s.toasts.length === 1,
+            'refused: refused saves are mentioned once',
+            s.toasts,
+          );
+        await p.reload();
+        await p.waitForTimeout(600);
+        s = await state(p);
+        check(
+          s.gyms.join() === 'My gym' && !s.legacy && s.screen !== 'welcome',
+          who + ': their setup is back after a reload',
+          s,
+        );
+        check(!errors.length, who + ': no page errors', errors);
+      }),
+    );
     // the owner's pre-gyms setup still converts to the original two gyms
     const p = await b.newPage();
     await p.addInitScript(() =>

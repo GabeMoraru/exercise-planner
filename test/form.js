@@ -21,7 +21,11 @@ import open from './support/app.js';
     await p.setViewportSize({width: 490, height: 812});
     await p.waitForFunction((w) => document.querySelector('.studio canvas').width > w, widthBefore);
     await p.setViewportSize({width: 375, height: 812});
-    const count = await p.evaluate(async () => {
+    // every preset renders; at 1x, since CI draws WebGL in software and 3x is 9 times the pixels
+    const plain = await browser.newPage({viewport: {width: 375, height: 812}, reducedMotion: 'reduce'});
+    plain.on('pageerror', (e) => errors.push(e.message));
+    await open(plain);
+    const count = await plain.evaluate(async () => {
       const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
       const keys = Object.keys(T.EX);
       for (const key of keys) {
@@ -39,6 +43,7 @@ import open from './support/app.js';
       }
       return keys.length;
     });
+    await plain.close();
     console.log('Rendered both preset views for ' + count + ' exercises');
     await p.evaluate(() => T.demoSheet('incline'));
     const play = p.getByRole('button', {name: 'Play demonstration'});

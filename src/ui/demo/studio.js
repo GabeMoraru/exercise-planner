@@ -1,6 +1,7 @@
+import {studioGPU} from './gpu.js';
 /* Offline 3D studio. Coordinates in cm, with +x lateral, +y up and +z forward.
    The exercise presets and movement guides live in form.js. */
-const formStudio=(()=>{
+export const formStudio=(()=>{
  const X=[1,0,0],Y=[0,1,0],Z=[0,0,1],O=[0,0,0],rad=Math.PI/180;
  const sin=a=>Math.sin(a*rad),cos=a=>Math.cos(a*rad),
   mul=(a,s)=>a.map(v=>v*s),plus=(a,b)=>a.map((v,i)=>v+b[i]),sub=(a,b)=>a.map((v,i)=>v-b[i]),

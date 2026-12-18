@@ -1,6 +1,8 @@
 // Run with Playwright. Every tap that redraws a view animates something, and reduced motion animates nothing.
-const assert=require('node:assert/strict');
-const {chromium}=require('playwright'),open=require('./support/app'),fakeFirebase=require('./support/firebase');
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import open from './support/app.js';
+import fakeFirebase from './support/firebase.js';
 const shots=process.env.SHOTS;
 (async()=>{
  const browser=await chromium.launch();
@@ -10,7 +12,7 @@ const shots=process.env.SHOTS;
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
    // signed in, every save echoes back as a snapshot, like the live app's database
    await p.addInitScript(fakeFirebase,{uid:'u1'});
-   await open(p,'today,dow');
+   await open(p);
    const tap=s=>p.locator(s).first().tap();
    await tap('#go');await tap('[data-gid]');await tap('#gymForm .primary');await tap('#setupDone');
    // count WAAPI animations started by a tap (CSS ones excluded)

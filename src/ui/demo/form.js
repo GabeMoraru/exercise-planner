@@ -1,5 +1,11 @@
+import {$, esc} from '../../lib/dom.js';
+import {EX} from '../../model/data.js';
+import {studioGPU} from './gpu.js';
+import {formStudio} from './studio.js';
+import {icon, reduce} from '../icons.js';
+import {panel, sheet} from '../views.js';
 /* Form notes: w = muscles worked (main · also), s = setup, d = how to do it. First setup line shows in the session. */
-const HOW={
+export const HOW={
  pecfly:{w:'Mid chest · upper chest, front delts',s:['Handles level with mid chest (set seat height)'],d:['Elbows bend to 90° in the stretch','Straighten the arms as the hands meet']},
  incline:{w:'Upper chest · mid chest, front delts, triceps',s:['Set handles at upper chest height','Align forearms with the press path'],d:['Elbows 30–45° from your sides','Press up and in. Stop just short on plates, lock out on pins']},
  rowH:{w:'Rear delts, traps · lats',s:['Use straps; chest stays on the pad','Grip that lets elbows flare 45–60°'],d:['Stop at 90°, elbows in line with your back','Lower to a full arm stretch']},
@@ -61,7 +67,7 @@ const HOW={
 };
 /* Form viewer. World units are cm. +x is lateral, +y up, +z forward.
    Both the model and the guides sample the same continuous rep. */
-const formView=(()=>{
+export const formView=(()=>{
  const {X,Y,Z,O,rad,sin,cos,mul,plus,sub,dot,len,unit,cross,at,mix,arc,up,front,perp,bend,cloth,trim,pad,frame,steel,rubber,wire,seam,renderer,athlete}=formStudio;
  // Exercise presets. Cameras are [azimuth, elevation]. Guides follow anatomical
  // landmarks, not a second animation. Angles describe this program's targets.
@@ -758,18 +764,18 @@ const formView=(()=>{
  }
  return {specs,html,start,thumbnail,previews}
 })();
-const {specs:DEMO,html:demoPlayer,start:demoStart}=formView;
+export const {specs:DEMO,html:demoPlayer,start:demoStart}=formView;
 const cueList=(a,t)=>a?.length?`<h3 class="cueHead">${t}</h3><ul class="cues">${a.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:'';
 // an exercise's Setup and Do cues, as shown under its form demo
-const exCues=ex=>cueList(HOW[ex]?.s,'Setup')+cueList(HOW[ex]?.d,'Do');
-function demoSheet(ex,back){
+export const exCues=ex=>cueList(HOW[ex]?.s,'Setup')+cueList(HOW[ex]?.d,'Do');
+export function demoSheet(ex,back){
  const d=DEMO[ex],e=EX[ex],w=HOW[ex];if(!d)return;
  sheet(e.n,`${back?`<button class="text" id="dmBack">${icon('left',16)}Back</button>`:''}<p class="note">${esc(w?.w||e.m)}</p>${demoPlayer(ex)}
  ${exCues(ex)}`);
  if(back)$('dmBack').onclick=back;
  demoStart()}
 /* Mirrored muscle maps, cropped to the relevant upper or lower body. */
-function muscle(group,delt){
+export function muscle(group,delt){
  const lower=['calves','quads','hams','adductors'].includes(group);
  const back=delt==='rear'||['traps','back','hams','calves','triceps'].includes(group);
  const shoulder=delt?'delt-'+delt:null;

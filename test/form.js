@@ -1,6 +1,7 @@
 // Run with Playwright + Chromium. Exercise the actual player and its view controls.
-const assert=require('node:assert/strict');
-const {chromium}=require('playwright'),open=require('./support/app');
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import open from './support/app.js';
 
 (async()=>{
  const browser=await chromium.launch();
@@ -8,9 +9,9 @@ const {chromium}=require('playwright'),open=require('./support/app');
   const p=await browser.newPage({viewport:{width:375,height:812},deviceScaleFactor:3,reducedMotion:'reduce'});
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
-  await open(p,'EX,DEMO,demoSheet,closeSheet');
+  await open(p);
   await p.evaluate(()=>T.demoSheet('dbcurl'));
-  const size=()=>p.locator('.studio canvas').evaluate(c=>[c.width,c.clientWidth,!!studioGPU()]);
+  const size=()=>p.locator('.studio canvas').evaluate(c=>[c.width,c.clientWidth,!!T.studioGPU()]);
   const [widthBefore,cssWidth,accelerated]=await size();
   if(accelerated)assert(Math.abs(widthBefore-cssWidth*3)<=2);
   await p.setViewportSize({width:490,height:812});
@@ -76,7 +77,7 @@ const {chromium}=require('playwright'),open=require('./support/app');
     return type.startsWith('webgl')?null:get.call(this,type,...args)
    }
   });
-  await open(p,'demoSheet');
+  await open(p);
   await p.evaluate(()=>T.demoSheet('dbcurl'));
   assert.equal((await size())[2],false);
   await p.locator('.dmGuides').click();

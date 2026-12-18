@@ -1,11 +1,16 @@
+import {add, dow, monday, today} from '../lib/dates.js';
+import {ORDER} from './data.js';
+import {blocks, microNo} from './plan.js';
+import {dayMode, doneList, gymFor, nextTpl, st} from './store.js';
+import {liveSession} from '../ui/views.js';
 // day modes: pref = lift; rest = rest, free for a make-up; off = rest, free only if turned on that week
 const blocked=d=>st.cfg.days?.[dow(d)]?.s==='off';
 function allowed(d){if(st.cfg.skip[d])return false;return !blocked(d)||!!st.cfg.on[d]}
 // calendar tap: workout -> no lift (that date only, workouts shift) -> auto (planner decides) ; a plain rest day -> forced workout
-function toggleDay(d,shown){const c=st.cfg,wasForced=c.on[d];delete c.on[d];delete c.skip[d];
+export function toggleDay(d,shown){const c=st.cfg,wasForced=c.on[d];delete c.on[d];delete c.skip[d];
  if(shown==='workout')c.skip[d]=1;else if(shown==='rest'&&!wasForced)c.on[d]=1}// a forced date that cannot fit (3rd in a row) shows as rest: a tap clears it
-const DEAD=7;// rest days between mesocycles
-function plan(n=8){
+export const DEAD=7;// rest days between mesocycles
+export function plan(n=8){
  const trained=new Set(doneList().map(s=>s.date));
  const live=liveSession();
  let t=nextTpl(),cur=today(),out=[];

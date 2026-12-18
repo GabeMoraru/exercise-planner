@@ -21,18 +21,18 @@ const paths={
  work:'M4 21V4h11v17m0-11h5v11M2 21h20M8 8h3m-3 4h3m-3 4h3'
 };
 
-function icon(name,size=20){return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${name==='play'?'currentColor':'none'}" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`}
-const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-function motion(el,frames,duration=300){
+export function icon(name,size=20){return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${name==='play'?'currentColor':'none'}" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`}
+export const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+export function motion(el,frames,duration=300){
  if(!reduce.matches)el?.animate?.(frames,{duration,easing:'cubic-bezier(.18,.8,.25,1)'})
 }
 // Curves share a normalized length so each stroke lands in sequence.
-function contours(){
+export function contours(){
  return `<svg class="contours" viewBox="0 0 400 320" preserveAspectRatio="none" aria-hidden="true">
   ${Array.from({length:24},(_,i)=>`<path style="--i:${i}" pathLength="1" d="M-15 ${86+9*i} C100 ${-155+18*i} 286 ${428-18*i} 420 ${42+9*i}"/>`).join('')}
  </svg>`
 }
-function revealRows(root){
+export function revealRows(root){
  if(reduce.matches)return;
  [...root.children].slice(0,9).forEach((row,i)=>row.animate(
   [{opacity:.45,transform:'translateY(9px)'},{opacity:1,transform:'none'}],
@@ -48,7 +48,7 @@ document.addEventListener('click',event=>{
 },true);
 /* Orthographic lathe. Project rings along the weight axis and shade the exposed
    half of each cylinder. The end cap artwork lives in the rotating face plane. */
-function weight(canvas){
+export function weight(canvas){
  const ctx=canvas.getContext('2d');if(!ctx)return;
  const W=canvas.width,H=canvas.height;
  function draw(turn,roll){

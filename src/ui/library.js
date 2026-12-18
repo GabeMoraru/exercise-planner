@@ -1,11 +1,18 @@
+import {$, esc} from '../lib/dom.js';
+import {EX, MUSC, rirLabel} from '../model/data.js';
+import {buzz, exHistory, fmtL, sparkPts, stations, stepOf, strength, toast} from '../model/select.js';
+import {gyms, isVisit, saveCfg, st} from '../model/store.js';
+import {HOW, demoPlayer, demoStart, exCues, formView} from './demo/form.js';
+import {icon, motion, revealRows} from './icons.js';
+import {closeSheet, gymIcon, gymName, names, panel, render, sheet, shortDate, tabs, v} from './views.js';
 /* Exercises: one list across gyms. An exercise's sheet holds its form demo, and per gym its machine setup and history. */
-let hg='',query='',muscleFilter='';
+export let hg='',query='',muscleFilter='';
 // field keys stay as saved; labels are display only
 const SETUPL={Seat:'Seat height',Cable:'Cable height',Back:'Back pad',Pad:'Leg or arm pad'};
 // gyms an exercise is planned or logged at, most recently trained first
 function exGyms(ex){const gs=stations().filter(([,o])=>o.ex===ex).map(([k,o])=>({k,g:o.g,h:exHistory(k)}));
  return gs.sort((a,b)=>isVisit(a.g)-isVisit(b.g)||(b.h.at(-1)?.date||'').localeCompare(a.h.at(-1)?.date||''))}
-function vLibrary(){
+export function vLibrary(){
  const exercises=[...new Set(stations().map(([,o])=>o.ex))];
  const groups=Object.keys(MUSC).filter(g=>exercises.some(ex=>EX[ex].g===g));
  if(!groups.includes(muscleFilter))muscleFilter='';
@@ -50,11 +57,11 @@ function exSheet(ex,g,how){
  panel.querySelectorAll('[data-xg]').forEach(b=>b.onclick=()=>exSheet(ex,b.dataset.xg,'swap'))
 }
 // nothing saved: one line with the weight step; saved: a tile per value (and the step), sharing the card's width
-const setupRow=k=>{const saved=Object.entries(st.cfg.setup[k]||{}).filter(([,v])=>v),step=stepOf(k)+' lb';
+export const setupRow=k=>{const saved=Object.entries(st.cfg.setup[k]||{}).filter(([,v])=>v),step=stepOf(k)+' lb';
  const body=saved.length?`<span class="setupVals">${[...saved.map(([a,b])=>[SETUPL[a]||a,b]),['Weight step',step]].map(([a,b])=>`<span><small>${esc(a)}</small><b>${esc(b)}</b></span>`).join('')}</span>`:`<small>No seat or pad settings · ${step} steps</small>`;
  return `<button class="row setupRow${saved.length?' filled':''}" id="exSetup">${icon('gear')}<span class="name">Machine setup${body}</span>${icon('right',17)}</button>`};
 // an exercise card's history at one gym (newest first): the latest session, the rest folded away
-const histBox=h=>`<section class="histBox"><div class="hint">History</div>${h.length?histTable(h.slice(0,1))+(h.length>1?`<details><summary>${h.length-1} more ${icon('down',15)}</summary>${histTable(h.slice(1),1)}${trend(h.slice().reverse())}</details>`:''):'<p class="empty">Your first logged day will appear here.</p>'}</section>`;
+export const histBox=h=>`<section class="histBox"><div class="hint">History</div>${h.length?histTable(h.slice(0,1))+(h.length>1?`<details><summary>${h.length-1} more ${icon('down',15)}</summary>${histTable(h.slice(1),1)}${trend(h.slice().reverse())}</details>`:''):'<p class="empty">Your first logged day will appear here.</p>'}</section>`;
 // newest first; pass a slice to show only recent sessions
 const histTable=(h,noHead)=>h.length?`<table>${noHead?'':'<thead><tr><th>Date</th><th>lb × reps</th><th>RIR</th></tr></thead>'}<tbody>
  ${h.map(x=>`<tr><td>${shortDate(x.date)}${x.base?'<small>Before app</small>':''}</td>
@@ -70,7 +77,7 @@ function trend(h){
   <polyline pathLength="1" points="${pts}" fill="none" stroke="var(--mint)" stroke-width="2.5"/>
  </svg><div class="hint"><small>${shortDate(h[0].date)}</small><small>${shortDate(last.date)}</small></div></div>`
 }
-function setupSheet(k,back){
+export function setupSheet(k,back){
  const [ex,g]=k.split('@'),su={Seat:'',Back:'',Pad:'',Cable:'',Handle:'',Other:'',...st.cfg.setup[k]};
  sheet(EX[ex].n,`<p class="note">${gymName(g)} · Machine setup</p><form id="machine">
  <div class="fields">${Object.keys(su).map(f=>`<label>${esc(SETUPL[f]||f)}<input autocomplete="off" name="${esc(f)}" value="${esc(su[f])}"></label>`).join('')}</div>

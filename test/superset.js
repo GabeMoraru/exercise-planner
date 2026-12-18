@@ -1,14 +1,15 @@
 // Superset regression tests. Run: node test/superset.js (needs Playwright + Chromium).
 // Row + Kelso shrug stay paired in every block and at every gym, share one session screen, and alternate A1, B1, A2, B2.
-const {chromium}=require('playwright'),open=require('./support/app');
-const GYMS=require('./support/gyms');
+import {chromium} from 'playwright';
+import open from './support/app.js';
+import GYMS from './support/gyms.js';
 const cfg={days:[0,1,2,3,4,5,6].map(d=>({g:[2,3,4].includes(d)?'work':'home',s:'pref'})),gyms:GYMS,legacy:1,on:{},skip:{},keep:{},steps:{},gym:{},setup:{},eqv:2};
 let fail=0;const check=(ok,name,info='')=>{if(!ok)fail++;console.log((ok?'ok   ':'FAIL ')+name+(ok?'':'\n  '+info))};
 (async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:390,height:844}});
  const errors=[];p.on('pageerror',e=>errors.push(e.message));
  await p.clock.setFixedTime(new Date('2026-12-19T09:00:00')); // Saturday: home gym, UB is next
  await p.addInitScript(c=>localStorage.setItem('wp1',JSON.stringify({cfg:c,sess:{}})),cfg);
- await open(p,'get st(){return st},blocks,verOf,pagesOf,setSeq,ROLEOF',400);
+ await open(p,400);
  const plan=await p.evaluate(()=>{const out=[];
   for(const bk of T.blocks())for(const d of ['UA','UB'])for(const g of ['home','work','x']){
    if(g==='x')T.st.cfg.visits={x:{id:'x',name:'Other',eq:['db','bench','smith','cable','cable2','pulldown','cableRow']}};
@@ -55,7 +56,7 @@ let fail=0;const check=(ok,name,info='')=>{if(!ok)fail++;console.log((ok?'ok   '
   const q=await b.newPage({viewport:{width,height:700}});
   await q.clock.setFixedTime(new Date('2026-12-19T09:00:00'));
   await q.addInitScript(c=>localStorage.setItem('wp1',JSON.stringify({cfg:c,sess:{}})),cfg);
-  await open(q,'',300);
+  await open(q,300);
   const clipped=()=>q.evaluate(()=>[...document.querySelectorAll('.ssCard,.ssCard *,.ssHead,.ssHead *')].filter(el=>el.scrollWidth>el.clientWidth+1&&getComputedStyle(el).overflow!=='visible'||el.getBoundingClientRect().right>innerWidth+1).map(el=>el.className.baseVal??el.className).concat(document.documentElement.scrollWidth>innerWidth?['page']:[]));
   let c=await clipped();check(!c.length,`Today superset card fits at ${width}px`,c.join(', '));
   await q.click('#start');await q.waitForTimeout(300);

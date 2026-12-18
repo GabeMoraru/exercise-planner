@@ -1,6 +1,6 @@
 /* One lazily allocated WebGL surface for the exercise sheet. Reuse its buffers
    across exercises. The 2D layer composites the result with labels and guides. */
-const studioGPU=(()=>{
+export const studioGPU=(()=>{
  let shared;
  function create(){
   const canvas=document.createElement('canvas');

@@ -1,14 +1,16 @@
 // New accounts. Run: node test/newuser.js (needs Playwright + Chromium).
 // A new account starts with an empty db: it must get the setup screen, never the owner's legacy setup,
 // also after a reload; an account whose writes the server refuses keeps its setup on the device and is told once.
-const assert=require('node:assert/strict');
-const {chromium}=require('playwright'),open=require('./support/app'),fakeFirebase=require('./support/firebase');
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import open from './support/app.js';
+import fakeFirebase from './support/firebase.js';
 // writes refused by the server (Firestore rules) keep saving on the device; the toasts shown are collected
 function watchToasts(){
  window.__toasts=[];
  addEventListener('DOMContentLoaded',()=>new MutationObserver(()=>{const t=document.getElementById('toast');if(t.classList.contains('on'))window.__toasts.push(t.textContent)}).observe(document.getElementById('toast'),{attributes:true,childList:true}))
 }
-const state=p=>p.evaluate(()=>({screen:document.querySelector('main').className.split(' ')[0],gyms:(st.cfg.gyms||[]).map(g=>g.name),legacy:!!st.cfg.legacy,db:JSON.parse(sessionStorage.getItem('fbDocs')||'{}'),toasts:window.__toasts}));
+const state=p=>p.evaluate(()=>({screen:document.querySelector('main').className.split(' ')[0],gyms:(T.st.cfg.gyms||[]).map(g=>g.name),legacy:!!T.st.cfg.legacy,db:JSON.parse(sessionStorage.getItem('fbDocs')||'{}'),toasts:window.__toasts}));
 let fail=0;const check=(ok,name,info)=>{if(!ok)fail++;console.log((ok?'ok   ':'FAIL ')+name+(ok?'':'\n  '+JSON.stringify(info)))};
 (async()=>{const b=await chromium.launch();
  try{
@@ -16,7 +18,7 @@ let fail=0;const check=(ok,name,info)=>{if(!ok)fail++;console.log((ok?'ok   ':'F
    const p=await (await b.newContext()).newPage({viewport:{width:390,height:844}}),who=canWrite?'member':'refused';
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
    await p.addInitScript(fakeFirebase,{uid:'friend',readOnly:!canWrite});await p.addInitScript(watchToasts);
-   await open(p,'',600);
+   await open(p,600);
    let s=await state(p);
    check(s.screen==='welcome'&&!s.gyms.length,who+': first visit shows the setup screen',s);
    await p.reload();await p.waitForTimeout(600);
@@ -39,7 +41,7 @@ let fail=0;const check=(ok,name,info)=>{if(!ok)fail++;console.log((ok?'ok   ':'F
   // the owner's pre-gyms setup still converts to the original two gyms
   const p=await b.newPage();
   await p.addInitScript(()=>localStorage.setItem('wp1',JSON.stringify({cfg:{skip:{},on:{},gym:{},keep:{},steps:{'latC@home':2.5},setup:{}},sess:{}})));
-  await open(p,'',400);
+  await open(p,400);
   const s=await state(p);
   check(s.legacy&&s.gyms.join()==='Personal gym,Work gym','a saved setup without gyms but with data still becomes the legacy two gyms',s);
  }finally{await b.close()}

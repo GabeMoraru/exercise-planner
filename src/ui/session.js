@@ -1,15 +1,26 @@
+import {add, today} from '../lib/dates.js';
+import {$, esc} from '../lib/dom.js';
+import {EX, MUSC, RIRS} from '../model/data.js';
+import {TT, blocks, curBlock, microNo} from '../model/plan.js';
+import {DEAD, plan} from '../model/schedule.js';
+import {buzz, exAt, exHistory, freezeVer, pagesOf, prescribe, prevEntry, setSeq, slotsOf, stepOf, toast, verdict} from '../model/select.js';
+import {doneList, draft, gymById, gymFor, saveCfg, saveSess, setDraft, setSx, st, sx} from '../model/store.js';
+import {DEMO, HOW, demoSheet, formView, muscle} from './demo/form.js';
+import {icon, motion} from './icons.js';
+import {hg, histBox, setupRow, setupSheet} from './library.js';
+import {closeSheet, countSets, goTo, gymName, logged, panel, preview, render, selectOne, sheet, shortDate, shortName, ssFlow, ssPicker, timeLabel, totalLogged, v} from './views.js';
 /* Training blocks */
 const planGym=()=>gymById(hg)?hg:gymFor(today());
 const blockEnd=b=>b.start+(b.len-b.startMicro+1)*4-1;
-function timeline(){
+export function timeline(){
  const d=doneList(),bl=blocks().filter(b=>blockEnd(b)>=d.length),p=plan(Math.max(1,blockEnd(bl.at(-1))-d.length+1));
  const at=i=>i<d.length?d[i].date:p[i-d.length]?.date;
  return bl.map((b,i)=>({b,a:at(b.start),z:at(blockEnd(b)),dead:i<bl.length-1&&at(blockEnd(b))?[add(at(blockEnd(b)),1),add(at(blockEnd(b)),DEAD)]:null}))}
 const focusName=f=>{const n=f.map(g=>MUSC[g]);return (n.length>1?n.slice(0,-1).join(', ')+' & '+n.at(-1):n[0])+' Focus'};
-function timelineHTML(tl){
+export function timelineHTML(tl){
  const cur=curBlock(),m=microNo(),range=(a,z)=>a&&z?shortDate(a)+' – '+shortDate(z):'';
  return `<div class="surface timeline">${tl.map(({b,a,z,dead})=>`<div class="row tl ${b===cur?'current':''}" data-blk="${b.id}"><i class="dot"></i><span class="name">${b.name} · ${b.gen?focusName(b.f1):'Overall'}<small>${range(a,z)}</small>${b===cur?`<span class="bar"><i style="width:${Math.round((m-b.startMicro+.5)/(b.len-b.startMicro+1)*100)}%"></i></span>`:''}</span>${b===cur?`<small>Week ${m} of ${b.len}</small>`:''}</div>${dead?`<div class="row tl dead" data-dead="${b.id}"><i class="dot"></i><span class="name">Dead week<small>${range(dead[0],dead[1])} · no training</small></span></div>`:''}`).join('')}</div>`}
-function startSess(nx){
+export function startSess(nx){
  let s=Object.values(st.sess).find(x=>!x.done&&x.started&&x.tpl===nx.tpl);
  if(!s){
   if(!slotsOf(preview({...nx,gym:gymFor(today())})).length){
@@ -24,12 +35,12 @@ function startSess(nx){
   saveSess(id)
  }
  const first=pagesOf(s).findIndex(pg=>pg.some(({sl,i})=>logged(s,i)<sl.sets));
- if(sx.id!==s.id){sx={id:s.id,i:first<0?0:first};draft={}}
+ if(sx.id!==s.id){setSx({id:s.id,i:first<0?0:first});setDraft({})}
  goTo('sess')}
-const setName=(sl,k)=>sl.sides?(k%2?'Right':'Left')+(sl.sets>2?' '+(1+(k>>1)):''):'Set '+(k+1);
+export const setName=(sl,k)=>sl.sides?(k%2?'Right':'Left')+(sl.sets>2?' '+(1+(k>>1)):''):'Set '+(k+1);
 const pageLeft=(s,pg)=>pg.some(({sl,i})=>logged(s,i)<sl.sets);
-const pageRest=pg=>Math.max(...pg.map(x=>x.sl.rest||0));
-function renderSess(){
+export const pageRest=pg=>Math.max(...pg.map(x=>x.sl.rest||0));
+export function renderSess(){
  const s=st.sess[sx.id];if(!s||s.done)return goTo('today');
  const pages=pagesOf(s);
  if(!pages.length){toast('Check gym equipment to resume');return goTo('today')}

@@ -1,6 +1,7 @@
 // Run with Playwright. Check touch targets in a workout.
-const assert=require('node:assert/strict');
-const {chromium}=require('playwright'),open=require('./support/app');
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import open from './support/app.js';
 
 (async()=>{
  const browser=await chromium.launch();
@@ -9,7 +10,7 @@ const {chromium}=require('playwright'),open=require('./support/app');
    const p=await browser.newPage({viewport:{width,height},hasTouch:true,reducedMotion:width===320?'reduce':'no-preference'});
    const errors=[];
    p.on('pageerror',e=>errors.push(e.message));
-   await open(p,'today,dow');
+   await open(p);
    const tap=selector=>p.locator(selector).first().tap();
    const fits=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    await fits();

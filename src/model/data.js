@@ -1,22 +1,22 @@
 /* ---------- program data ---------- */
-const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-const RIRS=[{v:-1,l:'+1'},{v:0,l:'0'},{v:.5,l:'0-1'},{v:1,l:'1'},{v:1.5,l:'2-1'},{v:2,l:'2'}];
-const rirLabel=v=>(RIRS.find(r=>r.v===v)||{l:'?'}).l;
+export const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+export const RIRS=[{v:-1,l:'+1'},{v:0,l:'0'},{v:.5,l:'0-1'},{v:1,l:'1'},{v:1.5,l:'2-1'},{v:2,l:'2'}];
+export const rirLabel=v=>(RIRS.find(r=>r.v===v)||{l:'?'}).l;
 // equipment a gym can have, grouped for the setup screen
-const EQ=[
+export const EQ=[
  ['Free weights',{db:'Dumbbells',bench:'Adjustable bench',bbBench:'Flat bench press',bbIncline:'Incline bench press',smith:'Smith machine'}],
  ['Cables',{cable:'Single cable tower',cable2:'Dual cable tower',cableRow:'Seated cable row'}],
  ['Upper body machines',{convpress:'Chest press',inclinePress:'Incline chest press (plates)',pecdeck:'Pec fly / rear delt',shoulder:'Shoulder press',pulldown:'Lat pulldown',csrow:'Chest-supported row',tbar:'Chest-supported T-bar row',latRaise:'Lateral raise',preacher:'Preacher curl',crunch:'Ab crunch'}],
  ['Lower body machines',{legpress:'Leg press',lpPlate:'45° leg press (plates)',hack:'Hack squat',legext:'Leg extension',curlLying:'Lying leg curl',curlSeated:'Seated leg curl',adduct:'Adductor'}]];
-const EQALL=EQ.flatMap(([,o])=>Object.keys(o));
+export const EQALL=EQ.flatMap(([,o])=>Object.keys(o));
 // the first user's two gyms (also the migration for data saved before gyms were editable)
 const WORK=['db','bench','smith','cable','cable2','cableRow','convpress','inclinePress','pecdeck','shoulder','pulldown','csrow','legpress','legext','curlLying','adduct'];
-const MYGYMS=[{id:'home',name:'Personal gym',ic:'home',db:100,eq:[...WORK.filter(x=>x!=='csrow'),'tbar','latRaise','preacher','crunch','curlSeated']},{id:'work',name:'Work gym',ic:'work',db:50,eq:WORK}];
-const MYDAYS=[['home','rest'],['home','pref'],['work','pref'],['work','rest'],['work','pref'],['home','off'],['home','pref']];
+export const MYGYMS=[{id:'home',name:'Personal gym',ic:'home',db:100,eq:[...WORK.filter(x=>x!=='csrow'),'tbar','latRaise','preacher','crunch','curlSeated']},{id:'work',name:'Work gym',ic:'work',db:50,eq:WORK}];
+export const MYDAYS=[['home','rest'],['home','pref'],['work','pref'],['work','rest'],['work','pref'],['home','off'],['home','pref']];
 // equipment types: default load step in lb
-const STEP={stack:5,cable:2.5,plate:10,db:5,plateHand:5,smith:10,bar:5};
+export const STEP={stack:5,cable:2.5,plate:10,db:5,plateHand:5,smith:10,bar:5};
 // exercise catalog. eq: equipment type; per-gym names where machines differ
-const EX={
+export const EX={
  pecfly:{g:'chest',n:'Seated pec fly machine',eq:'stack',m:'Chest',tempo:'3100'},
  incline:{c:1,g:'chest',n:'Seated incline chest press',eq:'plate',m:'Upper chest',tempo:'3100'},
  rowH:{c:1,delt:'rear',g:'back',n:'Chest-supported T-bar row (45° abduction)',eq:'plate',m:'Upper back, rear delts',tempo:'2000'},
@@ -89,7 +89,7 @@ Object.entries({pecfly:['pecdeck'],uniPecFly:['pecdeck'],revFly:['pecdeck'],incl
 // slot: ex (string or {home,work}), sets, rir targets per set, range, rest(s), sides (sets are L/R), ask (keep/drop pending), sup (superset with the slot before)
 // sup: superset, done straight after the slot before it with no rest between
 const S=(ex,sets,rir,o={})=>({ex,sets,rir,range:o.range||[5,10],rest:o.rest||150,sides:o.sides,ask:o.ask,sup:o.sup});
-const TPL={
+export const TPL={
  UA:{name:'Upper A',type:'U',slots:[
   S('pecfly',1,[1]),S('incline',2,[1,.5]),S({home:'rowH',work:'rowW'},2,[1,1],{range:[4,8],rest:180}),S({home:'kelsoH',work:'kelsoW'},2,[1,.5],{sup:1}),
   S('pushdown',1,[0]),S('ohext',1,[1]),S({home:'preacher',work:'dbcurl'},2,[1,.5]),S({home:'latM',work:'latC'},2,[1,1]),S('pulldown',1,[.5]),S('revcurl',1,[.5])]},
@@ -103,13 +103,13 @@ const TPL={
   S('toepress',2,[1,.5],{sides:1,rest:90}),S('legextU',2,[1,.5],{sides:1,rest:90}),S({home:'curlS',work:'curlL'},1,[.5]),S('adduct',1,[1]),S('legpressM',1,[1],{range:[5,8],rest:180}),
   S({home:'crunchM',work:'crunchC'},2,[1,.5]),S('wrist',2,[1,0]),S('neck',2,[1,1],{range:[6,10],rest:90})]}
 };
-const ORDER=['UA','LA','UB','LB'];
-const M4={id:'m4',name:'Mesocycle 4',startMicro:9,start:0,tpl:TPL};
-const MUSC={chest:'Chest',back:'Back',traps:'Traps',delts:'Delts',triceps:'Triceps',biceps:'Biceps',forearms:'Forearms',quads:'Quads',hams:'Hamstrings',calves:'Calves',adductors:'Adductors',abs:'Abs',neck:'Neck'};
-const LADDER=[2,1.5,1,.5,0];
+export const ORDER=['UA','LA','UB','LB'];
+export const M4={id:'m4',name:'Mesocycle 4',startMicro:9,start:0,tpl:TPL};
+export const MUSC={chest:'Chest',back:'Back',traps:'Traps',delts:'Delts',triceps:'Triceps',biceps:'Biceps',forearms:'Forearms',quads:'Quads',hams:'Hamstrings',calves:'Calves',adductors:'Adductors',abs:'Abs',neck:'Neck'};
+export const LADDER=[2,1.5,1,.5,0];
 // starting loads from earlier training (read-only baseline). They don't record the gym, so a
 // baseline row only seeds a station until that station has sets of its own: [gym-unknown, exercise, date, sets]
-const BASE=[
+export const BASE=[
  ['home','pecfly','2026-12-07',[[130,6,1]]],['home','incline','2026-12-07',[[140,5,1],[140,4,.5]]],
  ['home','rowH','2026-12-07',[[230,6,1]]],['home','kelsoH','2026-12-07',[[230,6,.5]]],
  ['home','pushdown','2026-12-07',[[28,8,0]]],['home','ohext','2026-12-07',[[43,6,1]]],

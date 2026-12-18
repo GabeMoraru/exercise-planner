@@ -2228,6 +2228,48 @@ dialog:has(.studio) {
   border-radius: 50%;
   background: var(--violet);
 }
+/* Guide: a numbered contents list, then sections of short bullet groups split by hairlines */
+#guideBtn {
+  color: var(--muted);
+}
+.guideNum {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--violet-soft);
+  color: var(--violet);
+  font-size: var(--t-label);
+  font-weight: 750;
+}
+.guideLead {
+  margin: 4px 0 6px;
+  font-size: 1rem;
+  font-weight: 550;
+  line-height: 1.45;
+}
+.guidePart {
+  border-top: 1px solid var(--line);
+}
+.guidePart .cueHead {
+  margin-top: 16px;
+}
+.guidePart .cues {
+  margin-bottom: 14px;
+}
+.guideNext {
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.guideNext .name {
+  color: var(--violet);
+}
+.guideNext .name small {
+  margin: 0 0 3px;
+  color: var(--muted);
+}
 @media (max-width: 420px) {
   .dmTop {
     padding: 4px 6px;

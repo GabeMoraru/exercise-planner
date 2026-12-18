@@ -30,3 +30,18 @@ export function openSlotSheet(session: Session, index: number, pick = 0, arrival
     {arrival},
   );
 }
+/** the Guide's contents; its code loads on first open */
+export async function openGuide(arrival: SheetArrival = 'forward') {
+  const {default: GuideSheet} = await import('../guide/GuideSheet.svelte');
+  return openSheet('Guide', GuideSheet, {}, {arrival});
+}
+/** one Guide section; Back returns to the contents */
+export async function openGuideSection(id: string, arrival: SheetArrival = 'forward') {
+  const [{default: GuideSection}, {GUIDE}] = await Promise.all([
+    import('../guide/GuideSection.svelte'),
+    import('../guide/content.ts'),
+  ]);
+  const section = GUIDE.find((s) => s.id === id);
+  if (!section) throw new Error(`No guide section "${id}"`);
+  return openSheet(section.title, GuideSection, {section}, {arrival, onClose: () => openGuide('back')});
+}

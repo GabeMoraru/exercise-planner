@@ -17,7 +17,7 @@ export const RIRS: {v: number; l: string}[] = [
   {v: 0, l: '0'},
   {v: 0.5, l: '0-1'},
   {v: 1, l: '1'},
-  {v: 1.5, l: '2-1'},
+  {v: 1.5, l: '1-2'},
   {v: 2, l: '2'},
 ];
 export const rirLabel = (v: number | undefined) => (RIRS.find((r) => r.v === v) || {l: '?'}).l;

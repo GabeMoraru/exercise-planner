@@ -16,7 +16,10 @@ export let authNeeded = false,
   firebaseBackend = null;
 // the web app with Firebase set up (a test may supply window.firebaseStandIn, see test/support/firebase.js)
 export const onWeb = () =>
-  !!(window.firebaseStandIn || (FIREBASE.apiKey && /(^|\.)(liftforma\.com|github\.io|localhost)$/.test(location.hostname)));
+  !!(
+    window.firebaseStandIn ||
+    (FIREBASE.apiKey && /(^|\.)(liftforma\.com|github\.io|localhost)$/.test(location.hostname))
+  );
 const firebaseReady = async () =>
   window.firebaseStandIn || (await import('./firebase.js')).createFirebaseBackend(FIREBASE);
 // {db, uid} once this viewer can sync, null to stay on this device

@@ -2,6 +2,8 @@
 # and it is not a draft. PRs from anyone else are left alone.
 # Runs on workflow_run, in this repo's context: it never checks out or runs PR code, it only calls the API,
 # and it merges exactly the commit CI tested.
+# A merge made with GITHUB_TOKEN starts no push workflows, so it starts the deploy itself
+# (workflow_dispatch is the one trigger GITHUB_TOKEN may fire).
 name: Auto-merge
 on:
   workflow_run:
@@ -10,6 +12,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 jobs:
   merge:
     if: >-
@@ -33,6 +36,7 @@ jobs:
           for i in 1 2 3 4 5 6; do
             if gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$SHA"; then
               gh api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH" || true
+              gh workflow run deploy.yml --repo "$REPO" --ref main
               exit 0
             fi
             sleep $((i * 5))

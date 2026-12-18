@@ -34,14 +34,14 @@ const check = (ok, name, info = '') => {
   await p.click('#visitForm .primary');
   await p.waitForTimeout(200);
   const r = await p.evaluate(() => {
-    const st = T.st,
+    const st = T.store,
       g = st.cfg.gym['2026-12-19'];
     return {g, visit: !!st.cfg.visits[g]};
   });
   check(r.g === 'x_2026-12-19' && r.visit, 'Other gym saved for today only', JSON.stringify(r));
   // estimate from a regular gym's history, 10% under
   const est = await p.evaluate(() => {
-    const st = T.st,
+    const st = T.store,
       s = {id: 'v', tpl: 'UB', date: '2026-12-19', gym: 'x_2026-12-19', log: {}, blk: 'm4', micro: 10},
       ex = T.exAt(s, 0);
     st.sess.h = {
@@ -55,7 +55,7 @@ const check = (ok, name, info = '') => {
       ex: {0: ex},
       log: {'UB:0': [{load: 200, reps: 6, rir: 1}]},
     };
-    T.clearStationIndex();
+
     const p = T.prescribe(s, 0, 0),
       home = T.exHistory(ex + '@home').length,
       visit = T.exHistory(ex + '@x_2026-12-19').length;
@@ -69,7 +69,7 @@ const check = (ok, name, info = '') => {
   );
   // lock after logging
   await p.evaluate(() => {
-    const st = T.st;
+    const st = T.store;
     st.sess.v = {
       id: 'v',
       tpl: 'UB',
@@ -91,7 +91,7 @@ const check = (ok, name, info = '') => {
   await p.waitForTimeout(100);
   const locked = await p.evaluate(() => ({
     open: document.querySelector('dialog')?.open,
-    gym: T.st.sess.v.gym,
+    gym: T.store.sess.v.gym,
     toast: document.getElementById('toast').textContent,
   }));
   check(
@@ -101,7 +101,7 @@ const check = (ok, name, info = '') => {
   );
   // frozen versions survive equipment changes only where still possible
   const fz = await p.evaluate(() => {
-    const st = T.st,
+    const st = T.store,
       b = T.curBlock();
     T.freezeVer(b);
     const before = T.verOf(b, 'home');

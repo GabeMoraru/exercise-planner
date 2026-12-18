@@ -23,11 +23,11 @@ try {
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('requestfailed', (r) => errors.push('failed ' + r.url()));
   await page.goto(server.resolvedUrls.local[0]);
-  await page.waitForSelector('main.welcome');
-  await page.click('main.welcome button');
+  // "Set up my gym" appears once the device copy is read (a loading line shows first)
+  await page.click('#go');
+  await page.waitForSelector('main.setup', {timeout: 5000});
   await page.waitForTimeout(300);
   assert.deepEqual(errors, []);
-  assert.notEqual(await page.locator('main').getAttribute('class'), 'welcome', 'the setup button opens setup');
   console.log('Passed production bundle boot');
 } finally {
   await browser.close();

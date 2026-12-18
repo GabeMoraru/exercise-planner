@@ -1,0 +1,32 @@
+/* Opening each sheet. Components call these instead of importing each other's sheets. */
+import {openSheet, type SheetArrival} from '../../app/sheet.svelte.ts';
+import {timeLabel} from '../../lib/dates.ts';
+import {EX} from '../../model/data.ts';
+import {DEMO} from '../demo/form.ts';
+import type {Session} from '../../model/types.ts';
+import DemoSheet from './DemoSheet.svelte';
+import MachineSetupSheet from './MachineSetupSheet.svelte';
+import SlotSheet from './SlotSheet.svelte';
+import {slotAt} from '../../model/plan.svelte.ts';
+import {exAt, pagesOf} from '../../model/select.svelte.ts';
+
+/** a station's machine settings and weight step; `back` returns to the sheet it came from */
+export function openMachineSetup(station: string, back?: () => void) {
+  openSheet(EX[station.split('@')[0]].n, MachineSetupSheet, {station, back}, {onClose: back});
+}
+/** an exercise's form demo and cues */
+export function demoSheet(ex: string, back?: () => void) {
+  if (!DEMO[ex]) return;
+  return openSheet(EX[ex].n, DemoSheet, {ex, back});
+}
+/** a planned slot's targets, history, setup and form; a superset opens as one sheet with an A/B switch */
+export function openSlotSheet(session: Session, index: number, pick = 0, arrival: SheetArrival = 'forward') {
+  const page = pagesOf(session).find((q) => q.some((x) => x.i === index));
+  const pair = !!page && page.length > 1;
+  openSheet(
+    pair ? 'Superset' : EX[exAt(session, index)].n,
+    SlotSheet,
+    {session, index: pair ? page[pick].i : index, note: pair ? '' : timeLabel(slotAt(session, index).rest)},
+    {arrival},
+  );
+}

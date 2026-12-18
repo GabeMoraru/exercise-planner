@@ -1,0 +1,57 @@
+<script lang="ts">
+  import {buzz} from '../../lib/feedback.svelte.ts';
+  import {animate} from '../../lib/motion.ts';
+  import {EX} from '../../model/data.ts';
+  import {pagesOf} from '../../model/select.svelte.ts';
+  import {gymName} from '../../model/store.svelte.ts';
+  import type {Session, SlotView} from '../../model/types.ts';
+  import Icon from '../Icon.svelte';
+  import SlotDetail from '../parts/SlotDetail.svelte';
+  import SsFlow from '../parts/SsFlow.svelte';
+  import SsPicker from '../parts/SsPicker.svelte';
+  import {openMachineSetup, openSlotSheet} from './index.ts';
+
+  let {session, index, note}: {session: Session; index: number; note: string} = $props();
+  const page = $derived(pagesOf(session).find((q) => q.some((x) => x.i === index)) as SlotView[]);
+  const pair = $derived(page.length > 1);
+  // A and B switch in place
+  let picked = $derived(
+    Math.max(
+      0,
+      page.findIndex((x) => x.i === index),
+    ),
+  );
+  let detail = $state<HTMLElement>();
+  function pick(n: number) {
+    if (n === picked) return;
+    picked = n;
+    buzz(6);
+    animate(
+      detail,
+      [
+        {opacity: 0, transform: `translateX(${n ? 22 : -22}px)`},
+        {opacity: 1, transform: 'none'},
+      ],
+      300,
+    );
+  }
+  const current = $derived(page[picked]?.i ?? index);
+  const setup = () =>
+    openMachineSetup(page[picked].ex + '@' + session.gym, () =>
+      openSlotSheet(session, current, pair ? picked : 0, 'back'),
+    );
+</script>
+
+{#if pair}
+  <p class="note ssGym"><Icon name="pin" size={15} />{gymName(session.gym)}</p>
+  <SsFlow {page} />
+  <SsPicker {page} selected={picked} onpick={pick}>
+    {#snippet meta(x)}{x.sl.sets} set{x.sl.sets === 1 ? '' : 's'} · {x.sl.range.join('–')} reps{/snippet}
+  </SsPicker>
+  <div id="ssDetail" bind:this={detail}>
+    {#key current}<SlotDetail {session} index={current} onsetup={setup} />{/key}
+  </div>
+{:else}
+  <p class="note">{EX[page[0].ex].m} · {gymName(session.gym)} · {note} rest</p>
+  <SlotDetail {session} {index} onsetup={setup} />
+{/if}

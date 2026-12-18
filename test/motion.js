@@ -57,7 +57,7 @@ const shots = process.env.SHOTS;
       const pill = async () => {
         await tap(`[data-wd="${other}"][aria-pressed=false]`);
         await p.waitForTimeout(60);
-        const n = await p.locator('.mGhost').count();
+        const n = await p.locator('.pill').count();
         await p.waitForTimeout(450);
         return n;
       };

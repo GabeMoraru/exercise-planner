@@ -2,12 +2,12 @@
 
 Hypertrophy planner (Upper/Lower ×2), a web app on GitHub Pages.
 
-- Mobile-first web app (Chrome, Safari), built with [Vite](https://vite.dev) from plain ES modules in `src/`. Served from an unknown host it saves to `localStorage` only.
+- Mobile-first web app (Chrome, Safari), built with [Svelte 5](https://svelte.dev) and TypeScript, bundled by [Vite](https://vite.dev). Served from an unknown host it saves to `localStorage` only.
 - On GitHub Pages and `localhost` it signs in with Google (Firebase) and syncs to Firestore (one doc `cfg`, one per session `s_<date>_<tpl>`).
 
 ## Exercise demonstrations
 
-`src/ui/demo/form.js` owns the exercise poses, camera presets, orbit controls and movement guides. `src/ui/demo/studio.js` poses the athlete and builds the equipment. The main view uses `src/ui/demo/gpu.js` for WebGL when available. A software renderer draws small previews and handles browsers without WebGL. All assets ship with the app.
+`src/ui/demo/form.ts` owns the exercise poses, camera presets, orbit controls and movement guides. `src/ui/demo/studio.ts` poses the athlete and builds the equipment. The main view uses `src/ui/demo/gpu.ts` for WebGL when available. A software renderer draws small previews and handles browsers without WebGL. All assets ship with the app.
 
 The anatomical model, grip inset, equipment and movement guides share 3D exercise landmarks in both presets and during rotation. Each demonstration loops automatically at the exercise’s programmed tempo. No model downloads or asset generation are required.
 
@@ -16,18 +16,19 @@ The anatomical model, grip inset, equipment and movement guides share 3D exercis
 ```sh
 npm install && npm run test:install   # deps + Playwright Chromium
 npm run dev                           # dev server with hot reload (localhost signs in with Google)
-npm run check                         # ESLint, Prettier check, production build
+npm run check                         # ESLint, Prettier check, svelte-check types, production build
 npm test                              # every test/*.js; or run one: node test/form.js
 npm run format                        # apply Prettier
 ```
 
-| Path            | What                                                                    |
-| --------------- | ----------------------------------------------------------------------- |
-| `src/main.js`   | entry: boot and sync                                                    |
-| `src/model/`    | catalog, state and saving, blocks, scheduling, exercise selection       |
-| `src/ui/`       | views, sheets, session logger, motion, icons; `demo/` 3D exercise demos |
-| `src/services/` | sync (`cloud.js`) and the Firebase SDK behind it (`firebase.js`)        |
-| `src/lib/`      | DOM and date helpers                                                    |
-| `public/`       | manifest and icons, copied as-is                                        |
+| Path                            | What                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `src/main.ts`, `src/App.svelte` | entry and app shell (header, tabs, screen, toast, sheet)                                               |
+| `src/model/`                    | typed domain: catalog, reactive store and saving, blocks, scheduling, exercise selection, prescription |
+| `src/app/`                      | UI state, navigation, sheets, starting and finishing a workout, boot and sync                          |
+| `src/ui/`                       | `screens/`, `sheets/`, `parts/` components; `demo/` 3D exercise demos; icons and motion                |
+| `src/services/`                 | sign-in and sync (`cloud.svelte.ts`) and the Firebase SDK behind it (`firebase.ts`)                    |
+| `src/lib/`                      | dates, clock, formatting, motion and feedback helpers                                                  |
+| `public/`                       | manifest, icons, CNAME and Firebase's sign-in helper, copied as-is                                     |
 
 Merging to `main` builds `dist/` and publishes it to GitHub Pages (`.github/workflows/deploy.yml`).

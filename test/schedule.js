@@ -237,7 +237,7 @@ CASES.push(
     await p.clock.setFixedTime(new Date(c.now));
     await open(p, 300);
     const got = await p.evaluate((c) => {
-      const st = T.st;
+      const st = T.store;
       st.cfg = T.norm(c.cfg);
       st.sess = c.sess;
       return T.plan(c.want.length).map((x) => x.date + ' ' + x.tpl);

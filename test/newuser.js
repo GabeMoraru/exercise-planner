@@ -11,14 +11,19 @@ function watchToasts() {
     new MutationObserver(() => {
       const t = document.getElementById('toast');
       if (t.classList.contains('on')) window.__toasts.push(t.textContent);
-    }).observe(document.getElementById('toast'), {attributes: true, childList: true}),
+    }).observe(document.getElementById('toast'), {
+      attributes: true,
+      childList: true,
+      characterData: true,
+      subtree: true,
+    }),
   );
 }
 const state = (p) =>
   p.evaluate(() => ({
     screen: document.querySelector('main').className.split(' ')[0],
-    gyms: (T.st.cfg.gyms || []).map((g) => g.name),
-    legacy: !!T.st.cfg.legacy,
+    gyms: (T.store.cfg.gyms || []).map((g) => g.name),
+    legacy: !!T.store.cfg.legacy,
     db: JSON.parse(sessionStorage.getItem('fbDocs') || '{}'),
     toasts: window.__toasts,
   }));

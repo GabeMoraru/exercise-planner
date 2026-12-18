@@ -1,0 +1,65 @@
+<script lang="ts">
+  import {fmtL} from '../../lib/format.ts';
+  import {pagesOf, prescribe} from '../../model/select.svelte.ts';
+  import {loggedSets} from '../../model/store.svelte.ts';
+  import type {Session, SlotView} from '../../model/types.ts';
+  import RepPreview from '../demo/RepPreview.svelte';
+  import Icon from '../Icon.svelte';
+  import {shortName} from '../names.ts';
+  import ShortName from '../ShortName.svelte';
+  import {openSlotSheet} from '../sheets/index.ts';
+
+  // a session's exercises; a superset is one card: both exercises, done back to back, one tap
+  let {session}: {session: Session} = $props();
+  const pages = $derived(pagesOf(session));
+  const sets = (n: number) => `${n} set${n === 1 ? '' : 's'}`;
+</script>
+
+{#snippet load({sl, i}: SlotView)}
+  {@const done = loggedSets(session, i)}
+  {@const p = prescribe(session, i, Math.min(done, sl.sets - 1))}
+  <b class="load">
+    {#if done >= sl.sets}<Icon name="check" />{:else if p.load == null}Set load{:else}{fmtL(p.load)}
+      <small>lb</small>{/if}
+  </b>
+{/snippet}
+
+{#each pages as page (page.map((x) => x.ex + x.i).join())}
+  {#if page.length > 1}
+    {@const [a, b] = page}
+    <button
+      class="row ssCard"
+      data-ex={a.i}
+      aria-label="Superset: {shortName(a.ex)}, then {shortName(b.ex)}"
+      onclick={() => openSlotSheet(session, a.i)}
+    >
+      <span class="ssThumbs">
+        {#each page as x (x.i)}<RepPreview key={x.ex} />{/each}<i><Icon name="link" size={12} /></i>
+      </span>
+      <span class="ssBody">
+        {#each page as x, n (x.i)}<span class="ssName">
+            {#if n}<i>+</i>{/if}<ShortName ex={x.ex} />
+          </span>{@render load(x)}{/each}
+        <small>
+          <em>Superset</em><span class="nw">
+            {a.sl.sets === b.sl.sets ? sets(a.sl.sets) : a.sl.sets + ' + ' + b.sl.sets + ' sets'}{a.sl.range.join() ===
+            b.sl.range.join()
+              ? ' · ' + a.sl.range.join('–') + ' reps'
+              : ''}
+          </span>
+        </small>
+      </span>
+      <Icon name="right" size={17} />
+    </button>
+  {:else}
+    {@const x = page[0]}
+    <button class="row" data-ex={x.i} onclick={() => openSlotSheet(session, x.i)}>
+      <RepPreview key={x.ex} />
+      <span class="name">
+        <ShortName ex={x.ex} /><small>{sets(x.sl.sets)} <span>·</span> {x.sl.range.join('–')} reps</small>
+      </span>
+      {@render load(x)}
+      <Icon name="right" size={17} />
+    </button>
+  {/if}
+{/each}

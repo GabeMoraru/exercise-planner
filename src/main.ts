@@ -1,0 +1,20 @@
+import './styles/app.css';
+import {mount} from 'svelte';
+import App from './App.svelte';
+import {startSync} from './app/sync.svelte.ts';
+import {installPressFeedback} from './ui/motion.ts';
+
+installPressFeedback();
+mount(App, {target: document.body});
+startSync();
+
+// dev server only (tests, console): window.T reads any module's live exports, e.g. T.store, T.plan(4)
+if (import.meta.env.DEV)
+  Promise.all(
+    Object.values(import.meta.glob(['./**/*.ts', '!./main.ts', '!./services/firebase.ts'])).map((load) => load()),
+  ).then((modules) => {
+    (window as unknown as {T: unknown}).T = new Proxy(
+      {},
+      {get: (_, name) => (modules as Record<string | symbol, unknown>[]).find((m) => name in m)?.[name]},
+    );
+  });

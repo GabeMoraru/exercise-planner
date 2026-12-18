@@ -226,13 +226,13 @@ function calHTML(p,dead){
  const lead=(first.getDay()+6)%7,cells=[];
  for(let i=0;i<lead;i++)cells.push('<i></i>');
  for(let k=0;k<n;k++){const d=add(m,k),done=doneList().find(x=>x.date===d),active=live?.date===d,it=done||(active?live:p.find(x=>x.date===d));
-  const st2=it?(done?'done':'lift'):st.cfg.skip[d]?'off':st.cfg.rec?.[d]?'free':dead(d)?'dead':dayMode(d)==='pref'||st.cfg.on[d]?'free':'rest';
+  const st2=it?(done?'done':'lift'):st.cfg.skip[d]?'off':dead(d)?'dead':dayMode(d)==='pref'||st.cfg.on[d]?'free':'rest';
   const fixed=d<t||done||active;
-  cells.push(`<button class="cd ${st2}${d===t?' now':''}" ${fixed?'disabled':''} data-day="${d}" data-w="${it?1:''}" aria-label="${nice(d)}${it?', '+TPL[it.tpl].name+', '+gymName(it.gym):', '+({rest:'Recovery',off:'Off',dead:'Dead week',free:'Recovery'})[st2]}"><b>${k+1}</b><small>${it?it.tpl+icon(gymIcon(it.gym),10):d<t?'':st2==='off'?'Off':st2==='free'||st2==='rest'?'Rest':''}</small></button>`)}
+  cells.push(`<button class="cd ${st2}${d===t?' now':''}" ${fixed?'disabled':''} data-day="${d}" data-w="${it?1:''}" aria-label="${nice(d)}${it?', '+TPL[it.tpl].name+', '+gymName(it.gym):', '+({rest:'Rest',off:'No lift',dead:'Dead week',free:'Rest'})[st2]}"><b>${k+1}</b><small>${it?it.tpl+icon(gymIcon(it.gym),10):d<t?'':st2==='off'||st2==='free'||st2==='rest'?'Rest':''}</small></button>`)}
  const label=first.toLocaleDateString('en-US',{month:'long',year:'numeric'}),m1=t.slice(0,8)+'01';
  return `<section class="cal">${heading(`<span id="calTitle">${label}</span>`,`<span class="calNav"><button class="round" id="calPrev" ${m<=m1?'disabled':''} aria-label="Previous month">${icon('left',18)}</button><button class="round" id="calNext" aria-label="Next month">${icon('right',18)}</button></span>`)}
  <div class="surface"><div class="calHead">${['M','T','W','T','F','S','S'].map(x=>`<span>${x}</span>`).join('')}</div><div class="calGrid">${cells.join('')}</div>
- <p class="legend">${[['lift','Workout'],['free','Recovery'],['off','Off'],['dead','Dead week']].map(([k,l])=>`<span><span class="k ${k}"></span>${l}</span>`).join('')}</p></div></section>`}
+ <p class="legend">${[['lift','Workout'],['free','Rest'],['off','No lift'],['dead','Dead week']].map(([k,l])=>`<span><span class="k ${k}"></span>${l}</span>`).join('')}</p></div></section>`}
 function vWeek(){
  const t=today();if(!calM||calM<t.slice(0,8)+'01')calM=t.slice(0,8)+'01';
  const p=plan(70),tl=timeline(),dead=d=>tl.some(x=>x.dead&&d>=x.dead[0]&&d<=x.dead[1]);

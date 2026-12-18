@@ -1,16 +1,31 @@
 {
   "name": "forma",
   "private": true,
-  "description": "Forma workout planner. A web app on GitHub Pages: index.html, css/ and js/ ship as-is, no build step.",
+  "description": "Forma workout planner: a mobile web app (Vite, ES modules, Firebase), published to GitHub Pages.",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "check": "node scripts/check.js",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run lint && npm run format:check && npm run build",
     "test": "node --test --test-concurrency=1 \"test/*.js\"",
     "test:install": "playwright install chromium"
   },
   "devDependencies": {
-    "playwright": "^1.66.0"
-  }
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.3",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "firebase": "^13.5.1"
+  },
+  "type": "module"
 }

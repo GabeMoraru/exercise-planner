@@ -1,30 +1,93 @@
 <script lang="ts">
+  import {on} from 'svelte/events';
   import {closeSheet, sheet, type SheetContent} from '../app/sheet.svelte.ts';
-  import {animate, reducedMotion} from '../lib/motion.ts';
+  import {animate, DUR, EASE, REDUCED_FADE_MS, reducedMotion} from '../lib/motion.ts';
   import Icon from './Icon.svelte';
 
   let dialog: HTMLDialogElement;
   let body = $state<HTMLElement>();
   const content = $derived(sheet.content);
-  // a closed sheet's content (and any demo in it) goes once the close transition is over
+  // a closed sheet's content (and any demo in it) goes once the close animation is over
   let shown = $state<SheetContent | null>(null);
-  let unmountTimer: ReturnType<typeof setTimeout> | undefined;
+  // on phones the sheet is pinned to the bottom edge (app.css) and slides; on wide screens it is a centered card
+  const bottomSheet = matchMedia('(max-width: 800px)');
+  // the close animation in progress: the dialog stays open (and modal) until it ends
+  let exit: Animation | undefined, exitBackdrop: Animation | undefined;
 
   $effect(() => {
     if (sheet.open && content) {
-      clearTimeout(unmountTimer);
       shown = content;
-      if (!dialog.open) {
-        dialog.style.transform = '';
-        dialog.showModal();
-      }
-    } else if (!sheet.open && dialog.open) {
-      close();
-      unmountTimer = setTimeout(() => {
-        if (!sheet.open) shown = null;
-      }, 250);
-    }
+      if (exit) reopen();
+      else if (!dialog.open) dialog.showModal();
+    } else if (!sheet.open && dialog.open && !exit) close();
   });
+
+  /** Animates ::backdrop where WAAPI can target it; elsewhere the backdrop simply goes with the dialog. */
+  function animateBackdrop(frames: Keyframe[], timing: KeyframeAnimationOptions) {
+    try {
+      return dialog.animate(frames, {...timing, pseudoElement: '::backdrop'});
+    } catch {
+      return undefined;
+    }
+  }
+
+  // One close path for every engine: the real dialog leaves from wherever it is (mid-open, dragged), then closes.
+  let releaseVelocity = 0;
+  function close() {
+    const look = getComputedStyle(dialog),
+      from = {transform: look.transform, opacity: look.opacity},
+      backdropOpacity = getComputedStyle(dialog, '::backdrop').opacity,
+      velocity = releaseVelocity;
+    releaseVelocity = 0;
+    for (const running of dialog.getAnimations()) running.cancel();
+    dialog.style.transform = '';
+    dialog.classList.add('closing');
+    let frames: Keyframe[], timing: KeyframeAnimationOptions;
+    if (reducedMotion.matches) {
+      frames = [{opacity: from.opacity}, {opacity: 0}];
+      timing = {duration: REDUCED_FADE_MS, easing: 'linear'};
+    } else if (bottomSheet.matches) {
+      frames = [{transform: from.transform}, {transform: 'translateY(100%)'}];
+      const remaining = dialog.offsetHeight - new DOMMatrix(from.transform).m42;
+      // a flick keeps going at about the finger's speed; a plain close speeds away
+      timing = velocity
+        ? {duration: Math.min(260, Math.max(150, remaining / Math.max(velocity, 1.5))), easing: EASE.out}
+        : {duration: 240, easing: EASE.in};
+    } else {
+      frames = [from, {transform: 'translateY(10px) scale(.97)', opacity: 0}];
+      timing = {duration: DUR.fast, easing: EASE.in};
+    }
+    exit = dialog.animate(frames, {...timing, fill: 'forwards'});
+    exitBackdrop = animateBackdrop([{opacity: backdropOpacity}, {opacity: 0}], {
+      duration: timing.duration,
+      fill: 'forwards',
+    });
+    exit.onfinish = finishClose;
+  }
+  // a sheet opened again while it was leaving comes back from where it is
+  function reopen() {
+    const look = getComputedStyle(dialog),
+      backdropOpacity = getComputedStyle(dialog, '::backdrop').opacity;
+    const from = {transform: look.transform, opacity: look.opacity};
+    exit?.cancel();
+    exitBackdrop?.cancel();
+    exit = exitBackdrop = undefined;
+    dialog.classList.remove('closing');
+    dialog.animate([from, {transform: 'none', opacity: 1}], {duration: 320, easing: EASE.sheet});
+    animateBackdrop([{opacity: backdropOpacity}, {opacity: 1}], {duration: 200});
+  }
+  function finishClose() {
+    if (sheet.open) return;
+    if (dialog.open) dialog.close();
+    exit?.cancel();
+    exitBackdrop?.cancel();
+    exit = exitBackdrop = undefined;
+    dialog.classList.remove('closing');
+    dialog.style.transform = '';
+    dialog.style.removeProperty('--drag');
+    wasOpen = false;
+    shown = null;
+  }
 
   // the next content in an open sheet slides in; 'swap' redraws in place and keeps the scroll position
   let lastSerial = 0,
@@ -32,111 +95,139 @@
   $effect.pre(() => {
     const c = shown;
     if (!c || c.serial === lastSerial) return;
-    const arriving = wasOpen && dialog.open,
-      top = dialog.scrollTop;
+    const arriving = wasOpen && dialog.open && !exit,
+      top = dialog.scrollTop,
+      heightBefore = dialog.offsetHeight;
     lastSerial = c.serial;
     queueMicrotask(() => {
       wasOpen = dialog.open;
       dialog.scrollTop = c.arrival === 'swap' ? top : 0;
-      if (arriving && c.arrival !== 'swap')
+      if (!arriving) return;
+      if (c.arrival !== 'swap')
         animate(body, [
           {opacity: 0.5, transform: `translateX(${c.arrival === 'back' ? -18 : 18}px)`},
           {opacity: 1, transform: 'none'},
         ]);
+      // the sheet grows or shrinks to its new content instead of jumping
+      const heightAfter = dialog.offsetHeight;
+      if (Math.abs(heightAfter - heightBefore) > 2)
+        animate(dialog, [{height: heightBefore + 'px'}, {height: heightAfter + 'px'}], {
+          duration: 320,
+          easing: EASE.sheet,
+        });
     });
   });
 
-  // Sheets fade and drop away on close, also where the browser can't transition a closing dialog.
-  function close(dragged = false) {
-    if (!dragged) dialog.style.transform = '';
-    if (!CSS.supports('overlay', 'auto') && !reducedMotion.matches) {
-      const r = dialog.getBoundingClientRect(),
-        ghost = dialog.cloneNode(true) as HTMLDialogElement;
-      ghost.removeAttribute('id');
-      ghost.setAttribute('open', '');
-      ghost.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
-      const shade = document.createElement('div');
-      shade.className = 'mShade';
-      ghost.setAttribute('aria-hidden', 'true');
-      ghost.inert = true;
-      Object.assign(ghost.style, {
-        position: 'fixed',
-        left: r.left + 'px',
-        top: r.top + 'px',
-        width: r.width + 'px',
-        height: r.height + 'px',
-        margin: 0,
-        zIndex: 20,
-        animation: 'none',
-      });
-      document.body.append(shade, ghost);
-      ghost.querySelectorAll('canvas').forEach((c, i) => {
-        try {
-          c.getContext('2d')?.drawImage(dialog.querySelectorAll('canvas')[i], 0, 0);
-        } catch {
-          // a WebGL or empty canvas just fades without its picture
-        }
-      });
-      ghost.scrollTop = dialog.scrollTop;
-      const timing = {duration: 200, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' as const};
-      shade.animate([{opacity: 1}, {opacity: 0}], timing);
-      ghost.animate(
-        [
-          {opacity: 1, transform: 'none'},
-          {opacity: 0, transform: 'translateY(36px)'},
-        ],
-        timing,
-      ).onfinish = () => {
-        ghost.remove();
-        shade.remove();
-      };
+  // Drag down to close: from the header, or from the body when it is scrolled to the top. Touch events (not
+  // pointer events) so the body can take over a pull that would otherwise scroll.
+  let drag:
+    | {startX: number; startY: number; y: number; time: number; velocity: number; offset: number; decided: boolean}
+    | undefined;
+  let frame = 0;
+  function paintDrag() {
+    frame = 0;
+    // with reduced motion the sheet stays put, but a swipe down still closes it
+    if (!drag || reducedMotion.matches) return;
+    dialog.style.transform = `translateY(${drag.offset}px)`;
+    dialog.style.setProperty('--drag', String(Math.max(0, drag.offset) / dialog.offsetHeight));
+  }
+  function touchStart(e: TouchEvent) {
+    const target = e.target as Element;
+    if (e.touches.length !== 1 || exit || !bottomSheet.matches) return;
+    // 3D demos and inputs use their own drags; a press on a control is a tap (a drag would eat its click)
+    if (target.closest('canvas, button, a, input, textarea, select')) return;
+    const touch = e.touches[0];
+    drag = {
+      startX: touch.clientX,
+      startY: touch.clientY,
+      y: touch.clientY,
+      time: e.timeStamp,
+      velocity: 0,
+      offset: 0,
+      decided: !!target.closest('.sheetHead'),
+    };
+  }
+  function touchMove(e: TouchEvent) {
+    if (!drag) return;
+    const touch = e.touches[0];
+    if (!drag.decided) {
+      // the first move decides: a pull down at the top drags the sheet, anything else scrolls
+      const dy = touch.clientY - drag.startY;
+      if (dy <= 0 || Math.abs(dy) < Math.abs(touch.clientX - drag.startX) || dialog.scrollTop > 0) {
+        drag = undefined;
+        return;
+      }
+      drag.decided = true;
     }
-    dialog.close();
-    if (dragged)
-      setTimeout(() => {
-        if (!dialog.open) dialog.style.transform = '';
-      }, 250);
+    if (!dialog.classList.contains('dragging')) {
+      // grab the sheet where it is, even mid-open
+      const offsetNow = new DOMMatrix(getComputedStyle(dialog).transform).m42;
+      for (const running of dialog.getAnimations()) running.cancel();
+      drag.startY -= offsetNow;
+      dialog.classList.add('dragging');
+    }
+    e.preventDefault();
+    const raw = touch.clientY - drag.startY,
+      instant = (touch.clientY - drag.y) / Math.max(1, e.timeStamp - drag.time);
+    drag.velocity = 0.6 * instant + 0.4 * drag.velocity;
+    drag.y = touch.clientY;
+    drag.time = e.timeStamp;
+    // pulled up past its rest it only gives a little
+    drag.offset = raw > 0 ? raw : raw * 0.2;
+    frame ||= requestAnimationFrame(paintDrag);
   }
-
-  // drag the header down to close
-  let startY: number | null = null;
-  function down(e: PointerEvent) {
-    if (e.pointerType !== 'touch' || (e.target as Element).closest('button')) return;
-    startY = e.clientY;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  }
-  function move(e: PointerEvent) {
-    if (startY == null || reducedMotion.matches) return;
-    dialog.style.transform = 'translateY(' + Math.max(0, e.clientY - startY) + 'px)';
-  }
-  function up(e: PointerEvent) {
-    if (startY == null) return;
-    const dy = e.clientY - startY;
-    startY = null;
-    if (dy > 74 && e.type === 'pointerup') {
-      sheet.open = false;
-      close(true);
+  function touchEnd(e: TouchEvent) {
+    if (!drag || !dialog.classList.contains('dragging')) {
+      drag = undefined;
       return;
     }
+    cancelAnimationFrame(frame);
+    paintDrag();
+    const {offset, time} = drag,
+      velocity = e.timeStamp - time > 80 ? 0 : drag.velocity;
+    drag = undefined;
+    dialog.classList.remove('dragging');
+    if (e.type === 'touchend' && offset > 0 && (velocity > 0.5 || offset > dialog.offsetHeight * 0.25)) {
+      releaseVelocity = Math.max(velocity, 0.01);
+      closeSheet();
+      return;
+    }
+    const backdropOpacity = getComputedStyle(dialog, '::backdrop').opacity;
     dialog.style.transform = '';
-    if (dy > 0) animate(dialog, [{transform: 'translateY(' + dy + 'px)'}, {transform: 'none'}]);
+    dialog.style.removeProperty('--drag');
+    if (reducedMotion.matches) return;
+    dialog.animate([{transform: `translateY(${offset}px)`}, {transform: 'none'}], {duration: 420, easing: EASE.spring});
+    animateBackdrop([{opacity: backdropOpacity}, {opacity: 1}], {duration: 300});
   }
+  $effect(() => on(dialog, 'touchmove', touchMove, {passive: false}));
 </script>
 
 <dialog
   id="panel"
   aria-labelledby="sheetTitle"
   bind:this={dialog}
-  onclose={() => (sheet.open = false)}
+  onclose={() => {
+    // reopened before this event arrived: nothing to do
+    if (dialog.open) return;
+    sheet.open = false;
+    finishClose();
+  }}
+  oncancel={(e) => {
+    // Escape slides the sheet away like every other close
+    e.preventDefault();
+    closeSheet();
+  }}
   onclick={(e) => {
     if (e.target === dialog) closeSheet();
   }}
+  ontouchstart={touchStart}
+  ontouchend={touchEnd}
+  ontouchcancel={touchEnd}
 >
   {#if shown}
     {@const Body = shown.body}
     <div class="sheetBody" bind:this={body}>
-      <!-- svelte-ignore a11y_no_static_element_interactions (dragging down is a touch shortcut; the close button is the accessible way) -->
-      <div class="sheetHead" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up}>
+      <div class="sheetHead">
         <h2 id="sheetTitle">{shown.title}</h2>
         <button
           id="shClose"

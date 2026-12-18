@@ -94,7 +94,7 @@
           if (!swiped) demoSheet(key);
         }}
       >
-        {#key key}<RepPreview {key} live plain width={720} height={540} />{/key}
+        {#key key}<RepPreview {key} live plain sway width={720} height={540} />{/key}
         <Contours /><span><Icon name="play" size={12} /> View form</span>
       </button>
       <button id="freeze" aria-label={paused ? 'Play preview' : 'Pause preview'} onclick={() => (paused = !paused)}>

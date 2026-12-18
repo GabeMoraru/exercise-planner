@@ -1,4 +1,4 @@
-<!-- Mirrored muscle map, cropped to the relevant upper or lower body. Fills use the page's #active / #base gradients. -->
+<!-- Mirrored muscle map, cropped to the relevant upper or lower body. Fills use the page's #active / #base gradients; the target (.hot) glows slowly. -->
 <script lang="ts">
   let {group, delt}: {group: string; delt?: string} = $props();
 
@@ -34,7 +34,8 @@
       ['forearms', 'M2 45L6 46 1 67H-5Z'],
     ];
   });
-  const fill = (zone: string) => `url(#${zone === group || zone === shoulder ? 'active' : 'base'})`;
+  const active = (zone: string) => zone === group || zone === shoulder;
+  const fill = (zone: string) => `url(#${active(zone) ? 'active' : 'base'})`;
 </script>
 
 <svg
@@ -45,9 +46,9 @@
   stroke-width="1"
 >
   <g>
-    {#each shapes as [zone, d], i (i)}<path {d} fill={fill(zone)} />{/each}
+    {#each shapes as [zone, d], i (i)}<path {d} fill={fill(zone)} class={active(zone) ? 'hot' : undefined} />{/each}
   </g>
   <g transform="translate(64 0) scale(-1 1)">
-    {#each shapes as [zone, d], i (i)}<path {d} fill={fill(zone)} />{/each}
+    {#each shapes as [zone, d], i (i)}<path {d} fill={fill(zone)} class={active(zone) ? 'hot' : undefined} />{/each}
   </g>
 </svg>

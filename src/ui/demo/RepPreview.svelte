@@ -1,4 +1,4 @@
-<!-- An exercise thumbnail that loops its rep while on screen (repPreview in form.ts). -->
+<!-- An exercise thumbnail that loops its rep while on screen (repPreview in form.ts); sway slowly turns the camera. -->
 <script lang="ts">
   import {repPreview} from './form.ts';
 
@@ -8,7 +8,8 @@
     width = 168,
     height = 150,
     plain = false,
-  }: {key: string; live?: boolean; width?: number; height?: number; plain?: boolean} = $props();
+    sway = false,
+  }: {key: string; live?: boolean; width?: number; height?: number; plain?: boolean; sway?: boolean} = $props();
 </script>
 
 <canvas
@@ -17,6 +18,7 @@
   {height}
   data-rep={key}
   data-live={live || undefined}
+  data-sway={sway || undefined}
   aria-hidden="true"
   use:repPreview={key}
 ></canvas>

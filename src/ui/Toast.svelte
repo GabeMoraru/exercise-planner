@@ -1,25 +1,36 @@
 <script lang="ts">
-  import {toastState} from '../lib/feedback.svelte.ts';
-  import {animate} from '../lib/motion.ts';
+  import {hideToast, toastState} from '../lib/feedback.svelte.ts';
+  import {animate, EASE} from '../lib/motion.ts';
 
   let element: HTMLElement;
   let lastSerial = 0,
-    lastMessage = '';
-  // a new message while one shows pops in again
+    lastShown = false;
+  // a new message (or the same one again) while one shows pops in again
   $effect(() => {
-    const {serial, message, shown} = toastState;
-    if (serial !== lastSerial && shown && lastMessage && message !== lastMessage)
+    const {serial, shown} = toastState;
+    if (serial !== lastSerial && shown && lastShown)
       animate(
         element,
         [
-          {scale: 0.9, opacity: 0.5},
+          {scale: 0.92, opacity: 0.6},
           {scale: 1, opacity: 1},
         ],
-        260,
+        {duration: 280, easing: EASE.spring},
       );
     lastSerial = serial;
-    lastMessage = shown ? message : '';
+    lastShown = shown;
   });
 </script>
 
-<div id="toast" role="status" class:on={toastState.shown} bind:this={element}>{toastState.message}</div>
+<div id="toast" role="status" class:on={toastState.shown} class:act={!!toastState.action} bind:this={element}>
+  <span>{toastState.message}</span>{#if toastState.action}{@const action = toastState.action}<button
+      id="toastAction"
+      tabindex={toastState.shown ? 0 : -1}
+      onclick={() => {
+        hideToast();
+        action.on_action();
+      }}
+    >
+      {action.action_label}
+    </button>{/if}
+</div>

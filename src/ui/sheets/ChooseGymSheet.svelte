@@ -6,7 +6,7 @@
     $props();
 </script>
 
-<p class="note">{early ? 'Where are you training today?' : 'Today only'}</p>
+<p class="note">{early ? 'Where are you training today?' : 'Today only. Later days follow your usual week.'}</p>
 {#each gyms() as { id } (id)}
   <button class="row" data-gym={id} onclick={() => pick(id)}>
     <Icon name={gymIcon(id)} /><span class="name">{gymName(id)}</span>{#if current === id}<Icon name="check" />{/if}

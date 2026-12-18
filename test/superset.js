@@ -130,17 +130,21 @@ const check = (ok, name, info = '') => {
   let st = await p.evaluate(() => ({
     tab: document.querySelector('.setTabs [aria-pressed=true]').textContent,
     ex: document.querySelector('.ssEx[aria-pressed=true] .ssMus b').textContent,
-    toast: document.getElementById('toast').textContent,
+    rest: document.getElementById('rest')?.textContent,
   }));
-  check(st.tab === 'B1' && st.ex === 'B' && /no rest/.test(st.toast), 'after A1, straight to B1', JSON.stringify(st));
+  check(
+    st.tab === 'B1' && st.ex === 'B' && /Go: /.test(st.rest),
+    'after A1, straight to B1 (no rest)',
+    JSON.stringify(st),
+  );
   await logSet();
   st = await p.evaluate(() => ({
     tab: document.querySelector('.setTabs [aria-pressed=true]').textContent,
-    toast: document.getElementById('toast').textContent,
+    rest: document.querySelector('#rest .restText b')?.textContent,
     log: Object.keys(T.store.sess[Object.keys(T.store.sess)[0]].log),
   }));
   check(
-    /A2$/.test(st.tab) && /^Rest/.test(st.toast) && st.log.length === 2,
+    /A2$/.test(st.tab) && /^\d+:\d\d$/.test(st.rest) && st.log.length === 2,
     'after B1, rest then A2; each exercise keeps its own log',
     JSON.stringify(st),
   );

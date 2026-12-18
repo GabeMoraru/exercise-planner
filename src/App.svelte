@@ -1,7 +1,9 @@
 <script lang="ts">
   import {goTo} from './app/navigation.ts';
-  import {TABS, ui, type View} from './app/ui.svelte.ts';
-  import {animate} from './lib/motion.ts';
+  import {untrack} from 'svelte';
+  import {sheet} from './app/sheet.svelte.ts';
+  import {ui, type View} from './app/ui.svelte.ts';
+  import {animate, arrive, viewTransitionRunning} from './lib/motion.ts';
   import {store} from './model/store.svelte.ts';
   import {account} from './services/cloud.svelte.ts';
   import Brand from './ui/parts/Brand.svelte';
@@ -22,20 +24,43 @@
   const headerHidden = $derived(screen === 'sess' || screen === 'signin' || screen === 'welcome');
   const tabsHidden = $derived(!!store.cfg.onboarding);
 
-  // entrance animations (charts, meters, the dumbbell) play when a screen opens, not on every redraw
+  // entrance animations (charts, meters, the dumbbell) play when a screen opens, not on every redraw;
+  // a screen that opens under a sheet (finishing a workout) holds them until the sheet closes
   let entering = $state(true);
   let enterTimer: ReturnType<typeof setTimeout>;
-  $effect.pre(() => {
-    void screen;
+  let entranceHeld = false;
+  function playEntrance() {
     entering = true;
     clearTimeout(enterTimer);
     enterTimer = setTimeout(() => (entering = false), 1200);
+  }
+  $effect.pre(() => {
+    void screen;
+    entranceHeld = untrack(() => sheet.open);
+    if (entranceHeld) {
+      clearTimeout(enterTimer);
+      entering = false;
+    } else playEntrance();
+  });
+  $effect(() => {
+    if (sheet.open || !entranceHeld) return;
+    entranceHeld = false;
+    playEntrance();
+    arrive(
+      main,
+      [
+        {opacity: 0.6, transform: 'translateY(14px)'},
+        {opacity: 1, transform: 'none'},
+      ],
+      420,
+    );
   });
   const screenClass = $derived(
     screen === 'signin' ? 'welcome signin' : screen === 'welcome' ? 'welcome' : screen === 'sess' ? 'session' : screen,
   );
 
-  // a new screen slides in from the side of its tab
+  // a new screen slides in from the side of its tab; deeper screens (gym setup, a workout) push in from the right
+  const DEPTH: View[] = ['today', 'week', 'hist', 'setup', 'sess'];
   let previous: View = ui.view;
   $effect(() => {
     const view = ui.view,
@@ -43,12 +68,17 @@
     previous = view;
     if (view === was) return;
     main.focus({preventScroll: true});
-    const order = Object.keys(TABS),
-      direction = Math.sign(order.indexOf(view) - order.indexOf(was));
-    animate(main, [
-      {opacity: 0.5, transform: 'translateY(9px)', clipPath: direction > 0 ? 'inset(0 5% 0 0)' : 'inset(0 0 0 5%)'},
-      {opacity: 1, transform: 'none', clipPath: 'inset(0)'},
-    ]);
+    // a View Transition (navigation.ts) or a covering sheet already handles this change
+    if (viewTransitionRunning() || untrack(() => sheet.open)) return;
+    const direction = Math.sign(DEPTH.indexOf(view) - DEPTH.indexOf(was));
+    arrive(
+      main,
+      [
+        {opacity: 0.4, transform: `translateX(${direction * 24}px)`},
+        {opacity: 1, transform: 'none'},
+      ],
+      300,
+    );
   });
 
   // the bottom tab bar docks in when leaving a session or finishing onboarding

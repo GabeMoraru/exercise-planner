@@ -67,6 +67,13 @@ import open from './support/app.js';
     assert.equal(await p.locator('.dmOrbit span').textContent(), 'Drag to rotate');
     await canvas.press('Home');
     await p.waitForSelector('.dmMain[aria-pressed=true]');
+    // A double tap also returns to the main camera; the orbit hint has stepped back after the drag.
+    await p.keyboard.press('ArrowLeft');
+    await p.waitForSelector('.dmMain[aria-pressed=false]');
+    await canvas.click({position: {x: width / 2, y: height / 2}});
+    await canvas.click({position: {x: width / 2, y: height / 2}});
+    await p.waitForSelector('.dmMain[aria-pressed=true]');
+    assert.equal(await p.locator('.dmOrbit > span').evaluate((s) => getComputedStyle(s).opacity), '0.4');
     await p.locator('.dmGuides').click();
     assert.equal(await p.locator('.dmPath').isVisible(), false);
     await p.locator('.dmGuides').click();

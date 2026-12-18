@@ -7,18 +7,23 @@
   let {hidden, element = $bindable()}: {hidden: boolean; element?: HTMLElement} = $props();
   const buttons: Partial<Record<Tab, HTMLButtonElement>> = {};
   let previous: View = ui.view;
+  // where the fill is on screen before the switch (mid-slide if interrupted), so the next slide starts there
+  let fillLeft: number | undefined;
+  $effect.pre(() => {
+    if (ui.view !== previous)
+      fillLeft = element?.querySelector('[aria-current=true] .tabFill')?.getBoundingClientRect().left;
+  });
   // the current tab's fill slides over from the tab before
   $effect(() => {
     const view = ui.view,
       was = previous;
     previous = view;
-    if (view === was || !(view in TABS) || !(was in TABS)) return;
-    const from = buttons[was as Tab],
-      to = buttons[view as Tab];
-    if (from && to)
+    if (view === was || !(view in TABS) || !(was in TABS) || fillLeft === undefined) return;
+    const fill = buttons[view as Tab]?.querySelector('.tabFill');
+    if (fill)
       animate(
-        to.querySelector('.tabFill'),
-        [{transform: `translateX(${from.offsetLeft - to.offsetLeft}px)`}, {transform: 'none'}],
+        fill,
+        [{transform: `translateX(${fillLeft - fill.getBoundingClientRect().left}px)`}, {transform: 'none'}],
         360,
       );
   });

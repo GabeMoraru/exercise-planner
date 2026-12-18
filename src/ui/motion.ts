@@ -1,20 +1,24 @@
-/* Interaction motion as Svelte actions and transitions. Every one is a no-op with reduced motion. */
+/* Interaction motion as Svelte actions. Every one is a no-op with reduced motion. */
 import {animate, EASE, reducedMotion} from '../lib/motion.ts';
 import type {Action} from 'svelte/action';
-import type {TransitionConfig} from 'svelte/transition';
 
 const PRESSED = '[aria-pressed=true],[aria-current=true]';
 
 /** A choice group (Lift/No lift, set tabs, RIR, A/B): when the pick changes, its fill slides over from the old one. */
 export const pill: Action<HTMLElement> = (group) => {
   let current = group.querySelector<HTMLElement>(':scope>' + PRESSED);
-  let running: Animation | undefined;
+  // ends the slide in progress at once (its finish event would come a frame late)
+  let stopRunning: (() => void) | undefined;
   const observer = new MutationObserver(() => {
     const next = group.querySelector<HTMLElement>(':scope>' + PRESSED);
     const previous = current;
     current = next;
     if (!next || !previous || next === previous || !previous.isConnected || reducedMotion.matches) return;
-    running?.finish();
+    // an interrupted slide starts from where its fill is now, not from the old pick's box
+    const ghostNow = group.querySelector<HTMLElement>(':scope>.pill');
+    const from = (ghostNow ?? previous).getBoundingClientRect();
+    stopRunning?.();
+    group.classList.add('pillMoving');
     const look = getComputedStyle(next);
     const ghost = document.createElement('i');
     ghost.className = 'pill';
@@ -29,27 +33,29 @@ export const pill: Action<HTMLElement> = (group) => {
       borderRadius: look.borderRadius,
       boxShadow: look.boxShadow,
     });
-    group.classList.add('pillMoving');
     next.classList.add('pillTarget');
     group.prepend(ghost);
-    const dx = previous.offsetLeft - next.offsetLeft,
-      dy = previous.offsetTop - next.offsetTop,
-      sx = previous.offsetWidth / next.offsetWidth,
-      sy = previous.offsetHeight / next.offsetHeight;
+    const to = next.getBoundingClientRect();
     const slide = ghost.animate(
       [
-        {transform: `translate(${dx}px,${dy}px) scale(${sx},${sy})`, transformOrigin: '0 0'},
+        {
+          transform: `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${from.width / to.width},${from.height / to.height})`,
+          transformOrigin: '0 0',
+        },
         {transform: 'none', transformOrigin: '0 0'},
       ],
-      {duration: 320, easing: EASE.move},
+      {duration: 320, easing: EASE.out},
     );
-    running = slide;
     const end = () => {
+      if (stopRunning !== end) return;
+      stopRunning = undefined;
+      slide.cancel();
       ghost.remove();
       next.classList.remove('pillTarget');
-      if (running === slide) group.classList.remove('pillMoving');
+      group.classList.remove('pillMoving');
     };
-    slide.onfinish = slide.oncancel = end;
+    stopRunning = end;
+    slide.onfinish = end;
   });
   observer.observe(group, {subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'aria-current']});
   return {destroy: () => observer.disconnect()};
@@ -86,24 +92,13 @@ export function revealRows(root: Element | null | undefined) {
         {opacity: 0.45, transform: 'translateY(9px)'},
         {opacity: 1, transform: 'none'},
       ],
-      {duration: 255, delay: i * 22, easing: EASE.reveal, fill: 'backwards'},
+      {duration: 255, delay: i * 22, easing: EASE.out, fill: 'backwards'},
     ),
   );
 }
 export const reveal: Action<HTMLElement> = (root) => {
   revealRows(root);
 };
-
-/** A new element grows in. */
-export function grow(_node: Element, {delay = 0}: {delay?: number} = {}): TransitionConfig {
-  if (reducedMotion.matches) return {duration: 0};
-  return {
-    delay,
-    duration: 280,
-    easing: (t) => 1 - Math.pow(1 - t, 3),
-    css: (t) => `opacity:${t};transform:translateY(${(1 - t) * -6}px) scale(${0.97 + 0.03 * t})`,
-  };
-}
 
 /** Press feedback for every button, also for keyboard activation and taps too quick to paint :active. */
 export function installPressFeedback() {
@@ -113,8 +108,10 @@ export function installPressFeedback() {
       const b = (event.target as Element | null)?.closest?.('button');
       // tabs pop their icon in CSS when they become current
       if (!b || b.disabled || b.closest('#tabs')) return;
-      const target = b.querySelector('svg:not(.contours)') || b;
-      animate(target, [{scale: target === b ? '.96' : '.82'}, {scale: '1'}], 210);
+      const icon = b.querySelector('svg:not(.contours)');
+      if (icon) animate(icon, [{scale: '.82'}, {scale: '1'}], {duration: 260, easing: EASE.spring});
+      // a tap already shows :active's press; only keyboard activation (detail 0) needs the pulse
+      else if (event.detail === 0) animate(b, [{scale: '.96'}, {scale: '1'}], 210);
     },
     true,
   );

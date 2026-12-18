@@ -2,17 +2,20 @@
    half of each cylinder. The end cap artwork lives in the rotating face plane. */
 import {animate, reducedMotion} from '../../lib/motion.ts';
 
-/** Draws the hero dumbbell on a canvas inside a button; tap spins it, drag tilts it. Returns cleanup. */
+/** Draws the hero dumbbell on a canvas inside a button: it idles (a slow sway, a gentle bob and a
+    passing glint), tap spins it, drag tilts it. Idle motion runs only on screen and without reduced motion.
+    Returns cleanup. */
 export function dumbbell(canvas: HTMLCanvasElement): () => void {
   const context = canvas.getContext('2d');
   if (!context) return () => {};
   const ctx = context;
   const W = canvas.width,
     H = canvas.height;
-  function draw(turn: number, roll: number) {
+  /** bob: vertical offset in model units; glint: -1..1 across the bar, or null for none. */
+  function draw(turn: number, roll: number, bob = 0, glint: number | null = null) {
     ctx.resetTransform();
     ctx.clearRect(0, 0, W, H);
-    ctx.translate(W / 2, H / 2);
+    ctx.translate(W / 2, H / 2 + (bob * W) / 396);
     ctx.scale(W / 396, W / 396);
     ctx.rotate(roll);
     const c = Math.cos(turn),
@@ -149,24 +152,79 @@ export function dumbbell(canvas: HTMLCanvasElement): () => void {
       ctx.fill();
     }
     ctx.restore();
+    if (glint === null) return;
+    // A soft highlight sweeping along the bar, painted only over the metal and plates already drawn.
+    ctx.globalCompositeOperation = 'source-atop';
+    const x = glint * 190 * c,
+      sheen = ctx.createLinearGradient(x - 34, -30, x + 34, 30);
+    sheen.addColorStop(0, '#fff0');
+    sheen.addColorStop(0.5, '#ffffff42');
+    sheen.addColorStop(1, '#fff0');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(-230, -110, 460, 220);
+    ctx.globalCompositeOperation = 'source-over';
   }
+  const btn = canvas.parentElement as HTMLElement;
   let frame = 0,
-    from = 0,
-    offset = 0;
-  function spin() {
-    if (reducedMotion.matches) return;
-    cancelAnimationFrame(frame);
-    from = performance.now();
-    function move(t: number) {
-      if (!canvas.isConnected) return;
-      const u = Math.min(1, (t - from) / 850),
-        a = Math.sin(u * Math.PI) * (1 - u);
-      draw(0.62 + 0.61 * a, -0.62 - 0.44 * a);
-      if (u < 1) frame = requestAnimationFrame(move);
+    last = 0,
+    visible = true,
+    // tap spin start time, drag offset (px) and the release that springs back
+    spinAt = -1,
+    offset = 0,
+    x: number | null = null,
+    release: {from: number; at: number} | null = null;
+  const tilt = (px: number) => Math.max(-1, Math.min(px / 100, 1));
+  function render(t: number) {
+    const idle = !reducedMotion.matches;
+    let turn = 0.62,
+      roll = -0.62,
+      bob = 0,
+      glint: number | null = null;
+    if (idle) {
+      turn += 0.06 * Math.sin(t / 1400);
+      roll += 0.03 * Math.sin(t / 2100);
+      bob = 2.2 * Math.sin(t / 1700);
+      // a glint passes along the bar for 1.6 s every 7 s
+      const sweep = (t % 7000) / 1600;
+      if (sweep < 1) glint = -1.3 + 2.6 * (sweep * sweep * (3 - 2 * sweep));
+      btn.style.setProperty('--bob', (bob / 2.2).toFixed(3));
     }
-    frame = requestAnimationFrame(move);
+    if (spinAt >= 0) {
+      const u = Math.min(1, (t - spinAt) / 850),
+        a = Math.sin(u * Math.PI) * (1 - u);
+      turn += 0.61 * a;
+      roll -= 0.44 * a;
+      if (u === 1) spinAt = -1;
+    }
+    let a = 0;
+    if (x !== null) a = tilt(offset);
+    else if (release) {
+      const u = Math.min(1, (t - release.at) / 390);
+      a = release.from * (1 - u) ** 3;
+      if (u === 1) release = null;
+    }
+    draw(turn + a * 0.52, roll + a * 0.67, bob, glint);
   }
-  draw(0.62, -0.62);
+  // Idle motion runs at 30 fps; a spin or drag runs at the display rate.
+  function tick(t: number) {
+    frame = 0;
+    if (!canvas.isConnected || !visible) return;
+    const busy = spinAt >= 0 || x !== null || release !== null;
+    if (busy || t - last >= 33) {
+      last = t;
+      render(t);
+    }
+    if (busy || !reducedMotion.matches) frame = requestAnimationFrame(tick);
+  }
+  function wake() {
+    if (!frame && visible) frame = requestAnimationFrame(tick);
+  }
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    wake();
+  });
+  observer.observe(canvas);
+  render(performance.now());
   if (canvas.closest('.enter'))
     animate(
       canvas,
@@ -176,14 +234,16 @@ export function dumbbell(canvas: HTMLCanvasElement): () => void {
       ],
       630,
     );
-  const btn = canvas.parentElement as HTMLElement;
   btn.onclick = (e) => {
-    if (!e.detail || Math.abs(offset) < 5) spin();
+    if ((!e.detail || Math.abs(offset) < 5) && !reducedMotion.matches) {
+      spinAt = performance.now();
+      wake();
+    }
     offset = 0;
   };
-  let x: number | null = null;
   btn.onpointerdown = (e) => {
-    cancelAnimationFrame(frame);
+    spinAt = -1;
+    release = null;
     offset = 0;
     x = e.clientX;
     btn.setPointerCapture(e.pointerId);
@@ -191,21 +251,17 @@ export function dumbbell(canvas: HTMLCanvasElement): () => void {
   btn.onpointermove = (e) => {
     if (x == null || reducedMotion.matches) return;
     offset = e.clientX - x;
-    const a = Math.max(-1, Math.min(offset / 100, 1));
-    draw(0.62 + a * 0.52, -0.62 + a * 0.67);
+    wake();
   };
   btn.onpointerup = btn.onpointercancel = () => {
     x = null;
-    if (!offset || reducedMotion.matches) return;
-    const a = Math.max(-1, Math.min(offset / 100, 1)),
-      start = performance.now();
-    function settle(t: number) {
-      if (!canvas.isConnected) return;
-      const q = a * Math.pow(1 - Math.min(1, (t - start) / 390), 3);
-      draw(0.62 + q * 0.52, -0.62 + q * 0.67);
-      if (q) frame = requestAnimationFrame(settle);
+    if (offset && !reducedMotion.matches) {
+      release = {from: tilt(offset), at: performance.now()};
+      wake();
     }
-    frame = requestAnimationFrame(settle);
   };
-  return () => cancelAnimationFrame(frame);
+  return () => {
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+  };
 }

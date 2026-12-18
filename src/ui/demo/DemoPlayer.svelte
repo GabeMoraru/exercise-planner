@@ -22,7 +22,14 @@
       <!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role (focusable so arrow keys rotate it; it reads as one image) -->
       <canvas width="800" height="680" tabindex="0" role="img" aria-label={labels.canvas}></canvas>
     </div>
-    <div class="repCycle" aria-hidden="true"><i></i></div>
+    <div class="repCycle" aria-hidden="true">
+      {#each labels.phases as [phase, seconds] (phase)}<span style:flex-grow={seconds}><i></i></span>{/each}
+    </div>
+    <p class="repTempo">
+      {#each labels.phases as [phase, seconds, text] (phase)}<span data-seg={phase} style:flex-grow={seconds}>
+          {text}
+        </span>{/each}
+    </p>
     <div class="dmOrbit">
       <!-- mountDemo fills the label and icon to match the play state -->
       <button class="playback" data-k="playback" aria-label="Pause demonstration"></button><Icon

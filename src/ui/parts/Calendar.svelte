@@ -3,8 +3,8 @@
   import type {Action} from 'svelte/action';
   import {ui} from '../../app/ui.svelte.ts';
   import {today} from '../../lib/clock.svelte.ts';
-  import {add, nice, pd} from '../../lib/dates.ts';
-  import {buzz} from '../../lib/feedback.svelte.ts';
+  import {add, nice, pd, weekdayAndDayOfMonth} from '../../lib/dates.ts';
+  import {buzz, toast} from '../../lib/feedback.svelte.ts';
   import {animate} from '../../lib/motion.ts';
   import {TPL} from '../../model/data.ts';
   import {toggleDay} from '../../model/schedule.svelte.ts';
@@ -22,7 +22,8 @@
   const first = $derived(pd(month));
   const lead = $derived((first.getDay() + 6) % 7);
   const label = $derived(first.toLocaleDateString('en-US', {month: 'long', year: 'numeric'}));
-  const LABELS = {rest: 'Rest', off: 'No lift', dead: 'Dead week', free: 'Rest'} as Record<string, string>;
+  // rest: a Usual week No lift day; off: this date only (cfg.skip); free: a lift day the planner left empty
+  const LABELS = {rest: 'No lift', off: 'No lift', dead: 'Off week', free: 'Rest'} as Record<string, string>;
   const days = $derived.by(() => {
     const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(),
       live = liveSession();
@@ -61,6 +62,15 @@
       ],
       320,
     );
+    // the month name slides with its grid
+    animate(
+      document.getElementById('calTitle'),
+      [
+        {transform: `translateX(${k * 12}px)`, opacity: 0},
+        {transform: 'none', opacity: 1},
+      ],
+      320,
+    );
     (k > 0 || prev.disabled ? next : prev).focus({preventScroll: true});
   }
 
@@ -85,10 +95,29 @@
   };
   function tap(e: MouseEvent, d: DateKey, hasWorkout: boolean, state: string) {
     tapped = d;
+    const before = {on: store.cfg.on[d], skip: store.cfg.skip[d]};
     toggleDay(d, hasWorkout ? 'workout' : state === 'off' ? 'off' : 'rest');
     saveCfg();
     buzz(8);
     (e.currentTarget as HTMLElement).focus({preventScroll: true});
+    const now = store.cfg.skip[d]
+      ? 'no lift'
+      : store.cfg.on[d]
+        ? 'workout'
+        : dayMode(d) === 'pref'
+          ? 'auto'
+          : 'no lift';
+    toast(weekdayAndDayOfMonth(d) + ': ' + now, {
+      action_label: 'Undo',
+      on_action: () => {
+        tapped = d;
+        for (const key of ['on', 'skip'] as const) {
+          if (before[key]) store.cfg[key][d] = before[key];
+          else delete store.cfg[key][d];
+        }
+        saveCfg();
+      },
+    });
   }
 </script>
 
@@ -130,15 +159,16 @@
             {#if it}{it.tpl}<Icon
                 name={gymIcon(it.gym)}
                 size={10}
-              />{:else if d >= t && (state === 'off' || state === 'free' || state === 'rest')}Rest{/if}
+              />{:else if d >= t && (state === 'free' || state === 'off')}{LABELS[state]}{/if}
           </small>
         </button>
       {/each}
     </div>
     <p class="legend">
-      {#each [['lift', 'Workout'], ['free', 'Rest'], ['off', 'No lift'], ['dead', 'Dead week']] as [k, l] (k)}<span>
+      {#each [['lift', 'Workout'], ['done', 'Done'], ['free', 'Rest'], ['off', 'No lift'], ['dead', 'Off week']] as [k, l] (k)}<span>
           <span class="k {k}"></span>{l}
         </span>{/each}
     </p>
+    <p class="calHint">Tap a day to change it.</p>
   </div>
 </section>

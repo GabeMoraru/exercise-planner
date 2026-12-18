@@ -1,14 +1,13 @@
-/* Where data syncs. In the Claude artifact: its db, keyed by the viewer's Claude user id.
-   On the web (GitHub Pages): Firebase sign-in and Firestore, under the same data/users/<uid> paths and
-   behind the same small API the sync code uses (collection().onSnapshot, doc().set).
+/* Where data syncs: Google sign-in (Firebase Auth) and Firestore, under data/users/<uid> paths and
+   behind the small API the sync code uses (collection().onSnapshot, doc().set).
    Firestore rules (firestore.rules) let each account read and write only its own path. */
 // The web app's Firebase config. Not a secret: the rules decide who reads what.
 // Empty: the web version has no sign-in and saves on the device only.
 const FIREBASE={apiKey:'AIzaSyBvIu7s-J8DkClN4vK_gA4V5C2RCFOrbYc',authDomain:'forma-44da8.firebaseapp.com',projectId:'forma-44da8',appId:'1:1085582015154:web:e41f6ff849fd44f55de7ab'};
 const FB_SDK='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
 let authNeeded=false,fbAuth=null;
-// the web app with Firebase set up (a test may supply its own window.firebase); never inside Claude
-const onWeb=()=>!window.claude&&!!(window.firebase||FIREBASE.apiKey&&/(^|\.)(github\.io|localhost)$/.test(location.hostname));
+// the web app with Firebase set up (a test may supply its own window.firebase)
+const onWeb=()=>!!(window.firebase||FIREBASE.apiKey&&/(^|\.)(github\.io|localhost)$/.test(location.hostname));
 const loadScript=src=>new Promise((done,fail)=>{const s=document.createElement('script');s.src=src;s.onload=done;s.onerror=fail;document.head.append(s)});
 async function firebaseReady(){
  if(!window.firebase)for(const part of ['app','auth','firestore'])await loadScript(FB_SDK+part+'-compat.js');
@@ -17,15 +16,13 @@ async function firebaseReady(){
 }
 // {db, uid} once this viewer can sync, null to stay on this device
 async function cloudConnect(){
- if(window.claude){
-  const db=await window.claude.use?.('db'),user=db&&await window.claude.use('user');
-  return db&&user?{db,uid:await user.id()}:null
- }
  if(!onWeb())return null;
  const fb=await firebaseReady(),fs=fb.firestore();
  // keeps the plan and logged sets usable without signal; a second tab just goes without
  try{fs.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
  fbAuth=fb.auth();
+ // a failed redirect sign-in (the popup fallback) only reports back here
+ fbAuth.getRedirectResult().catch(e=>{const m=authError(e);if(m)toast(m)});
  // signed out: show the sign-in screen until someone signs in
  const user=await new Promise(done=>{let got=false;
   fbAuth.onAuthStateChanged(u=>{
@@ -48,21 +45,14 @@ async function cloudConnect(){
 }
 // sign-in screen actions; each resolves to an error message, or '' when done
 const authError=e=>({
- 'auth/invalid-credential':'Wrong email or password.','auth/wrong-password':'Wrong email or password.','auth/user-not-found':'No account with that email.',
- 'auth/invalid-email':'Check the email address.','auth/email-already-in-use':'That email has an account. Sign in instead.',
- 'auth/weak-password':'Use at least 6 characters.','auth/too-many-requests':'Too many tries. Wait a minute.',
- 'auth/network-request-failed':'No connection. Try again.','auth/popup-blocked':'Popup blocked. Use email instead.',
- 'auth/popup-closed-by-user':'','auth/cancelled-popup-request':''
+ 'auth/network-request-failed':'No connection. Try again.','auth/too-many-requests':'Too many tries. Wait a minute.',
+ 'auth/user-disabled':'This account is disabled.','auth/unauthorized-domain':'Sign-in is not set up for this site.',
+ 'auth/popup-closed-by-user':'','auth/cancelled-popup-request':'','auth/user-cancelled':''
 })[e?.code]??'Could not sign in. Try again.';
 const webAuth={
- google:()=>fbAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(()=>'',authError),
- signIn:(email,password)=>fbAuth.signInWithEmailAndPassword(email,password).then(()=>'',authError),
- create:(email,password)=>fbAuth.createUserWithEmailAndPassword(email,password).then(()=>'',authError),
- reset:email=>fbAuth.sendPasswordResetEmail(email).then(()=>'',authError),
+ // home-screen apps (iOS) may refuse popups: sign in by leaving the page instead
+ google(){const google=new firebase.auth.GoogleAuthProvider();
+  return fbAuth.signInWithPopup(google).catch(e=>/popup-blocked|operation-not-supported/.test(e?.code)?fbAuth.signInWithRedirect(google):Promise.reject(e)).then(()=>'',authError)},
  // the device copy goes with the account
  async signOut(){await fbAuth.signOut();try{localStorage.removeItem('wp1');localStorage.removeItem('wp1u')}catch(e){}location.reload()}
 };
-// home-screen install on the web: app name, icon, full screen
-if(!window.claude)document.head.insertAdjacentHTML('beforeend',`<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Forma">`);

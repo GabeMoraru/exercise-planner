@@ -1,7 +1,7 @@
 {
   "name": "forma",
   "private": true,
-  "description": "Forma workout planner. Runs as a Claude artifact: index.html, css/ and js/ ship as-is, no build step.",
+  "description": "Forma workout planner. A web app on GitHub Pages: index.html, css/ and js/ ship as-is, no build step.",
   "engines": {
     "node": ">=22"
   },

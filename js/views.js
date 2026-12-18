@@ -78,7 +78,7 @@ function exerciseRows(s){
   <small><em>Superset</em><span class="nw">${a.sl.sets===b.sl.sets?sets(a.sl):a.sl.sets+' + '+b.sl.sets+' sets'}${same?' · '+a.sl.range.join('–')+' reps':''}</span></small></span>${icon('right',17)}</button>`};
  return pagesOf(s).map(pg=>pg.length>1?pair(pg):row(pg[0])).join('')
 }
-// The iPhone widget reads this doc (copied nightly): the schedule as the app plans it, and the next session's first-set targets.
+// A summary doc for a future home-screen widget: the schedule as the app plans it, and the next session's first-set targets.
 let lastWidget='';
 function syncWidget(s){
  if(!col)return;
@@ -322,38 +322,10 @@ function vSignIn(){
  <p>Sign in to keep your plan and history on every device.</p></div>
  <section class="authCard" aria-label="Sign in">
  <button class="primary" id="google">Continue with Google</button>
- <p class="authOr">or</p>
- <form id="authForm" novalidate>
- <label>Email<input id="authEmail" name="email" type="email" autocomplete="email" inputmode="email" required></label>
- <label>Password<input id="authPass" name="password" type="password" autocomplete="current-password" minlength="6" required></label>
  <p class="authMsg" id="authMsg" role="status"></p>
- <button class="primary" id="authGo">Sign in</button>
- <div class="authLinks"><button type="button" class="text" id="authMode">Create account</button><button type="button" class="text" id="authReset">Forgot password?</button></div>
- </form></section></div>`;
- let create=false;
- const say=(m,ok)=>{$('authMsg').textContent=m;$('authMsg').classList.toggle('ok',!!ok);if(m)motion($('authMsg'),[{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],220)};
- const busy=on=>v.querySelectorAll('.authCard button').forEach(b=>b.disabled=on);
- const run=async job=>{busy(true);say('');const m=await job;busy(false);say(m);return m};
- $('google').onclick=()=>run(webAuth.google());
- $('authMode').onclick=()=>{
-  create=!create;say('');buzz(6);
-  $('authGo').textContent=create?'Create account':'Sign in';
-  $('authMode').textContent=create?'I have an account':'Create account';
-  $('authPass').autocomplete=create?'new-password':'current-password';
-  $('authReset').hidden=create;
-  motion($('authGo'),[{scale:.96},{scale:1}],220)
- };
- $('authReset').onclick=async()=>{
-  const email=$('authEmail').value.trim();
-  if(!email)return say('Enter your email first.');
-  if(!await run(webAuth.reset(email)))say('Reset link sent. Check your email.',1)
- };
- $('authForm').onsubmit=e=>{
-  e.preventDefault();
-  const email=$('authEmail').value.trim(),pass=$('authPass').value;
-  if(!email||!pass)return say('Enter your email and password.');
-  run(create?webAuth.create(email,pass):webAuth.signIn(email,pass))
- }
+ </section></div>`;
+ const say=m=>{$('authMsg').textContent=m;if(m)motion($('authMsg'),[{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],220)};
+ $('google').onclick=async()=>{$('google').disabled=true;say('');const m=await webAuth.google();$('google').disabled=false;say(m)}
 }
 function daysHTML(){const G=gyms(),c=st.cfg;return `<section>${heading('Usual week')}<p class="note">Choose your available lifting days. The plan uses at most 4 a week, never more than 2 in a row.</p>
  <div class="surface">${WEEK.map(d=>{const x=c.days[d],mode=c.days[d].s==='pref'?'pref':'rest';return `<div class="row wk"><span class="datebox">${DAYS[d]}</span><div class="wkBody">

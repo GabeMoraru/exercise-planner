@@ -1,28 +1,21 @@
-// New users of a shared artifact. Run: node test/newuser.js (needs Playwright + Chromium).
-// A friend opening the link starts with an empty db: they must get the setup screen, never the owner's legacy setup,
-// also after a reload; a viewer whose writes are refused keeps their setup on the device and is told once.
+// New accounts. Run: node test/newuser.js (needs Playwright + Chromium).
+// A new account starts with an empty db: it must get the setup screen, never the owner's legacy setup,
+// also after a reload; an account whose writes the server refuses keeps its setup on the device and is told once.
 const assert=require('node:assert/strict');
-const {chromium}=require('playwright'),open=require('./support/app');
-// window.claude stand-in whose db survives reloads (sessionStorage); canWrite:false refuses every write like a viewer's
-function fakeClaude(canWrite){
- const docs=JSON.parse(sessionStorage.getItem('fakeDb')||'{}'),listeners=[];
- const snapshot=()=>({metadata:{fromCache:false},docs:Object.entries(docs).map(([path,json])=>({id:path.split('/').pop(),data:()=>JSON.parse(json)}))});
- const db={
-  collection:()=>({onSnapshot:cb=>{listeners.push(cb);setTimeout(()=>cb(snapshot()),20)}}),
-  doc:path=>({set:async value=>{if(!canWrite)throw new Error('not found');docs[path]=JSON.stringify(value);sessionStorage.setItem('fakeDb',JSON.stringify(docs));setTimeout(()=>listeners.forEach(cb=>cb(snapshot())),20)}})
- };
- window.claude={use:async name=>name==='db'?db:name==='user'?{id:async()=>'friend'}:null};
+const {chromium}=require('playwright'),open=require('./support/app'),fakeFirebase=require('./support/firebase');
+// writes refused by the server (Firestore rules) keep saving on the device; the toasts shown are collected
+function watchToasts(){
  window.__toasts=[];
  addEventListener('DOMContentLoaded',()=>new MutationObserver(()=>{const t=document.getElementById('toast');if(t.classList.contains('on'))window.__toasts.push(t.textContent)}).observe(document.getElementById('toast'),{attributes:true,childList:true}))
 }
-const state=p=>p.evaluate(()=>({screen:document.querySelector('main').className.split(' ')[0],gyms:(st.cfg.gyms||[]).map(g=>g.name),legacy:!!st.cfg.legacy,db:JSON.parse(sessionStorage.getItem('fakeDb')||'{}'),toasts:window.__toasts}));
+const state=p=>p.evaluate(()=>({screen:document.querySelector('main').className.split(' ')[0],gyms:(st.cfg.gyms||[]).map(g=>g.name),legacy:!!st.cfg.legacy,db:JSON.parse(sessionStorage.getItem('fbDocs')||'{}'),toasts:window.__toasts}));
 let fail=0;const check=(ok,name,info)=>{if(!ok)fail++;console.log((ok?'ok   ':'FAIL ')+name+(ok?'':'\n  '+JSON.stringify(info)))};
 (async()=>{const b=await chromium.launch();
  try{
   for(const canWrite of [true,false]){
-   const p=await (await b.newContext()).newPage({viewport:{width:390,height:844}}),who=canWrite?'member':'viewer';
+   const p=await (await b.newContext()).newPage({viewport:{width:390,height:844}}),who=canWrite?'member':'refused';
    const errors=[];p.on('pageerror',e=>errors.push(e.message));
-   await p.addInitScript(fakeClaude,canWrite);
+   await p.addInitScript(fakeFirebase,{uid:'friend',readOnly:!canWrite});await p.addInitScript(watchToasts);
    await open(p,'',600);
    let s=await state(p);
    check(s.screen==='welcome'&&!s.gyms.length,who+': first visit shows the setup screen',s);
@@ -37,7 +30,7 @@ let fail=0;const check=(ok,name,info)=>{if(!ok)fail++;console.log((ok?'ok   ':'F
    s=await state(p);
    check(s.gyms.join()==='My gym'&&!s.legacy,who+': setup gives their own gym',s);
    if(canWrite)check(!!s.db['data/users/friend/cfg']&&!s.toasts.length,'member: setup syncs without warnings',s);
-   else check(s.toasts.filter(t=>t==='Saving on this device only').length===1&&s.toasts.length===1,'viewer: refused saves are mentioned once',s.toasts);
+   else check(s.toasts.filter(t=>t==='Saving on this device only').length===1&&s.toasts.length===1,'refused: refused saves are mentioned once',s.toasts);
    await p.reload();await p.waitForTimeout(600);
    s=await state(p);
    check(s.gyms.join()==='My gym'&&!s.legacy&&s.screen!=='welcome',who+': their setup is back after a reload',s);

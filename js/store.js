@@ -34,7 +34,7 @@ function saveLocal(){
 async function save(key){const cached=saveLocal();if(!col){if(!cached)toast('Storage unavailable. Keep this screen open.');return}try{
  if(key==='cfg')await db.doc(col+'/cfg').set(st.cfg);else await db.doc(col+'/'+key).set(st.sess[key]);
 }catch(e){
- // a viewer who may not write gets this on every save: say it once per visit
+ // when the server refuses writes (Firestore rules) every save fails: say it once per visit
  if(!cached)toast('Unable to save. Keep this screen open.');else if(!save.warned){save.warned=1;toast('Saving on this device only')}}}
 const saveCfg=()=>save('cfg'),saveSess=id=>save(id);
 

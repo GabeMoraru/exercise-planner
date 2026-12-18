@@ -1,47 +1,34 @@
-# Merges a PR as soon as it is opened, but only if GabeMoraru opened it
-# from a branch in this repo. PRs from anyone else are left alone.
-# Uses pull_request (GitHub blocks pull_request_target on public repos by
-# default). Fork PRs only get a read-only token here, so they can't merge,
-# and the job is skipped for them anyway. PR files are fetched and syntax-checked, never run.
+# Merges a PR once CI passes on it, but only if GabeMoraru opened it from a branch in this repo
+# and it is not a draft. PRs from anyone else are left alone.
+# Runs on workflow_run, in this repo's context: it never checks out or runs PR code, it only calls the API,
+# and it merges exactly the commit CI tested.
 name: Auto-merge
 on:
-  pull_request:
-    types: [opened, reopened, ready_for_review]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
 permissions:
   contents: write
   pull-requests: write
 jobs:
   merge:
     if: >-
-      github.event.pull_request.user.login == 'GabeMoraru' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      !github.event.pull_request.draft
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - name: Syntax-check the app
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          # Reads the files without running them, so a broken app never lands on main.
-          # index.html loads js/*.js as classic scripts that share one global scope, so they are
-          # joined in page order and checked as one script (this also catches a name declared twice).
-          get(){ gh api "repos/$REPO/contents/$1?ref=$SHA" -H "Accept: application/vnd.github.raw"; }
-          get index.html > index.html
-          for f in $(grep -oE '(src|href)="(js|css)/[^"]+"' index.html | cut -d'"' -f2); do
-            mkdir -p "$(dirname "$f")"; get "$f" > "$f" || { echo "::error::index.html loads $f, which is missing"; exit 1; }
-          done
-          node -e 'const fs=require("fs"),h=fs.readFileSync("index.html","utf8");const m=[...h.matchAll(/<script(?:\s+src="([^"]+)")?[^>]*>([\s\S]*?)<\/script>/g)].map(x=>x[1]?fs.readFileSync(x[1],"utf8"):x[2]);fs.writeFileSync("app.js",m.join("\n;\n"))'
-          node --check app.js
       - name: Merge
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-          BRANCH: ${{ github.event.pull_request.head.ref }}
+          OWNER: ${{ github.repository_owner }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
+          PR=$(gh api "repos/$REPO/pulls?state=open&head=$OWNER:$BRANCH" \
+            --jq '.[] | select(.user.login == "GabeMoraru" and (.draft | not) and .head.sha == env.SHA) | .number')
+          if [ -z "$PR" ]; then echo "No open, ready PR by GabeMoraru at $SHA; nothing to merge."; exit 0; fi
           # GitHub needs a moment to work out mergeability; retry a few times.
           for i in 1 2 3 4 5 6; do
             if gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$SHA"; then

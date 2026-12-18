@@ -1,23 +1,44 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Forma · Workout planner</title>
-<meta name="theme-color" content="#101016">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/icons/icon-180.png"><meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Forma">
-</head>
-<body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="base" x2=".8" y2="1"><stop stop-color="#bebccd"/><stop offset="1" stop-color="#686776"/></linearGradient><linearGradient id="active" x2=".8" y2="1"><stop stop-color="#e0caff"/><stop offset=".5" stop-color="#ae87ff"/><stop offset="1" stop-color="#8852ff"/></linearGradient></defs></svg>
-<a href="#v" class="skip">Skip to workout</a>
-<header id="header"><button class="brand" data-view="today" aria-label="Forma home"><svg viewBox="0 0 38 32" aria-hidden="true"><path fill="#c3b3ff" d="M0 29 12 4Q13 2 15 2H22L9 29Z"/><path fill="#a68bff" d="M13 29 25 4Q26 2 28 2H35L22 29Z"/><path fill="#8061ed" d="M26 29 32 16H38L32 29Z"/></svg>Forma</button>
-<nav id="tabs" aria-label="Planner"></nav>
-</header>
-<main id="v" tabindex="-1"></main>
-<div id="toast" role="status"></div>
-<dialog id="panel" aria-labelledby="sheetTitle"></dialog>
-<script type="module" src="/src/main.js"></script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Forma · Workout planner</title>
+    <meta name="theme-color" content="#101016" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/icon-180.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Forma" />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="base" x2=".8" y2="1">
+          <stop stop-color="#bebccd" />
+          <stop offset="1" stop-color="#686776" />
+        </linearGradient>
+        <linearGradient id="active" x2=".8" y2="1">
+          <stop stop-color="#e0caff" />
+          <stop offset=".5" stop-color="#ae87ff" />
+          <stop offset="1" stop-color="#8852ff" />
+        </linearGradient>
+      </defs>
+    </svg>
+    <a href="#v" class="skip">Skip to workout</a>
+    <header id="header">
+      <button class="brand" data-view="today" aria-label="Forma home">
+        <svg viewBox="0 0 38 32" aria-hidden="true">
+          <path fill="#c3b3ff" d="M0 29 12 4Q13 2 15 2H22L9 29Z" />
+          <path fill="#a68bff" d="M13 29 25 4Q26 2 28 2H35L22 29Z" />
+          <path fill="#8061ed" d="M26 29 32 16H38L32 29Z" /></svg
+        >Forma
+      </button>
+      <nav id="tabs" aria-label="Planner"></nav>
+    </header>
+    <main id="v" tabindex="-1"></main>
+    <div id="toast" role="status"></div>
+    <dialog id="panel" aria-labelledby="sheetTitle"></dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
 </html>

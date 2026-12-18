@@ -1,7 +1,6 @@
 // Web app accounts (js/cloud.js). Run: node test/web.js (needs Playwright + Chromium).
 // The app signs in with Google (Firebase) and syncs to Firestore; test/support/firebase.js stands in for both.
-import {chromium} from 'playwright';
-import open from './support/app.js';
+import open, {launch} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 let fail = 0;
 const check = (ok, name, info) => {
@@ -9,7 +8,7 @@ const check = (ok, name, info) => {
   console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : '\n  ' + JSON.stringify(info)));
 };
 (async () => {
-  const b = await chromium.launch(),
+  const b = await launch(),
     p = await b.newPage({viewport: {width: 390, height: 844}});
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));

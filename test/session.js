@@ -1,11 +1,10 @@
 // Run with Playwright. The workout loop: rest timer after a logged set, undo of a logged set, undo of skipping today,
 // controls clear of overlays on small phones, one navigation per finish.
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright';
-import open from './support/app.js';
+import open, {launch} from './support/app.js';
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await launch();
   try {
     const p = await browser.newPage({viewport: {width: 390, height: 844}, hasTouch: true});
     const errors = [];

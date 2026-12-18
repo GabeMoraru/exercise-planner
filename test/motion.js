@@ -1,12 +1,11 @@
 // Run with Playwright. Every tap that redraws a view animates something, and reduced motion moves nothing
 // (screens, sheets and toasts may still fade, briefly). Sheets open, close, drag and reopen cleanly.
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright';
-import open from './support/app.js';
+import open, {launch} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 const shots = process.env.SHOTS;
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await launch();
   try {
     // both passes at once: separate pages, and the waits below are most of each pass
     await Promise.all(

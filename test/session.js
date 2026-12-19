@@ -31,10 +31,14 @@ import open, {launch} from './support/app.js';
     await tap('#toastAction');
     assert.equal(await p.evaluate(() => T.store.cfg.skip[T.today()]), undefined, 'undo brings today back');
 
-    // each exercise shows its sets as pips (one per set): on Today's rows and in the logger's header
+    // each exercise shows its sets as pips (one per set, two when it is done per side): on Today's rows and in the
+    // logger's header
     const pipsMatchCount = (selector) =>
       p.$$eval(selector, (all) =>
-        all.map((x) => x.querySelectorAll('.setPips i').length === parseInt(x.textContent.match(/(\d+) sets?/)[1])),
+        all.map((x) => {
+          const [, n, perSide] = x.textContent.match(/(\d+) sets?( per side)?/);
+          return x.querySelectorAll('.setPips i').length === n * (perSide ? 2 : 1);
+        }),
       );
     const rows = await pipsMatchCount('.row[data-ex]:not(.ssCard) .name small');
     assert(rows.length && rows.every(Boolean), 'Today rows show one pip per set');

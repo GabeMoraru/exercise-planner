@@ -71,6 +71,13 @@ const check = (ok, name, info = '') => {
       .join(' '),
   );
   check(seq === 'A1 B1 A2 B2', 'sets alternate', seq);
+  // a unilateral A takes both sides in its turn: A1 L, A1 R, B1…
+  const sided = await p.evaluate(() =>
+    T.setSeq([{sl: {sets: 4, sides: 1}}, {sl: {sets: 2}}])
+      .map((x) => 'AB'[x.e] + x.k)
+      .join(' '),
+  );
+  check(sided === 'A0 A1 B0 A2 A3 B1', 'both sides of a set stay together in a superset', sided);
   // Today groups the pair
   // Today shows the pair as one card: both names, both loads, one tap
   const card = await p.evaluate(() => {

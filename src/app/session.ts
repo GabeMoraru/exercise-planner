@@ -31,6 +31,7 @@ export function startSess(next: PlannedSession) {
       started: Date.now(),
       blk: b.id,
       micro: microNo(),
+      unilateralSetsPerSide: 1,
     };
     s = store.sess[id];
     if (b.gen && !store.cfg.frozen?.[b.id]) {

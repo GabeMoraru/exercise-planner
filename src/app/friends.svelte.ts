@@ -92,6 +92,12 @@ export async function setSharing(on: boolean): Promise<boolean> {
     return true;
   } catch {
     store.cfg.share = was;
+    // a write that timed out still goes out once there is a connection: queue its undo after it
+    if (on) social.unpublishProfile().catch(() => {});
+    else {
+      published = '';
+      keepPublished(profile);
+    }
     toast(on ? 'Couldn’t turn on sharing. Try again.' : 'Couldn’t stop sharing. Try again.');
     return false;
   }
@@ -234,9 +240,10 @@ export async function cheer(friendUid: string, session: string, label: string): 
   try {
     await social.sendCheer(friendUid, session, label, shareName());
   } catch (e) {
-    // refused because this cheer is already there (sent from another device): it counts
-    if ((e as {code?: string})?.code !== 'permission-denied') {
-      toast('Couldn’t cheer. Try again.');
+    // refused: still friends means this cheer is already there (sent from another device), and it counts
+    const refused = (e as {code?: string})?.code === 'permission-denied';
+    if (!refused || !(await social.stillFriendOf(friendUid))) {
+      toast(refused ? 'You’re no longer friends' : 'Couldn’t cheer. Try again.');
       return false;
     }
   }

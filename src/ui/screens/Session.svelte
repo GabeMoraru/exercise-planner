@@ -535,7 +535,9 @@
                 </button>
               </small>
             </div>
-            {#if resting}<button id="restSkip" onclick={skipRest}>Skip</button>{/if}
+            {#if resting}<button id="restSkip" aria-label="Skip rest: the set earns half XP" onclick={skipRest}>
+                Skip<small>½ XP</small>
+              </button>{/if}
           </div>
         {/if}
         <button class="primary" id="log" disabled={resting && !done} onclick={log}>

@@ -82,7 +82,10 @@
     <div class="welcomeMark"><Brand /></div>
     <div class="intro">
       <h1>Plan your <em>next lift.</em></h1>
-      <p>Build an upper/lower split around your equipment and training days. Track each set as you go.</p>
+      <p>
+        Build an upper/lower split around your equipment and training days. Track each set, earn XP and keep your
+        streak.
+      </p>
     </div>
     <section class="showcase" aria-label="Exercise previews">
       <button

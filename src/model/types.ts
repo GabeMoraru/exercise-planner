@@ -164,6 +164,8 @@ export interface Config {
   onboarding?: 1;
   /** by Monday: a finished week's [target, target after announced skips], frozen so later schedule changes keep its result */
   weekTargets?: Record<DateKey, [number, number]>;
+  /** the last Monday whose week has ended: its target (and every one before) is final */
+  weeksFinal?: DateKey;
   /** sharing with friends: on, and the name they see */
   share?: {on?: 1; name: string};
   /** the newest friend's cheer already shown (ms) */

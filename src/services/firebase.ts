@@ -48,7 +48,10 @@ export function createFirebaseBackend(config: FirebaseOptions, emulatorHost: str
     signInWithRedirect: () => signInWithRedirect(auth, google),
     getRedirectResult: () => getRedirectResult(auth),
     signOut: () => signOut(auth),
-    watchCollection: (path, next, fail) => onSnapshot(collection(firestore, path), next, fail),
+    // metadata changes too: when the server's copy matches the cache, only the fromCache flag changes, and the app
+    // waits for that (ui.serverData) before freezing weeks
+    watchCollection: (path, next, fail) =>
+      onSnapshot(collection(firestore, path), {includeMetadataChanges: true}, next, fail),
     setDocument: (path, value) => setDoc(doc(firestore, path), value),
     getDocument: async (path) => {
       const snapshot = await getDoc(doc(firestore, path));

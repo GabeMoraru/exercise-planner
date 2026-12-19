@@ -89,6 +89,8 @@
 {#if next}
   <p class="nextUp" style="--i:5"><span>Next</span><b>{next.name} · {next.day}</b><Icon name="week" size={18} /></p>
 {/if}
+
+<button class="primary" id="done" onclick={closeSheet}>Done</button>
 {#if offerSharing}
   <button class="row shareOffer" id="shareOffer" style="--i:6" onclick={() => openFriends()}>
     <span class="guideNum" aria-hidden="true"><Icon name="friends" size={17} /></span>
@@ -96,4 +98,3 @@
     <Icon name="right" size={17} />
   </button>
 {/if}
-<button class="primary" id="done" onclick={closeSheet}>Done</button>

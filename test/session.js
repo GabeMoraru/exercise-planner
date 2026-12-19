@@ -1,5 +1,5 @@
 // Run with Playwright. The workout loop: rest timer after a logged set gates the next one, undo of a logged set, undo of skipping today,
-// controls clear of overlays on small phones, one navigation per finish.
+// controls clear of overlays on small phones, a rest that runs out while iOS pauses or closes the app, one navigation per finish.
 import assert from 'node:assert/strict';
 import open, {launch} from './support/app.js';
 
@@ -123,16 +123,69 @@ import open, {launch} from './support/app.js';
     assert.equal(await p.locator('.setFields[inert]').count(), 0, 'set fields unlock');
     assert(await p.locator('#log').isEnabled(), 'Log set unlocks');
 
-    // finishing plays its haptic once: the Session screen's own "done: go to Today" is the same navigation
-    await p.evaluate(() => {
-      window.vibrations = [];
-      navigator.vibrate = (pattern) => window.vibrations.push(pattern);
-    });
+    // swiped away, iOS pauses the app and its timers: back in front, a rest that ran out while away is done at once
+    await p.clock.runFor(7000);
+    await logSet();
+    const paused = await seconds();
+    await p.clock.setSystemTime((await p.evaluate(() => Date.now())) + (paused + 2) * 1000);
+    await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await p.clock.runFor(50);
+    await p.waitForTimeout(100);
+    assert.equal(await p.locator('#rest.done').count(), 1, 'the rest is done on return');
+    assert.equal(await text('#toast'), 'Rest done');
+
+    // closed by iOS in the background mid-rest: the next launch reopens the workout and the rest, with its Undo
+    const relaunch = async () => {
+      await p.evaluate(() => dispatchEvent(new Event('pagehide')));
+      await open(p);
+      await p.waitForFunction(() => T.ui.view === 'sess');
+    };
+    await p.clock.runFor(7000);
+    await logSet();
+    const left = await seconds(),
+      before = await logged(),
+      openId = await p.evaluate(() => T.ui.session.id);
+    await relaunch();
+    assert.equal(await p.evaluate(() => T.ui.session.id), openId, 'the same workout reopens');
+    assert(Math.abs((await seconds()) - left) <= 2, 'the rest carries on from its deadline');
+    assert(await p.locator('#log').isDisabled(), 'Log set still waits for the rest');
+    await tap('#restUndo');
+    await p.waitForTimeout(400);
+    assert.equal(await logged(), before - 1, 'undo after relaunch removes the set');
+    assert.equal(await p.inputValue('#R'), '5', 'undo after relaunch puts the logged reps back');
+    // typed numbers come back too
+    await p.fill('#R', '7');
+    await relaunch();
+    assert.equal(await p.inputValue('#R'), '7', 'typed reps come back');
+    // and its Skip marks the set
+    await logSet();
+    await relaunch();
+    await tap('#restSkip');
+    assert.equal(
+      await p.evaluate(
+        () =>
+          Object.values(T.store.sess[T.ui.session.id].log)
+            .flat()
+            .filter((x) => x?.restSkipped).length,
+      ),
+      2,
+      'skip after relaunch marks the set (with the one skipped earlier)',
+    );
+    // left on Today, a relaunch opens on Today
+    await tap('#back');
+    await p.waitForTimeout(400);
+    await p.evaluate(() => dispatchEvent(new Event('pagehide')));
+    await open(p);
+    await p.waitForTimeout(300);
+    assert.equal(await p.evaluate(() => T.ui.view), 'today', 'no workout to reopen');
+    await tap('#start');
+    await p.waitForTimeout(400);
+
+    // finishing goes to Today: the Session screen's own "done: go to Today" is the same navigation
     await tap('#finish');
     await tap('#confirmFinish');
     await p.waitForTimeout(600);
     assert.equal(await p.evaluate(() => T.ui.view), 'today');
-    assert.deepEqual(await p.evaluate(() => window.vibrations), [[20, 50, 20, 50, 40]], 'one haptic on finish');
 
     // a tab tapped while the workout is still opening wins
     await tap('#shClose');

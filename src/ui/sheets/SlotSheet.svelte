@@ -1,5 +1,4 @@
 <script lang="ts">
-  import {buzz} from '../../lib/feedback.svelte.ts';
   import {animate} from '../../lib/motion.ts';
   import {EX} from '../../model/data.ts';
   import {pagesOf} from '../../model/select.svelte.ts';
@@ -25,7 +24,6 @@
   function pick(n: number) {
     if (n === picked) return;
     picked = n;
-    buzz(6);
     animate(
       detail,
       [

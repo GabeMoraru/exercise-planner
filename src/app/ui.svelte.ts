@@ -1,11 +1,26 @@
 /* UI state that is not saved: the open screen, the session cursor and unsaved set entries. */
-import type {DateKey} from '../model/types.ts';
+import type {DateKey, SetEntry} from '../model/types.ts';
 
 export type View = 'today' | 'week' | 'hist' | 'setup' | 'sess';
 export const TABS = {today: 'Today', week: 'Schedule', hist: 'Exercises'} as const;
 export type Tab = keyof typeof TABS;
 
-/** the rest after a logged set, shown in place of the log controls; absolute times so it survives navigation */
+/** the set a rest follows, as plain data (saved with the open workout), for the rest bar's Undo and Skip */
+export interface LoggedSet {
+  /** where it is in the session's log: s.log[slot][k], and its ts, so Skip marks only this log */
+  slot: string;
+  k: number;
+  ts: number;
+  /** what Undo puts back: the set it replaced (if any), the session's exercise picks, and the typed values */
+  previous?: SetEntry;
+  pins?: Record<number, string>;
+  refill: Record<string, string | number>;
+  /** the screen and set it was logged on, where Undo returns */
+  page: number;
+  pos: number;
+}
+/** the rest after a logged set, shown in place of the log controls; absolute times so it survives navigation,
+ * the app being swiped away and (saved with the open workout, app/resume.svelte.ts) iOS closing it */
 export interface RestState {
   session_id: string;
   /** Date.now() when rest ends; null = no rest: go straight to the next exercise (superset A to B) */
@@ -18,10 +33,7 @@ export interface RestState {
   nothing_left_to_log: boolean;
   /** what was just logged, e.g. "100 × 6 · RIR 1-2" */
   receipt: string;
-  /** takes the logged set back (the bar's Undo button) */
-  undo_last_log: () => void;
-  /** marks the logged set's rest as skipped (it earns fewer points) */
-  mark_rest_skipped: () => void;
+  logged: LoggedSet;
   /** set only when the set beat last time, e.g. "+5 lb vs last" */
   beat_last?: string;
   /** set when the set went a rep past failure: the receipt shows in red */

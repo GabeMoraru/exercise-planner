@@ -1,7 +1,7 @@
 <!-- Accepting an invite: who it is, what each of you will see, and Add. -->
 <script lang="ts">
   import {acceptInvite, sharing} from '../../app/friends.svelte.ts';
-  import {buzz, toast} from '../../lib/feedback.svelte.ts';
+  import {toast} from '../../lib/feedback.svelte.ts';
   import type {Invite} from '../../services/social.ts';
   import Icon from '../Icon.svelte';
   import {openFriends} from '../sheets/index.ts';
@@ -11,7 +11,6 @@
   async function add() {
     busy = true;
     if (await acceptInvite(code, invite)) {
-      buzz([20, 40, 30]);
       toast(`${invite.name} added`);
       openFriends();
     }

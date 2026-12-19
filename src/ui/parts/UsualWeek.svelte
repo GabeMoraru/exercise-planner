@@ -1,5 +1,4 @@
 <script lang="ts">
-  import {buzz} from '../../lib/feedback.svelte.ts';
   import {animate} from '../../lib/motion.ts';
   import {DAYS} from '../../model/data.ts';
   import {gymById, gyms, saveCfg, store} from '../../model/store.svelte.ts';
@@ -23,7 +22,6 @@
   function setMode(e: MouseEvent, d: number, mode: DayMode) {
     if ((days[d].s === 'pref') === (mode === 'pref')) return;
     days[d].s = mode;
-    buzz(6);
     changed(e.currentTarget as HTMLElement);
   }
   function setGym(e: Event, d: number) {

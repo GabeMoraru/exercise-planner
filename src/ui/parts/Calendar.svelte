@@ -4,7 +4,6 @@
   import {ui} from '../../app/ui.svelte.ts';
   import {today} from '../../lib/clock.svelte.ts';
   import {add, nice, pd} from '../../lib/dates.ts';
-  import {buzz} from '../../lib/feedback.svelte.ts';
   import {animate} from '../../lib/motion.ts';
   import {TPL} from '../../model/data.ts';
   import {toggleDay} from '../../model/schedule.svelte.ts';
@@ -102,7 +101,6 @@
     setTimeout(() => (tapped = null), 0);
     toggleDay(d, hasWorkout ? 'workout' : state === 'off' ? 'off' : 'rest');
     saveCfg();
-    buzz(8);
     (e.currentTarget as HTMLElement).focus({preventScroll: true});
   }
 </script>

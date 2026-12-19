@@ -1,7 +1,7 @@
 <script lang="ts">
   import {onMount, tick, untrack} from 'svelte';
   import {closeSheet, openSheet} from '../../app/sheet.svelte.ts';
-  import {buzz, toast} from '../../lib/feedback.svelte.ts';
+  import {toast} from '../../lib/feedback.svelte.ts';
   import {animate} from '../../lib/motion.ts';
   import {EQALL} from '../../model/data.ts';
   import {gymById, gyms, saveCfg, store} from '../../model/store.svelte.ts';
@@ -37,7 +37,6 @@
   function cycleIcon() {
     const icons: Gym['ic'][] = ['home', 'work', 'pin'];
     ic = icons[(icons.indexOf(ic) + 1) % 3];
-    buzz(6);
     animate(iconButton, [{scale: 0.7}, {scale: 1}], 220);
   }
   async function submit(e: SubmitEvent) {

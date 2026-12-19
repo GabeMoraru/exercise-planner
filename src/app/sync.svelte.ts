@@ -3,6 +3,7 @@ import {toast} from '../lib/feedback.svelte.ts';
 import {loadLocal, norm, saveCfg, saveLocal, setRemoteWriter, store} from '../model/store.svelte.ts';
 import type {Config, Session} from '../model/types.ts';
 import {cloudConnect, onWeb, type AccountDocs} from '../services/cloud.svelte.ts';
+import {restoreResume} from './resume.svelte.ts';
 import {ui} from './ui.svelte.ts';
 
 /** the signed-in account's documents, once connected */
@@ -16,9 +17,14 @@ function canon(x: unknown) {
       : v,
   );
 }
-const ready = () => (ui.booting = false);
+const ready = () => {
+  ui.booting = false;
+  if (store.cfg.gyms) restoreResume();
+};
 
 export async function startSync() {
+  // asks Safari not to clear the sign-in and the device copy when space runs low
+  navigator.storage?.persist?.().catch(() => {});
   // on the web the device copy waits for sign-in: it belongs to one account
   const web = onWeb();
   let known = web ? false : loadLocal();

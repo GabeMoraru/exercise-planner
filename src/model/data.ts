@@ -54,8 +54,8 @@ export const EQ: [string, Record<string, string>][] = [
   [
     'Lower body machines',
     {
-      legpress: 'Leg press',
-      lpPlate: '45° leg press (plates)',
+      legpress: 'Machine leg press',
+      lpPlate: 'Plate leg press',
       hack: 'Hack squat',
       legext: 'Leg extension',
       curlLying: 'Lying leg curl',
@@ -177,7 +177,7 @@ export const EX: Record<string, Exercise> = {
   legextU: {g: 'quads', n: 'Unilateral leg extension', eq: 'stack', m: 'Quads', tempo: '2000', uni: 1},
   curlS: {g: 'hams', n: 'Seated leg curl (leaned back)', eq: 'stack', m: 'Hamstrings', tempo: '3000'},
   curlL: {g: 'hams', n: 'Lying leg curl', eq: 'stack', m: 'Hamstrings', tempo: '3000'},
-  legpress: {c: 1, g: 'quads', n: 'Decline leg press', eq: 'plate', m: 'Quads, adductors', tempo: '4100'},
+  legpress: {c: 1, g: 'quads', n: 'Machine leg press (slow)', eq: 'plate', m: 'Quads, adductors', tempo: '4100'},
   adduct: {g: 'adductors', n: 'Seated adduction machine', eq: 'stack', m: 'Adductors', tempo: '4100'},
   legpressM: {c: 1, g: 'quads', n: 'Machine leg press', eq: 'plate', m: 'Quads', tempo: '3000'},
   crunchM: {g: 'abs', n: 'Machine crunch', eq: 'stack', m: 'Abs', tempo: '2000'},
@@ -238,7 +238,7 @@ export const EX: Record<string, Exercise> = {
   preacherU: {g: 'biceps', n: 'Unilateral machine preacher curl', eq: 'stack', m: 'Biceps', tempo: '3000', uni: 1},
   // fill-ins for gyms without the preferred machines
   hack: {c: 1, g: 'quads', n: 'Hack squat', eq: 'plate', m: 'Quads', tempo: '3000'},
-  plateLP: {c: 1, g: 'quads', n: '45° leg press (plate-loaded)', eq: 'plate', m: 'Quads', tempo: '3000'},
+  plateLP: {c: 1, g: 'quads', n: 'Plate leg press', eq: 'plate', m: 'Quads', tempo: '3000'},
   bbBench: {c: 1, g: 'chest', n: 'Barbell bench press', eq: 'bar', m: 'Chest', tempo: '3100'},
   inclineBB: {c: 1, g: 'chest', n: 'Incline barbell bench press', eq: 'bar', m: 'Upper chest', tempo: '3100'},
   dbBench: {c: 1, g: 'chest', n: 'Flat DB bench press', eq: 'db', m: 'Chest', tempo: '3100'},

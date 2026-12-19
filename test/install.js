@@ -64,9 +64,16 @@ async function finishOnboarding(p) {
             )
             .catch(() => assert.fail(`the dot presses scene ${scene}'s tap, or hides on the Home Screen (${width}px)`));
         const SCENE_MAX_MS = 3000;
+        // skip in steps shorter than any scene: one long jump from a late landing could pass the next scene entirely
+        const skipScene = async (scene) => {
+          for (let skipped = 0; skipped < SCENE_MAX_MS; skipped += 100) {
+            if ((await p.locator('.a2hsScreen').getAttribute('data-step')) !== String(scene)) return;
+            await p.clock.fastForward(100);
+          }
+        };
         for (let scene = 0; scene < 6; scene++) {
           await landed(scene);
-          await p.clock.fastForward(SCENE_MAX_MS);
+          await skipScene(scene);
         }
         // Pause holds the clip; Play picks up where it was
         await p.locator('#a2hsPlay').tap();

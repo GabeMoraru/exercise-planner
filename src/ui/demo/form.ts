@@ -160,7 +160,7 @@ group('legpress plateLP legpressM', 'sled', [84, 6], 'K', 'A', 'Soft knees', {
   back: 1,
   alt: [126, 32],
 });
-specs.legpressM.t = -15;
+specs.legpress.t = specs.legpressM.t = -15;
 group('hack smithSquat', 'squat', [74, 7], 'K', 'J', 'Stand tall');
 group('adduct', 'adduct', [8, 47], 'J', 'K', 'Knees in', {seat: 1, back: 1});
 group('crunchM', 'crunch', [75, 6], 'B', 'S', 'Round', {seat: 1});
@@ -179,7 +179,7 @@ function pose(key: string, u: number, swap = false): Pose {
     kneel = is('crunchC'),
     hack = is('hack'),
     sled = has('sled') || has('calf'),
-    tilt = is('legpressM') ? 0 : 45,
+    tilt = is('legpress', 'legpressM') ? 0 : 45,
     t = has('squat') ? (hack ? -30 : 27 - 24 * u) : has('crunch') ? (kneel ? 20 : 0) + 12 * u : d.t || 0,
     base = up(t),
     U = up(t + (has('crunch') ? u * 48 : 0)),
@@ -504,7 +504,7 @@ function pose(key: string, u: number, swap = false): Pose {
     p[0] = 0;
     block(at(p, a, has('calf') ? -3 : -28), at(p, a, 21), 29, 3);
     block(p, at(p, dir, 40), 6, 4, frame);
-    if (!is('legpressM')) across(at(p, dir, 14), 11, 20, frame);
+    if (!is('legpress', 'legpressM')) across(at(p, dir, 14), 11, 20, frame);
   }
   if (has('knee')) {
     const a = unit(sub(A, K)),

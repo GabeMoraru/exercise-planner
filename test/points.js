@@ -122,6 +122,33 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await p.evaluate(() => (T.store.cfg.days = T.store.cfg.days.map((d) => ({...d, s: 'pref'}))));
     assert.deepEqual(await history(), past, 'and back: nothing lost');
 
+    // turning lift days off after training this week (a holiday next week) keeps the week and its XP
+    await seed(cfg({days: days([1, 2])}), ['2027-01-11', '2027-01-12', '2027-01-18', '2027-01-19']);
+    await p.waitForTimeout(50);
+    const kept = await xp();
+    await p.evaluate(() => (T.store.cfg.days = T.store.cfg.days.map((d) => ({...d, s: 'rest'}))));
+    await p.waitForTimeout(50);
+    assert.equal((await weeks()).at(-1)[4], 'hit', 'still hit with every day off');
+    assert.equal(await xp(), kept, 'no XP taken back');
+
+    // changing the usual week mid-week: the target becomes what is still possible (Wed and Thu; Fri would be a 3rd)
+    await seed(cfg({days: days([4, 5, 0])}), ['2027-01-11']);
+    await p.waitForTimeout(50);
+    assert.equal((await weeks()).at(-1)[1], 3, 'Thu, Fri, Sun');
+    await p.evaluate(
+      () =>
+        (T.store.cfg.days = T.store.cfg.days.map((d, i) => ({...d, s: [2, 3, 4, 5].includes(i) ? 'pref' : 'rest'}))),
+    );
+    await p.waitForTimeout(50);
+    assert.equal((await weeks()).at(-1)[1], 2, 'Tue is past: Wed and Thu are left');
+
+    // workouts finished before the prescribed count was kept get it stamped once, so equipment changes leave them be
+    await seed(cfg(), ['2027-01-11']);
+    await p.evaluate(() => delete T.store.sess['s_2027-01-11_UA'].planned);
+    await p.evaluate(() => (T.store.cfg = {...T.store.cfg}));
+    await p.waitForTimeout(50);
+    assert.equal(typeof (await p.evaluate(() => T.store.sess['s_2027-01-11_UA'].planned)), 'number', 'stamped');
+
     // a workout dated ahead of this device's clock (another time zone) still leaves this week to show
     await seed(cfg(), ['2027-01-27']);
     assert.equal((await weeks()).at(-1)[0], '2027-01-18', 'this week is there');

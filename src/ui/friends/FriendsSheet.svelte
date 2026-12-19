@@ -1,6 +1,7 @@
 <!-- Friends: the share switch, your name, this week's board (you and your friends by XP this week), invites, cheers. -->
 <script lang="ts">
   import {onMount} from 'svelte';
+  import {saveCfg, store} from '../../model/store.svelte.ts';
   import {cubicOut} from 'svelte/easing';
   import {fade, slide} from 'svelte/transition';
   import {weekdayAndDayOfMonth, dateKey} from '../../lib/dates.ts';
@@ -17,6 +18,7 @@
     shareName,
     sharedProfile,
     sharing,
+    streakOf,
     weekXpOf,
   } from '../../app/friends.svelte.ts';
   import {buzz, toast} from '../../lib/feedback.svelte.ts';
@@ -32,6 +34,11 @@
   let codeBox = $state<HTMLElement>();
 
   onMount(() => {
+    // opening Friends answers the "Train with friends" card on Today
+    if (!store.cfg.share) {
+      store.cfg.share = {name: shareName()};
+      saveCfg();
+    }
     if (sharing()) {
       loadFriends();
       checkCheers().then(markCheersSeen);
@@ -61,7 +68,9 @@
     busy = false;
     if (!made) return;
     code = made;
-    requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      // on a small phone the code lands below the fold: bring it into view
+      codeBox?.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth'});
       animate(
         codeBox,
         [
@@ -72,8 +81,8 @@
           duration: 420,
           easing: EASE.spring,
         },
-      ),
-    );
+      );
+    });
   }
   async function add(event: SubmitEvent) {
     event.preventDefault();
@@ -125,7 +134,7 @@
             <small>
               {entry.profile
                 ? `Level ${entry.profile.level}` +
-                  (entry.profile.streak ? ` · ${entry.profile.streak}-week streak` : '')
+                  (streakOf(entry.profile) ? ` · ${streakOf(entry.profile)}-week streak` : '')
                 : 'Not sharing right now'}
             </small>
           </span>
@@ -143,7 +152,13 @@
       {/each}
     </ol>
     {#if !friends.list.length}
-      <p class="note">{friends.loading ? 'Loading friends…' : 'No friends yet. Invite one with a code.'}</p>
+      {#if friends.failed && !friends.loading}
+        <p class="note loadFailed">
+          Couldn’t load friends.<button class="text" id="retryFriends" onclick={() => loadFriends()}>Try again</button>
+        </p>
+      {:else}
+        <p class="note">{friends.loading ? 'Loading friends…' : 'No friends yet. Invite one with a code.'}</p>
+      {/if}
     {/if}
 
     <button class="primary" id="invite" disabled={busy} onclick={invite}><Icon name="plus" />Invite a friend</button>

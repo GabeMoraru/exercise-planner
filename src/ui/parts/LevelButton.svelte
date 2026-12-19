@@ -3,6 +3,8 @@
 <script lang="ts">
   import {untrack} from 'svelte';
   import {sheet} from '../../app/sheet.svelte.ts';
+  import {ui} from '../../app/ui.svelte.ts';
+  import {reducedMotion} from '../../lib/motion.ts';
   import {animate, EASE} from '../../lib/motion.ts';
   import {points} from '../../model/points.svelte.ts';
   import {pulse} from '../motion.ts';
@@ -14,16 +16,31 @@
   let gained = $state(false);
   let button: HTMLButtonElement;
   let fill: SVGCircleElement;
+  // the number on the ring: on a new level it changes as the fill wraps round, not before
+  let shownLevel = $state(0);
+  let wrapTimer: ReturnType<typeof setTimeout> | undefined;
+  let baseline = false;
   $effect(() => {
     const {xp, level, from, to} = progress,
-      was = untrack(() => shown);
-    if (sheet.open && was) return;
-    const grew = !!was && xp > was.xp,
+      was = untrack(() => shown),
       filled = (xp - from) / (to - from);
+    // while the account's data loads, and the first time it is in, XP arriving is not XP gained
+    const loading = ui.booting || !baseline;
+    if (!ui.booting) baseline = true;
+    if (loading || !was) {
+      shown = {xp, level, filled};
+      shownLevel = level;
+      return;
+    }
+    if (sheet.open) return;
+    const grew = xp > was.xp;
     shown = {xp, level, filled};
-    if (!grew || !was) return;
+    clearTimeout(wrapTimer);
+    if (!grew || level <= was.level || reducedMotion.matches) shownLevel = level;
+    if (!grew) return;
     // a new level fills the ring all the way round, then starts the next one (never drains backwards)
-    if (level > was.level)
+    if (level > was.level) {
+      wrapTimer = setTimeout(() => (shownLevel = level), 540);
       animate(
         fill,
         [
@@ -34,6 +51,7 @@
         ],
         {duration: 1200, easing: 'ease-in-out'},
       );
+    }
     gained = false;
     requestAnimationFrame(() => (gained = true));
     animate(button, [{transform: 'scale(1)'}, {transform: 'scale(1.14)'}, {transform: 'none'}], {
@@ -62,8 +80,9 @@
       r="19"
       pathLength="1"
       style:stroke-dashoffset={1 - (shown?.filled ?? 0)}
+      style:opacity={shown?.filled ? 1 : 0}
     />
   </svg>
-  <b use:pulse={shown?.level}><small>Lv</small>{shown?.level ?? progress.level}</b>
+  <b use:pulse={shownLevel}><small>Lv</small>{shownLevel || progress.level}</b>
   {#if unseenCheers()}<i class="ringDot" aria-hidden="true"></i>{/if}
 </button>

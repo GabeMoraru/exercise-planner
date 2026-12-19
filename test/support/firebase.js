@@ -156,10 +156,10 @@ export default function fakeFirebase(seed = {}) {
         isFriend(cheer[1]) &&
         keysOnly(v, ['from', 'name', 'session', 'label', 'at']) &&
         shortText(v.name, 40) &&
-        shortText(v.session, 80) &&
+        /^s_\d{4}-\d{2}-\d{2}_(UA|LA|UB|LB)$/.test(v.session) &&
         shortText(v.label, 40) &&
         isInt(v.at) &&
-        v.at <= Date.now() + 60000
+        v.at <= Date.now() + 864e5
       );
     return false;
   }

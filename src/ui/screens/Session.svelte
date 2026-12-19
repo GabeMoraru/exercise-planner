@@ -23,7 +23,7 @@
     verdict,
     warmupSets,
   } from '../../model/select.svelte.ts';
-  import {gymName, loggedSets, saveSess, store, totalLogged} from '../../model/store.svelte.ts';
+  import {loggedSets, saveSess, store, totalLogged} from '../../model/store.svelte.ts';
   import type {Session, SetEntry, SlotView} from '../../model/types.ts';
   import {DEMO} from '../demo/form.ts';
   import Muscle from '../demo/Muscle.svelte';
@@ -442,14 +442,12 @@
         <div>
           <h1>{e.n}</h1>
           <div class="meta">
-            {[e.m, gymName(s.gym), timeLabel(sl.rest) + ' rest', warmupLabel(warmupSets(s, i))]
-              .filter(Boolean)
-              .join(' · ')}
+            {[e.m, timeLabel(sl.rest) + ' rest', warmupLabel(warmupSets(s, i))].filter(Boolean).join(' · ')}
           </div>
         </div>
       </div>
     {/if}
-    {#if e.uni && !sl.sides}<p class="note">Train both sides, 60 s rest between. Log the weaker side.</p>{/if}
+    {#if e.uni && !sl.sides}<p class="note">Train both sides, resting between each. Log the weaker side.</p>{/if}
     <div class="surface logger">
       {#if seq.length > 1}
         <div class={['pair setTabs', pair && 'ss']} use:pill>

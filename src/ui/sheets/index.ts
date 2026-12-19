@@ -1,5 +1,5 @@
 /* Opening each sheet. Components call these instead of importing each other's sheets. */
-import {openSheet, type SheetArrival} from '../../app/sheet.svelte.ts';
+import {closeSheet, openSheet, type SheetArrival} from '../../app/sheet.svelte.ts';
 import {timeLabel} from '../../lib/dates.ts';
 import {EX} from '../../model/data.ts';
 import {DEMO} from '../demo/form.ts';
@@ -10,9 +10,9 @@ import SlotSheet from './SlotSheet.svelte';
 import {slotAt} from '../../model/plan.svelte.ts';
 import {exAt, pagesOf} from '../../model/select.svelte.ts';
 
-/** a station's machine settings and weight step; `back` returns to the sheet it came from */
+/** a station's machine settings and weight step; Back returns to the sheet it came from (`back`), else closes */
 export function openMachineSetup(station: string, back?: () => void) {
-  openSheet(EX[station.split('@')[0]].n, MachineSetupSheet, {station, back}, {onClose: back});
+  openSheet(EX[station.split('@')[0]].n, MachineSetupSheet, {station, back}, {onClose: back ?? closeSheet});
 }
 /** an exercise's form demo and cues */
 export function demoSheet(ex: string, back?: () => void) {

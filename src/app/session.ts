@@ -11,7 +11,7 @@ import type {PlannedSession, Session} from '../model/types.ts';
 import CompleteSheet from '../ui/sheets/CompleteSheet.svelte';
 import {goTo} from './navigation.ts';
 import {openSheet} from './sheet.svelte.ts';
-import {ui, type LoggedSet, type RestState} from './ui.svelte.ts';
+import {ui, type RestState} from './ui.svelte.ts';
 
 /** Opens the logger for the next workout, creating today's session (and freezing its block) on first start. */
 export function startSess(next: PlannedSession) {
@@ -90,24 +90,6 @@ export function skipRest() {
     saveSess(found.s.id);
   }
   endRest();
-}
-/** The rest bar's Undo: takes the logged set back and puts its numbers in the fields again.
- * Returns the screen and set it was logged on, for the logger to go back to. */
-export function undoLog(): LoggedSet | null {
-  const r = ui.rest,
-    found = r && loggedEntry(r);
-  if (!r || !found) return null;
-  const {s} = found,
-    l = r.logged,
-    sets = s.log[l.slot];
-  if (l.previous) sets[l.k] = l.previous;
-  else delete sets[l.k];
-  if (!sets.some(Boolean)) delete s.log[l.slot];
-  s.ex = l.pins;
-  saveSess(s.id);
-  Object.assign(ui.draft, l.refill);
-  endRest();
-  return l;
 }
 export function endRest() {
   clearTimeout(restFinishTimer);

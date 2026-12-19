@@ -3,7 +3,7 @@
   import type {Action} from 'svelte/action';
   import {slide} from 'svelte/transition';
   import {goTo} from '../../app/navigation.ts';
-  import {finish, skipRest, startRest, undoLog} from '../../app/session.ts';
+  import {finish, skipRest, startRest} from '../../app/session.ts';
   import {openSheet} from '../../app/sheet.svelte.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {timeLabel} from '../../lib/dates.ts';
@@ -255,7 +255,6 @@
       restSeconds: Math.max(...pg.map((x) => x.sl.rest)),
       sides: !!sl.sides,
       sideRestSeconds: sl.rest,
-      loggedOnPage: pageLogged(pg),
     };
     const load = Number(field('L').value.replace(',', '.')),
       reps = Number(field('R').value),
@@ -278,7 +277,6 @@
     }
     const slotKey = s.tpl + ':' + at.i,
       previousEntry = s.log[slotKey]?.[at.k],
-      previousPins = s.ex,
       // updating a set keeps the mark of a rest skipped after it
       entry: SetEntry = {load, reps, rir, ts: Date.now(), ...(previousEntry?.restSkipped && {restSkipped: 1 as const})};
     // compared before saving: once today's set is in, the station's history no longer includes the seeded entries
@@ -292,9 +290,16 @@
     const completed = at.page,
       remaining = pages.findIndex(pageLeft),
       moving_on = !at.done && remaining >= 0;
+    const receipt = `${load} × ${reps} · RIR ${rirLabel(rir)}`,
+      past_failure = rir === PAST_FAILURE;
     let rest_seconds: number | null = null,
-      headline = at.done ? 'Set updated' : 'All sets logged';
-    if (moving_on) {
+      headline = 'All sets logged';
+    if (at.done) {
+      // an update leaves a running rest alone; if the rest follows this very set, its bar shows the new numbers
+      const r = ui.rest;
+      if (r?.session_id === s.id && r.logged.slot === slotKey && r.logged.k === at.k)
+        Object.assign(r, {receipt, beat_last, past_failure, logged: {...r.logged, ts: entry.ts}});
+    } else if (moving_on) {
       // next set on this screen (wrapping, so a skipped set isn't lost), else the next screen with sets left
       const here = [...at.seq.slice(at.pos + 1), ...at.seq.slice(0, at.pos)].find((x) => !isLogged(x)),
         following = pages.findIndex((q, n) => n > at.page && pageLeft(q));
@@ -305,47 +310,50 @@
       rest_seconds = straightToPartner ? null : here?.e === at.ei && at.sides ? at.sideRestSeconds : at.restSeconds;
       headline = straightToPartner ? 'Go: ' + at.partnerName : 'Next set';
     }
-    // the bar under Log set shows what was logged and holds Undo (a toast there would cover the controls)
-    startRest({
-      session_id: s.id,
-      seconds: rest_seconds,
-      headline,
-      nothing_left_to_log: !moving_on,
-      receipt: `${load} × ${reps} · RIR ${rirLabel(rir)}`,
-      beat_last,
-      past_failure: rir === PAST_FAILURE,
-      logged: {
-        slot: slotKey,
-        k: at.k,
-        ts: entry.ts as number,
-        previous: previousEntry ?? undefined,
-        pins: previousPins,
-        // Undo brings the numbers back to the fields, ready to fix and log again
-        refill: {[at.id + 'L']: String(load), [at.id + 'R']: String(reps), [at.id + 'I']: rir},
-        page: at.page,
-        pos: at.pos,
-      },
-    });
-    toast(rir === PAST_FAILURE ? 'Past failure: stop a rep sooner' : moving_on ? at.name + ' logged' : headline);
+    // the bar under Log set shows what was logged (a toast there would cover the controls)
+    if (!at.done)
+      startRest({
+        session_id: s.id,
+        seconds: rest_seconds,
+        headline,
+        nothing_left_to_log: !moving_on,
+        receipt,
+        beat_last,
+        past_failure,
+        logged: {slot: slotKey, k: at.k, ts: entry.ts as number},
+      });
+    toast(
+      past_failure
+        ? 'Past failure: stop a rep sooner'
+        : at.done
+          ? at.name + ' updated'
+          : moving_on
+            ? at.name + ' logged'
+            : headline,
+    );
     tick().then(() => {
-      if (!at.done) {
-        // the page's bar grows from what was logged before to what is logged now
+      // the set's check draws itself (again, for an update)
+      const drawCheck = () =>
         animate(
-          document.querySelectorAll('.track i span')[completed],
-          [{transform: `scaleX(${at.loggedOnPage / (at.loggedOnPage + 1)})`}, {transform: 'none'}],
-          420,
+          document.querySelector(`.setTabs [data-set="${at.pos}"] path`),
+          [
+            {strokeDasharray: 24, strokeDashoffset: 24},
+            {strokeDasharray: 24, strokeDashoffset: 0},
+          ],
+          280,
         );
+      if (at.done) {
+        // an update: the numbers just saved grow and settle back, and the set's tab with them
+        const pop = [{transform: 'none'}, {transform: 'scale(1.06)', offset: 0.4}, {transform: 'none'}];
+        animate(document.querySelector('#entry .steps'), pop, {duration: 420, easing: EASE.spring});
+        animate(document.querySelector(`.setTabs [data-set="${at.pos}"]`), pop, {duration: 420, easing: EASE.spring});
+        drawCheck();
+      } else {
+        // a screen whose sets are all in: its pill fills with mint from the left
+        const pill = document.querySelector(`.track i.ok[data-page="${completed}"] span`);
+        animate(pill, [{transform: 'scaleX(0)'}, {transform: 'none'}], 420);
         animate(document.getElementById('list'), [{transform: 'scale(1.15)'}, {transform: 'none'}]);
-        // the logged set's check draws itself
-        if (pageIndex === at.page)
-          animate(
-            document.querySelector(`.setTabs [data-set="${at.pos}"] path`),
-            [
-              {strokeDasharray: 24, strokeDashoffset: 24},
-              {strokeDasharray: 24, strokeDashoffset: 0},
-            ],
-            280,
-          );
+        if (pageIndex === at.page) drawCheck();
       }
       animate(document.getElementById('log'), [
         {transform: 'scale(.95)'},
@@ -387,9 +395,8 @@
     {#each pages as q, n (n)}
       {@const a = pageLogged(q)}
       {@const z = q.reduce((t, x) => t + x.sl.sets, 0)}
-      <i data-page={n} class={[n === pageIndex && 'on', a >= z && 'ok']}>
-        <span style="width:{(100 * a) / z}%"></span>
-      </i>
+      <!-- a screen's pill: mint once its sets are all in; the open one glows -->
+      <i data-page={n} class={[n === pageIndex && 'on', a >= z && 'ok']}><span></span></i>
     {/each}
   </div>
   <article
@@ -527,7 +534,7 @@
               class={['restBar', rest.finished && 'done', !rest.ends_at && 'go', rest.beat_last && 'beat']}
               transition:restIn
               onintroend={() =>
-                // once grown, the bar and its Undo may sit below the fold on a small phone (logging scrolls to the top)
+                // once grown, the bar and its Skip may sit below the fold on a small phone (logging scrolls to the top)
                 document
                   .getElementById('log')
                   ?.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth'})}
@@ -557,15 +564,7 @@
                   {rest.ends_at ? timeLabel(Math.ceil(left / 1000)) : rest.headline}
                 </b>
                 <small class={[rest.past_failure && 'over']}>
-                  {rest.receipt}{#if rest.beat_last}<span class="beatChip">{rest.beat_last}</span>{/if}<button
-                    id="restUndo"
-                    onclick={() => {
-                      const at = undoLog();
-                      if (at) move(at.page, at.pos);
-                    }}
-                  >
-                    Undo
-                  </button>
+                  {rest.receipt}{#if rest.beat_last}<span class="beatChip">{rest.beat_last}</span>{/if}
                 </small>
               </div>
               {#if resting}<button id="restSkip" aria-label="Skip rest: the set earns half XP" onclick={skipRest}>

@@ -8,6 +8,7 @@ import {friends, lookUpInvite} from '../../app/friends.svelte.ts';
 import {toast} from '../../lib/feedback.svelte.ts';
 import type {Invite} from '../../services/social.ts';
 import DemoSheet from './DemoSheet.svelte';
+import InstallSheet from './InstallSheet.svelte';
 import MachineSetupSheet from './MachineSetupSheet.svelte';
 import SlotSheet from './SlotSheet.svelte';
 import {slotAt} from '../../model/plan.svelte.ts';
@@ -32,6 +33,13 @@ export function openSlotSheet(session: Session, index: number, pick = 0, arrival
     {session, index: pair ? page[pick].i : index, note: pair ? '' : timeLabel(slotAt(session, index).rest)},
     {arrival},
   );
+}
+/** In Safari on an iPhone or iPad (not opened from the Home Screen): how to add Forma to the Home Screen */
+export function offerHomeScreen() {
+  const agent = navigator.userAgent,
+    iOS = /iP(hone|ad|od)/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
+  if (!iOS || (navigator as Navigator & {standalone?: boolean}).standalone) return;
+  openSheet('Add to Home Screen', InstallSheet, {});
 }
 /** the Guide's contents; its code loads on first open */
 export async function openGuide(arrival: SheetArrival = 'forward') {

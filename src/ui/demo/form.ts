@@ -1002,7 +1002,7 @@ function phasesOf(key: string): [Phase, number, string][] {
   const {period, lift, hold, lower, tempo} = cadence(key),
     [e, p, c, q] = tempo;
   return [
-    ['lift', lift, c ? `Lift ${c}s` : 'Lift fast'],
+    ['lift', lift, c ? `Lift ${c}s` : 'Controlled Lift'],
     ['hold', hold, q ? `Squeeze ${q}s` : ''],
     ['lower', lower, `Lower ${e}s`],
     ['pause', period - lift - hold - lower, p ? `Stretch ${p}s` : ''],

@@ -111,21 +111,16 @@ const allWeeks = $derived.by(() => {
     first = done[0]?.date ?? today(),
     now = monday(today()),
     trained = new Set(done.map((s) => s.date)),
-    days = daysIn(done),
-    final = store.cfg.weeksFinal ?? '';
+    days = daysIn(done);
   const out: Week[] = [];
   let streak = 0;
   // from the first workout's week (this week at the latest: a workout dated ahead of this device's clock waits)
   for (let m = monday(first < today() ? first : today()); m <= now; m = add(m, 7)) {
-    // a finished week keeps the target it ended with: today's settings never rewrite history. Until then it is the
-    // lower of what it was when first seen and what it is now: adding training never raises it (a reached target
-    // stays reached), while a late fact (a synced workout that starts a deload) can still lower it
+    // a week's target is set when first seen and held: a finished week keeps it for good (today's settings never
+    // rewrite history), and an open one changes only when its plan changes mid-week (settleWeeks), never upwards
     const frozen = store.cfg.weekTargets?.[m],
-      ended = !!frozen && m <= final,
-      target = ended ? frozen[0] : Math.min(frozen?.[0] ?? WEEK_TARGET, capacity(m, first, trained, 0)),
-      excused = ended
-        ? frozen[1]
-        : Math.min(target, frozen?.[1] ?? WEEK_TARGET, capacity(m, first, trained, SKIPS_EXCUSED)),
+      target = frozen ? frozen[0] : capacity(m, first, trained, 0),
+      excused = frozen ? frozen[1] : Math.min(target, capacity(m, first, trained, SKIPS_EXCUSED)),
       count = days.get(m)?.size ?? 0,
       multiplier = multiplierFor(streak);
     const result: WeekResult =
@@ -154,8 +149,15 @@ export function weekSummary(w: Week): string {
   if (w.result === 'missed') return 'Last week came up short. Streak reset.';
   return 'Rest week done';
 }
-/** what the planning settings are (usual week, forced days): when they change mid-week, the open week is re-judged */
-export const planSettings = () => JSON.stringify([store.cfg.days?.map((d) => d.s), Object.keys(store.cfg.on).sort()]);
+/** what this week's plan rests on (usual week, forced days, deload days): when it changes, the open week is re-judged */
+export const planSettings = () => {
+  const m = monday(today());
+  return JSON.stringify([
+    store.cfg.days?.map((d) => d.s),
+    Object.keys(store.cfg.on).sort(),
+    [0, 1, 2, 3, 4, 5, 6].filter((i) => deadDays.has(add(m, i))),
+  ]);
+};
 /** Freezes each week's target as first seen (this week's too), and a week's final target once it ends; call only once
     the account's data is in. `replanned`: the planning settings changed since the last call, so the open week's target
     becomes what is still possible: the days trained plus what the new settings leave from today (never higher).
@@ -166,12 +168,7 @@ export function settleWeeks(replanned = false): Week[] | null {
     final = store.cfg.weeksFinal,
     all = weeks(),
     seen = all.filter((w) => !store.cfg.weekTargets?.[w.monday]),
-    ended = all.filter((w) => w.monday < now && w.monday > (final ?? '')),
-    // an open week's target only ever comes down: once lower, putting the days back can't take a hit away
-    lowered = all.filter((w) => {
-      const frozen = store.cfg.weekTargets?.[w.monday];
-      return !!frozen && w.monday > (final ?? '') && (w.target < frozen[0] || w.excused < frozen[1]);
-    });
+    ended = all.filter((w) => w.monday < now && w.monday > (final ?? ''));
   const open = all.at(-1),
     frozenNow = open && store.cfg.weekTargets?.[open.monday];
   let possible: [number, number] | null = null;
@@ -183,9 +180,9 @@ export function settleWeeks(replanned = false): Week[] | null {
       excused = Math.min(target, frozenNow[1], capacity(now, first, trained, SKIPS_EXCUSED, today()));
     if (target < frozenNow[0] || excused < frozenNow[1]) possible = [target, excused];
   }
-  if (!seen.length && !ended.length && !lowered.length && !possible) return null;
+  if (!seen.length && !ended.length && !possible) return null;
   store.cfg.weekTargets ??= {};
-  for (const w of [...seen, ...ended, ...lowered]) store.cfg.weekTargets[w.monday] = [w.target, w.excused];
+  for (const w of [...seen, ...ended]) store.cfg.weekTargets[w.monday] = [w.target, w.excused];
   if (possible && open) store.cfg.weekTargets[open.monday] = possible;
   if (ended.length) store.cfg.weeksFinal = ended[ended.length - 1].monday;
   return final ? ended : [];

@@ -31,7 +31,16 @@ import open, {launch} from './support/app.js';
     await tap('#toastAction');
     assert.equal(await p.evaluate(() => T.store.cfg.skip[T.today()]), undefined, 'undo brings today back');
 
+    // each exercise shows its sets as pips (one per set): on Today's rows and in the logger's header
+    const pipsMatchCount = (selector) =>
+      p.$$eval(selector, (all) =>
+        all.map((x) => x.querySelectorAll('.setPips i').length === parseInt(x.textContent.match(/(\d+) sets?/)[1])),
+      );
+    const rows = await pipsMatchCount('.row[data-ex]:not(.ssCard) .name small');
+    assert(rows.length && rows.every(Boolean), 'Today rows show one pip per set');
     await tap('#start');
+    await p.locator('#exHead .meta').waitFor();
+    assert.deepEqual(await pipsMatchCount('#exHead .meta'), [true], 'the logger header shows one pip per set');
     const logSet = async () => {
       await p.fill('#L', '20');
       await p.fill('#R', '5');

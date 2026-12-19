@@ -31,6 +31,7 @@
   import Icon from '../Icon.svelte';
   import {pill, pulse} from '../motion.ts';
   import HistBox from '../parts/HistBox.svelte';
+  import SetPips from '../parts/SetPips.svelte';
   import SetupRow from '../parts/SetupRow.svelte';
   import SsFlow from '../parts/SsFlow.svelte';
   import SsPicker from '../parts/SsPicker.svelte';
@@ -458,7 +459,9 @@
         <div>
           <h1>{e.n}</h1>
           <div class="meta">
-            {[e.m, timeLabel(sl.rest) + ' rest', warmupLabel(warmupSets(s, i))].filter(Boolean).join(' · ')}
+            <span class="nw">
+              <SetPips total={sl.sets} logged={loggedSets(s, i)} />{sl.sets + (sl.sets === 1 ? ' set' : ' sets')}
+            </span>{['', e.m, timeLabel(sl.rest) + ' rest', warmupLabel(warmupSets(s, i))].filter(Boolean).join(' · ')}
           </div>
         </div>
       </div>

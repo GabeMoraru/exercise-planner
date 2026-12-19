@@ -7,6 +7,7 @@
   import {openSheet} from '../../app/sheet.svelte.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {timeLabel} from '../../lib/dates.ts';
+  import {fmtL} from '../../lib/format.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
   import {animate, EASE, reducedMotion} from '../../lib/motion.ts';
   import {EX, PAST_FAILURE, RIRS, rirLabel} from '../../model/data.ts';
@@ -212,16 +213,9 @@
     );
   }}
   {@const field = (t: 'L' | 'R') => document.getElementById(t) as HTMLInputElement}
-  {@const step = (t: 'L' | 'R', sign: number) => {
-    const inp = field(t),
-      inc = t === 'L' ? stepOf(key) : 1;
-    const val = Number(inp.value.replace(',', '.')) || 0;
-    // an empty weight starts from the prescription, else a light first guess (4 steps), not from 0
-    const nextValue =
-      t === 'L' && !inp.value.trim()
-        ? (p.load ?? inc * 4)
-        : Math.max(t === 'L' ? 0 : 1, Math.round((val + inc * sign) * 10) / 10);
-    ui.draft[id + t] = inp.value = String(nextValue);
+  {@const setField = (t: 'L' | 'R', value: number, sign: number) => {
+    const inp = field(t);
+    ui.draft[id + t] = inp.value = String(value);
     // the number rolls: up on +, down on −
     animate(
       inp,
@@ -231,6 +225,17 @@
       ],
       180,
     );
+  }}
+  {@const step = (t: 'L' | 'R', sign: number) => {
+    const inp = field(t),
+      inc = t === 'L' ? stepOf(key) : 1;
+    const val = Number(inp.value.replace(',', '.')) || 0;
+    // an empty weight starts from the prescription, else a light first guess (4 steps), not from 0
+    const nextValue =
+      t === 'L' && !inp.value.trim()
+        ? (p.load ?? inc * 4)
+        : Math.max(t === 'L' ? 0 : 1, Math.round((val + inc * sign) * 10) / 10);
+    setField(t, nextValue, sign);
   }}
   {@const log = () => {
     // {@const} values are live: take the set being logged before the log changes them
@@ -491,13 +496,8 @@
         <div id="entry">
           <div class={['setFields', resting && !done && 'gated']} inert={resting && !done}>
             <div class="steps">
-              {@render stepper('L', 'Weight (lb)', L)}{@render stepper('R', 'Reps', R)}
+              {@render stepper('L', 'Weight (lb)', L, p.load)}{@render stepper('R', 'Reps', R, p.reps)}
             </div>
-            {#if !p.feeler && p.why}
-              <p class="coach">
-                <span>{p.why}</span>
-              </p>
-            {/if}
             <div class="fieldRow">
               <span class="fieldLabel" id="rirLabel">Reps in reserve</span>
               <span class="rirTarget">Target {rirLabel(p.rir)}</span>
@@ -617,8 +617,12 @@
     </div>
   </article>
 
-  {#snippet stepper(t: 'L' | 'R', label: string, value: string | number)}
-    <div class="step">
+  {#snippet stepper(t: 'L' | 'R', label: string, value: string | number, target: number | null | undefined)}
+    {@const shown = String(value).trim()}
+    <!-- the prescription fills the box and wears the mint target ring; moved off it with - + or typing, the label
+         gives way to the target, which puts it back on tap -->
+    {@const offTarget = target != null && (!shown || Number(shown.replace(',', '.')) !== target)}
+    <div class={['step', target != null && !offTarget && 'onTarget', offTarget && 'offTarget']}>
       <button data-t={t} data-add="-1" aria-label="Decrease {label}" use:holdToRepeat={() => step(t, -1)}>
         <Icon name="minus" />
       </button>
@@ -640,6 +644,18 @@
       <button data-t={t} data-add="1" aria-label="Increase {label}" use:holdToRepeat={() => step(t, 1)}>
         <Icon name="plus" />
       </button>
+      {#if target != null}
+        <button
+          class="toTarget"
+          data-target={t}
+          tabindex={offTarget ? 0 : -1}
+          aria-hidden={!offTarget}
+          aria-label="Back to target {target}{t === 'L' ? ' lb' : ' reps'}"
+          onclick={() => setField(t, target, target > (Number(shown.replace(',', '.')) || 0) ? 1 : -1)}
+        >
+          Target {fmtL(target)}{t === 'L' ? ' lb' : ''}
+        </button>
+      {/if}
     </div>
   {/snippet}
 {/snippet}

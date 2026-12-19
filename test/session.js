@@ -45,6 +45,17 @@ import open, {launch} from './support/app.js';
     await tap('#start');
     await p.locator('#exHead .meta').waitFor();
     assert.deepEqual(await pipsMatchCount('#exHead .meta'), [true], 'the logger header shows one pip per set');
+    // the prescription fills the box and wears the target ring (a new exercise has no weight yet, only reps);
+    // - or + moves off it and the label shows the target, which puts it back on tap
+    const target = await p.inputValue('#R');
+    assert.equal(await p.locator('.step.onTarget #R').count(), 1, 'reps start on target');
+    await tap('[data-t=R][data-add="1"]');
+    assert.notEqual(await p.inputValue('#R'), target, '+ moves the reps');
+    assert.equal(await text('[data-target=R]'), `Target ${target}`, 'the target shows once off it');
+    assert.equal(await p.locator('.step.offTarget #R').count(), 1);
+    await tap('[data-target=R]');
+    assert.equal(await p.inputValue('#R'), target, 'tapping the target puts it back');
+    assert.equal(await p.locator('.step.onTarget #R').count(), 1);
     const logSet = async () => {
       await p.fill('#L', '20');
       await p.fill('#R', '5');

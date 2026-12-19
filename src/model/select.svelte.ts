@@ -205,7 +205,11 @@ export function prescribe(sess: AnySession, slotIdx: number, setIdx: number): Pr
   const last = prevEntry(key, setIdx, id);
   if (prior) {
     const S0 = strength(prior.load, prior.reps, prior.rir) * 0.97;
-    return {...choose(S0, t, lo, hi, step, prior.load, mx), why: ''};
+    // later sets follow today's: the one before (on this side, for a set done per side)
+    return {
+      ...choose(S0, t, lo, hi, step, prior.load, mx),
+      why: (slot.sides ? 'This side, last set ' : 'Last set ') + logLabel(prior),
+    };
   }
   const bk = blockOf(sess),
     ph: Phase = bk.gen ? phase(bk, sess.micro || 1) : {};

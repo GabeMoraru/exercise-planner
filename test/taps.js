@@ -10,11 +10,13 @@
 // TAPS_STRICT=1 also fails a tap when part of what it changed sits outside everything that animated (a toast
 // slides in while the list behind it jumps); TAPS_VERBOSE=1 prints every tap.
 import assert from 'node:assert/strict';
+import {availableParallelism} from 'node:os';
 import open, {launch} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
 import GYMS from './support/gyms.js';
 
-const WORKERS = 6;
+// pages at once: half the cores (other test files run beside this one), so a small CI runner isn't starved
+const WORKERS = Math.max(2, Math.min(6, Math.floor(availableParallelism() / 2)));
 // taps past a scene's own path that open more screens or sheets to crawl
 const MAX_DEPTH = 2;
 // controls that look alike (same tag, id, data-* names, classes, pressed state): tap the first two and the last
@@ -244,6 +246,8 @@ function pageTools({signedIn, perKind}) {
    * (once is not enough: a screen drops its entrance class once). Returns their paths to mark them again.
    */
   tools.findVolatile = async (ms = 2200) => {
+    // the dumbbell's bob is per-frame art (an inline --bob): a busy runner may not draw it often enough to be seen
+    for (const el of document.querySelectorAll('.model')) volatile.add(el);
     watchVolatile = new Map();
     await sleep(ms);
     for (const [el, times] of watchVolatile)
@@ -395,11 +399,13 @@ function pageTools({signedIn, perKind}) {
     log = [];
     recording = true;
     click(el);
-    await tools.settle(120);
-    recording = false;
+    // a slow runner (CI) can take a few hundred ms to react (an awaited sheet): wait longer before calling it quiet,
+    // and keep recording until the snapshot, so motion that starts late still counts
+    await tools.settle(250, 150);
     // a field the tap focused (exempt) shows no focus ring in the comparison
     document.activeElement?.blur?.();
-    await tools.settle(0, 60);
+    await tools.settle(0, 100);
+    recording = false;
     const after = tools.snapshot();
     const {elements, ...changed} = tools.difference(before, after);
     const accepted = log

@@ -100,7 +100,7 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Rules',
         points: [
-          'At most 4 workouts in a calendar week.',
+          'One workout a day, at most 4 in a calendar week.',
           'Never 3 days in a row: by the third day, fatigue left from the first two costs you reps.',
           'Missed a workout? It moves to your next free day. Nothing is skipped.',
         ],
@@ -369,7 +369,6 @@ export const GUIDE: GuideSection[] = [
         heading: 'Weekly target',
         points: [
           `${WEEK_TARGET} training days a week, or fewer when your lift days and the 2-in-a-row limit leave fewer.`,
-          'Two workouts on one day count as one day.',
           'Off weeks have no target.',
         ],
       },

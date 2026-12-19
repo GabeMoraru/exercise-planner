@@ -268,6 +268,14 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await tap('#done');
     await fresh.waitForTimeout(400);
 
+    // one workout a day: Today says so, and starting another anyway is refused
+    assert(await fresh.locator('#start').isDisabled(), 'no second workout today');
+    assert.match(await fresh.locator('#start').innerText(), /Done for today/);
+    const sessionsBefore = await fresh.evaluate(() => Object.keys(T.store.sess).length);
+    await fresh.evaluate(() => T.startSess(T.plan(1)[0]));
+    assert.equal(await fresh.evaluate(() => Object.keys(T.store.sess).length), sessionsBefore, 'nothing started');
+    assert.match(await fresh.locator('#toast').innerText(), /One workout a day/);
+
     // the header's ring opens Progress: this week, badges, and the Guide's points section with Back to Progress
     await tap('#levelBtn');
     await fresh.waitForSelector('dialog[open] .lvlHero');

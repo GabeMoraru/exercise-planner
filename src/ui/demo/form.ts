@@ -151,8 +151,8 @@ specs.cableCurl.grip = 'sup';
 specs.elbowDB.stop = 'Full curl';
 group('wrist', 'wrist', [49, 27], 'W', 'G', 'Curl', {seat: 1, t: 32, alt: [105, 12], grip: 'sup'});
 group('legext legextU curlS', 'knee', [72, 9], 'K', 'A', 'Straight', {seat: 1, back: 1, t: -10});
-Object.assign(specs.curlS, {t: -25, stop: 'Tuck'});
-group('curlL', 'knee', [109, 9], 'K', 'A', 'Heels in', {t: 90, alt: [148, 21]});
+Object.assign(specs.curlS, {t: -25, stop: '90°'});
+group('curlL', 'knee', [109, 9], 'K', 'A', '90°', {t: 90, alt: [148, 21]});
 group('toepress toepressB', 'calf', [95, 5], 'A', 'toe', 'Neutral', {t: -45, seat: 1, back: 1, alt: [129, 11]});
 group('legpress plateLP legpressM', 'sled', [84, 6], 'K', 'A', 'Soft knees', {
   t: -45,
@@ -186,8 +186,8 @@ function pose(key: string, u: number, swap = false): Pose {
     F = cross(X, U),
     H: Vec3 = has('squat')
       ? hack
-        ? [0, 33 + 37 * u, -8 - 37 * Math.tan(30 * rad) * u]
-        : [0, 37 + 47 * u, -52 * sin(t) + 8 * cos(t)]
+        ? [0, 28 + 43 * u, -8 - (43 * u - 5) * Math.tan(30 * rad)]
+        : [0, 28.5 + 57.4 * u, -52 * sin(t) + 8 * cos(t)]
       : O,
     B = at(H, base, 19),
     C = at(B, U, 33),
@@ -263,7 +263,8 @@ function pose(key: string, u: number, swap = false): Pose {
       T = hack ? front(-30) : is('smithSquat') ? arc(Z, R, 14) : Z;
     } else if (sled) {
       const drive = up(90 - tilt);
-      A = at(J, drive, off ? 48 : has('calf') ? 87 : 42 + 44 * u);
+      // Feet sit low on the platform: the deepest knee bend with the lower back still on the pad.
+      A = off ? at(J, drive, 48) : has('calf') ? at(J, drive, 87) : at(at(J, drive, 32 + 53.5 * u), up(-tilt), -14);
       K = bend(J, A, 44, 43, Y);
       T = up(-tilt + (has('calf') && !off ? -24 * (1 - u) : 0));
     } else if (has('knee')) {
@@ -274,7 +275,7 @@ function pose(key: string, u: number, swap = false): Pose {
         A = at(K, unit([s * 0.05, -0.6, -0.8]), 43);
         T = Z;
       } else {
-        const angle = prone ? -90 + 109 * u : is('curlS') ? 94 + 111 * u : off ? 180 : 193 - 101 * u;
+        const angle = prone ? -90 + 90 * u : is('curlS') ? 94 + 86 * u : off ? 180 : 193 - 101 * u;
         A = at(K, up(angle), 43);
         T = up(angle - 90);
       }

@@ -2,6 +2,7 @@
   import {goTo} from '../../app/navigation.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {animate} from '../../lib/motion.ts';
+  import {pulse} from '../motion.ts';
   import {EQALL} from '../../model/data.ts';
   import {emptyConfig, saveCfg, store} from '../../model/store.svelte.ts';
   import Contours from '../Contours.svelte';
@@ -110,7 +111,12 @@
         {#key key}<RepPreview {key} live plain sway width={720} height={540} />{/key}
         <Contours /><span><Icon name="play" size={12} /> View form</span>
       </button>
-      <button id="freeze" aria-label={paused ? 'Play preview' : 'Pause preview'} onclick={() => (paused = !paused)}>
+      <button
+        id="freeze"
+        aria-label={paused ? 'Play preview' : 'Pause preview'}
+        use:pulse={paused}
+        onclick={() => (paused = !paused)}
+      >
         <Icon name={paused ? 'play' : 'pause'} size={18} />
       </button>
       <div class="sampleTools">

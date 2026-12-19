@@ -26,7 +26,7 @@ Every `EX` key needs `HOW` (muscles, setup, cues; own words, repo is public) and
 
 ## Tests
 
-`test/*.js`, one suite per file, no shared state. Launch Chromium with `launch()` and open the app with `open()` from `test/support/app.js` (animations play 10× fast so taps don't wait on them; `setAnimationSpeed(p, 1)` where motion is measured; prefer `p.clock` over long real waits): a test build (`--mode test`, built once per `npm test` by `test/support/setup.js`) on 127.0.0.1, stays on device. No GPU (CI has none): demos take the 2D renderer; only `form.js` asks for WebGL. Dev and test builds expose every module's exports as `window.T` (`T.store`, `T.plan(4)`): export a name to reach it. `build.js` boots the production bundle. Legacy gyms: `test/support/gyms.js`. Also `motion.js`, `session.js`, `web.js`.
+`test/*.js`, one suite per file, no shared state. Launch Chromium with `launch()` and open the app with `open()` from `test/support/app.js` (animations play 10× fast so taps don't wait on them; `setAnimationSpeed(p, 1)` where motion is measured; prefer `p.clock` over long real waits): a test build (`--mode test`, built once per `npm test` by `test/support/setup.js`) on 127.0.0.1, stays on device. No GPU (CI has none): demos take the 2D renderer; only `form.js` asks for WebGL. Dev and test builds expose every module's exports as `window.T` (`T.store`, `T.plan(4)`): export a name to reach it. `build.js` boots the production bundle. Legacy gyms: `test/support/gyms.js`. Also `motion.js`, `session.js`, `web.js`, `taps.js` (crawls every screen and sheet: a tap that changes the screen must start an animation).
 
 ## Deploy and accounts
 

@@ -142,6 +142,27 @@
     );
   });
 
+  // the header arrives with what it gains: leaving the welcome (it appears) or onboarding (the level ring and tabs);
+  // a View Transition (a workout opening or closing) already moves the whole screen
+  let header: HTMLElement;
+  let headerLook: string | undefined;
+  $effect(() => {
+    const look = headerHidden ? 'hidden' : tabsHidden ? 'setup' : 'full',
+      was = headerLook;
+    headerLook = look;
+    if (!was || look === was || look === 'hidden' || viewTransitionRunning()) return;
+    // not the header itself: a transform there would pin the fixed tab bar inside it (it docks in on its own)
+    for (const part of header.querySelectorAll(':scope > :not(#tabs)'))
+      arrive(
+        part,
+        [
+          {opacity: 0, transform: 'translateY(-10px)'},
+          {opacity: 1, transform: 'none'},
+        ],
+        320,
+      );
+  });
+
   // the bottom tab bar docks in when leaving a session or finishing onboarding
   let barShown: boolean | undefined;
   $effect(() => {
@@ -153,7 +174,7 @@
 </script>
 
 <a href="#v" class="skip">Skip to workout</a>
-<header id="header" hidden={headerHidden}>
+<header id="header" hidden={headerHidden} bind:this={header}>
   <button class="brand" data-view="today" aria-label="Forma home" onclick={() => goTo('today')}><Brand /></button>
   <Tabs hidden={tabsHidden} bind:element={tabBar} />
   <div class="headActions">

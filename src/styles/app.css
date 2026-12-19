@@ -1186,7 +1186,10 @@ details[open] ol {
   background: var(--raised);
   height: 5px;
   border-radius: 6px;
-  transform-origin: left;
+  transform-origin: left; /* the glow moves with the screen: the old pill fades back as the new one lights */
+  transition:
+    background-color var(--dur-base),
+    box-shadow var(--dur-base);
 }
 /* the open screen's pill glows; a done one is mint (its span fills in when the last set is logged) */
 .track .on {
@@ -2427,6 +2430,18 @@ dialog:has(.studio) {
 }
 .clean .dmKey span:not(.dmTarget) {
   display: none;
+}
+/* Guides back on: their key entries pop back in (display none to shown restarts the animation) */
+@media (prefers-reduced-motion: no-preference) {
+  .dmKey span:not(.dmTarget) {
+    animation: keyIn var(--dur-base) var(--ease-spring) backwards;
+  }
+}
+@keyframes keyIn {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
 }
 .sheetBody:has(.studio) > .note:first-of-type {
   margin-bottom: 8px;
@@ -3712,7 +3727,7 @@ main.setup section {
   margin: 14px 0 4px;
 }
 /* in a session, History starts a new section below the logger card */
-.logger + .histBox {
+.logger + .exRef > .histBox {
   margin-top: 22px;
 }
 .histEmpty {

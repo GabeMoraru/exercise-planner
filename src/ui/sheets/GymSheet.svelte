@@ -7,6 +7,7 @@
   import {gymById, gyms, saveCfg, store} from '../../model/store.svelte.ts';
   import type {Gym} from '../../model/types.ts';
   import Icon from '../Icon.svelte';
+  import {pulse} from '../motion.ts';
   import EquipmentChecks from '../parts/EquipmentChecks.svelte';
   import RemoveGymSheet from './RemoveGymSheet.svelte';
 
@@ -78,7 +79,9 @@
   </label>
   <div class="heading equipment">
     <h3>Equipment</h3>
-    <button class="text" type="button" id="toggleEq" onclick={toggleAll}>{all ? 'Clear all' : 'Select all'}</button>
+    <button class="text" type="button" id="toggleEq" use:pulse={all} onclick={toggleAll}>
+      {all ? 'Clear all' : 'Select all'}
+    </button>
   </div>
   <EquipmentChecks checked={gym.eq} />
   <button class="primary">Save gym</button>

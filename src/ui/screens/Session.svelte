@@ -30,7 +30,7 @@
   import Muscle from '../demo/Muscle.svelte';
   import RepPreview from '../demo/RepPreview.svelte';
   import Icon from '../Icon.svelte';
-  import {pill, pulse} from '../motion.ts';
+  import {pill, pulse, rise} from '../motion.ts';
   import HistBox from '../parts/HistBox.svelte';
   import SetPips from '../parts/SetPips.svelte';
   import SetupRow from '../parts/SetupRow.svelte';
@@ -579,21 +579,26 @@
           </button>
         </div>
       </div>
-      <HistBox
-        history={exHistory(key, s.id).slice().reverse()}
-        first_time_hint="First time: pick a weight you can lift {p.reps}× with {rirLabel(p.rir)} left."
-      />
-      <!-- the exercise's reference rows, one grouped card; the bar below is navigation, set apart -->
-      <div class="exTools">
-        <SetupRow station={key} onclick={() => openMachineSetup(key)} />
-        {#if DEMO[ex]}
-          <button class="text cueLine" id="form" onclick={() => demoSheet(ex)}>
-            <span class="cuePlay" aria-hidden="true"><Icon name="play" size={14} /></span><span>
-              <strong>Exercise form</strong>{HOW[ex]?.s[0] || 'How to do it'}
-            </span><Icon name="right" size={17} />
-          </button>
-        {/if}
-      </div>
+      <!-- a superset's A/B pick swaps the history and reference rows below: they rise in for the other exercise -->
+      {#key key}
+        <div class="exRef" in:rise>
+          <HistBox
+            history={exHistory(key, s.id).slice().reverse()}
+            first_time_hint="First time: pick a weight you can lift {p.reps}× with {rirLabel(p.rir)} left."
+          />
+          <!-- the exercise's reference rows, one grouped card; the bar below is navigation, set apart -->
+          <div class="exTools">
+            <SetupRow station={key} onclick={() => openMachineSetup(key)} />
+            {#if DEMO[ex]}
+              <button class="text cueLine" id="form" onclick={() => demoSheet(ex)}>
+                <span class="cuePlay" aria-hidden="true"><Icon name="play" size={14} /></span><span>
+                  <strong>Exercise form</strong>{HOW[ex]?.s[0] || 'How to do it'}
+                </span><Icon name="right" size={17} />
+              </button>
+            {/if}
+          </div>
+        </div>
+      {/key}
     </div>
     <div class="nextBar">
       <button

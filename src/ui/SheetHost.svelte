@@ -118,6 +118,21 @@
     });
   });
 
+  // content that grows or shrinks in place (a switch showing its options, a field's message): the sheet follows it
+  // instead of jumping; opening, closing, dragging and the slides above leave it alone
+  $effect(() => {
+    if (!body) return;
+    let last = 0;
+    const observer = new ResizeObserver(() => {
+      const was = last;
+      last = dialog.offsetHeight;
+      if (!was || !dialog.open || exit || drag || Math.abs(last - was) < 3 || dialog.getAnimations().length) return;
+      animate(dialog, [{height: was + 'px'}, {height: last + 'px'}], {duration: 280, easing: EASE.sheet});
+    });
+    observer.observe(body);
+    return () => observer.disconnect();
+  });
+
   // Drag down to close: from the header, or from the body when it is scrolled to the top. Touch events (not
   // pointer events) so the body can take over a pull that would otherwise scroll.
   let drag:

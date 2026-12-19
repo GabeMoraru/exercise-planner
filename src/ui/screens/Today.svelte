@@ -1,5 +1,5 @@
 <script lang="ts">
-  import {untrack} from 'svelte';
+  import {tick, untrack} from 'svelte';
   import {goTo} from '../../app/navigation.ts';
   import {nextWorkout, startSess} from '../../app/session.ts';
   import {openSheet} from '../../app/sheet.svelte.ts';
@@ -25,7 +25,7 @@
   import {dumbbell} from '../art/dumbbell.ts';
   import Contours from '../Contours.svelte';
   import Icon from '../Icon.svelte';
-  import {pulse, reveal} from '../motion.ts';
+  import {grow, pulse, reveal} from '../motion.ts';
   import ExerciseRows from '../parts/ExerciseRows.svelte';
   import {openGymSheet} from '../sheets/gym.ts';
   import {chooseGym} from '../sheets/gymChoice.ts';
@@ -33,8 +33,7 @@
   import {openFriends, openProgress} from '../sheets/index.ts';
   import {canShare, shareName} from '../../app/friends.svelte.ts';
   import {sheet} from '../../app/sheet.svelte.ts';
-  import {reducedMotion} from '../../lib/motion.ts';
-  import {fade} from 'svelte/transition';
+  import {arrive} from '../../lib/motion.ts';
   import {points, SKIPS_EXCUSED} from '../../model/points.svelte.ts';
 
   const live = $derived(liveSession());
@@ -57,10 +56,24 @@
     if (early) chooseGym(gymFor(today()), undefined, () => startSess(next));
     else startSess(next);
   }
+  // skipping today (or its Undo) puts another day's workout here: the overview settles in again
+  let overview = $state<HTMLElement>();
+  const redrawn = () =>
+    tick().then(() =>
+      arrive(
+        overview,
+        [
+          {opacity: 0.5, transform: 'translateY(12px)'},
+          {opacity: 1, transform: 'none'},
+        ],
+        340,
+      ),
+    );
   function skipToday() {
     const skippedDate = today();
     store.cfg.skip[skippedDate] = 1;
     saveCfg();
+    redrawn();
     const moved = nextWorkout(),
       // one announced skip a week keeps the streak; say so when this one is past that
       skipsThisWeek = Object.keys(store.cfg.skip).filter((d) => monday(d) === monday(skippedDate)).length,
@@ -70,6 +83,7 @@
       on_action: () => {
         delete store.cfg.skip[skippedDate];
         saveCfg();
+        redrawn();
       },
     });
   }
@@ -108,7 +122,8 @@
   {/if}
   {#if canShare() && !store.cfg.share}
     <!-- signed in and never set up sharing: invite them once, until they open Friends or close this -->
-    <div class="shareOffer" id="shareOffer" transition:fade={{duration: reducedMotion.matches ? 150 : 240}}>
+    <!-- folds away, so Today below it closes the gap instead of jumping -->
+    <div class="shareOffer" id="shareOffer" transition:grow>
       <button class="row" onclick={() => openFriends()}>
         <span class="guideNum" aria-hidden="true"><Icon name="friends" size={17} /></span>
         <span class="name">Train with friends<small>Share your level and streak. Never weights.</small></span>
@@ -136,7 +151,7 @@
   </div>
 {:else}
   {@const noExercises = !slotCount}
-  <div class="overview">
+  <div class="overview" bind:this={overview}>
     {@render title()}
     <section class="hero">
       <Contours />

@@ -15,7 +15,22 @@ export const pill: Action<HTMLElement> = (group) => {
     const next = group.querySelector<HTMLElement>(':scope>' + PRESSED);
     const previous = current;
     current = next;
-    if (!next || !previous || next === previous || !previous.isConnected || reducedMotion.matches) return;
+    if (!next || next === previous || reducedMotion.matches) return;
+    // a first pick (nothing picked before): its fill pops in where it is
+    if (!previous || !previous.isConnected) {
+      animate(
+        next,
+        [
+          {transform: 'scale(.9)', opacity: 0.6},
+          {transform: 'none', opacity: 1},
+        ],
+        {
+          duration: 280,
+          easing: EASE.spring,
+        },
+      );
+      return;
+    }
     // an interrupted slide starts from where its fill is now, not from the old pick's box
     const ghostNow = group.querySelector<HTMLElement>(':scope>.pill');
     const from = (ghostNow ?? previous).getBoundingClientRect();

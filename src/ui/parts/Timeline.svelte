@@ -3,7 +3,7 @@
   import {MUSC} from '../../model/data.ts';
   import {curBlock, microNo, type TimelineEntry} from '../../model/plan.svelte.ts';
   import type {DateKey, MuscleGroup} from '../../model/types.ts';
-  import {reveal} from '../motion.ts';
+  import {pulse, reveal} from '../motion.ts';
 
   // the current and upcoming blocks, each followed by its dead week; rows rise in, the current block shows its progress
   let {entries}: {entries: TimelineEntry[]} = $props();
@@ -21,7 +21,7 @@
     {@const isCurrent = b.id === current}
     <div class={['row tl', isCurrent && 'current']} data-blk={b.id}>
       <i class="dot"></i><span class="name">
-        {b.name} · {b.gen ? focusName(b.f1) : 'Overall'}<small>
+        {b.name} · {b.gen ? focusName(b.f1) : 'Overall'}<small use:pulse={range(a, z) + micro}>
           {range(a, z)}{#if isCurrent}<span>·</span>Week {micro} of {b.len}{/if}
         </small>
         {#if isCurrent}<i class="tlProgress" aria-hidden="true">
@@ -31,7 +31,9 @@
     </div>
     {#if dead}
       <div class="row tl dead" data-dead={b.id}>
-        <i class="dot"></i><span class="name">Off week<small>{range(dead[0], dead[1])} · no training</small></span>
+        <i class="dot"></i><span class="name">
+          Off week<small use:pulse={range(dead[0], dead[1])}>{range(dead[0], dead[1])} · no training</small>
+        </span>
       </div>
     {/if}
   {/each}

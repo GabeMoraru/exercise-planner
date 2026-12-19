@@ -246,8 +246,9 @@ function pageTools({signedIn, perKind}) {
    * (once is not enough: a screen drops its entrance class once). Returns their paths to mark them again.
    */
   tools.findVolatile = async (ms = 2200) => {
-    // the dumbbell's bob is per-frame art (an inline --bob): a busy runner may not draw it often enough to be seen
-    for (const el of document.querySelectorAll('.model')) volatile.add(el);
+    // per-frame art a busy runner may not draw often enough to be seen changing: the dumbbell's bob (an inline
+    // --bob) and a demo's rep progress (inline scaleX)
+    for (const el of document.querySelectorAll('.model, .repCycle i')) volatile.add(el);
     watchVolatile = new Map();
     await sleep(ms);
     for (const [el, times] of watchVolatile)

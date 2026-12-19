@@ -5,9 +5,9 @@
   import {ui, type View} from './app/ui.svelte.ts';
   import {animate, arrive, viewTransitionRunning} from './lib/motion.ts';
   import {checkCheers, keepPublished, pendingCode, sharedProfile, sharing} from './app/friends.svelte.ts';
-  import {settleWeeks, weekSummary} from './model/points.svelte.ts';
+  import {planSettings, settleWeeks, stampPlanned, weekSummary} from './model/points.svelte.ts';
   import {toast} from './lib/feedback.svelte.ts';
-  import {saveCfg, store} from './model/store.svelte.ts';
+  import {saveCfg, saveSess, store} from './model/store.svelte.ts';
   import {account} from './services/cloud.svelte.ts';
   import Icon from './ui/Icon.svelte';
   import Brand from './ui/parts/Brand.svelte';
@@ -26,9 +26,15 @@
 
   // each week's target freezes once the account's data is in from the server (a cached copy may be stale);
   // a week that just ended says how it went
+  // (not during first-run setup: the usual week isn't chosen yet); a change of plan settings re-judges this week
+  let planSeen = '';
   $effect(() => {
-    if (!ui.serverData || !store.cfg.gyms) return;
-    const ended = settleWeeks();
+    if (!ui.serverData || !store.cfg.gyms || store.cfg.onboarding) return;
+    const plan = planSettings(),
+      replanned = !!planSeen && plan !== planSeen;
+    planSeen = plan;
+    untrack(() => stampPlanned()).forEach((id) => saveSess(id));
+    const ended = settleWeeks(replanned);
     if (!ended) return;
     saveCfg();
     const last = ended.at(-1);
@@ -56,7 +62,8 @@
     if (greeted || ui.booting || !store.cfg.gyms || !account.signedIn) return;
     greeted = true;
     untrack(() => {
-      checkCheers();
+      // after a moment, so a toast about the week that just ended isn't replaced at once
+      setTimeout(checkCheers, 3500);
       const code = pendingCode();
       if (code) openAddFriend(code);
     });

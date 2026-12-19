@@ -12,6 +12,7 @@ import {
 } from '../model/store.svelte.ts';
 import type {Config, Session} from '../model/types.ts';
 import {cloudConnect, deviceAccount, onWeb, type AccountDocs} from '../services/cloud.svelte.ts';
+import {restoreResume} from './resume.svelte.ts';
 import {ui} from './ui.svelte.ts';
 
 /** the signed-in account's documents, once connected */
@@ -25,14 +26,21 @@ function canon(x: unknown) {
       : v,
   );
 }
-const ready = () => (ui.booting = false);
+const ready = () => {
+  ui.booting = false;
+  if (store.cfg.gyms) restoreResume();
+};
 
 export async function startSync() {
+  // asks Safari not to clear the sign-in and the device copy when space runs low
+  navigator.storage?.persist?.().catch(() => {});
   // on the web the device copy belongs to one account: it shows at once if one signed in here before (no wait for
   // Firebase to load), and goes if sign-in turns out to be another account
   const web = onWeb();
   let known = web && !deviceAccount() ? false : loadLocal();
   ui.booting = !known;
+  // the open workout comes back with the device copy, not a sync later
+  if (known) ready();
   try {
     const docs = await cloudConnect((sameAccount) => {
       // already showing: in memory it is newer than or equal to the device copy

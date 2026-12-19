@@ -100,7 +100,7 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Rules',
         points: [
-          'At most 4 workouts in a calendar week.',
+          'One workout a day, at most 4 in a calendar week.',
           'Never 3 days in a row: by the third day, fatigue left from the first two costs you reps.',
           'Missed a workout? It moves to your next free day. Nothing is skipped.',
         ],
@@ -354,41 +354,30 @@ export const GUIDE: GuideSection[] = [
     id: 'points',
     title: 'Points and streaks',
     summary: 'XP for showing up, never for the numbers.',
-    lead: 'Points reward training and honest logs. What you lift never changes them, so log the bad days too.',
+    lead: 'XP rewards showing up and logging honestly. What you lift never changes it.',
     parts: [
       {
         heading: 'Earn XP',
         points: [
-          `${POINTS.set} XP per logged set, ${POINTS.setRestSkipped} if you skip its rest.`,
-          `${POINTS.finish} XP for finishing a workout, ${POINTS.allSets} more if every set is logged.`,
-          `${POINTS.week} XP for reaching the week’s target, ${POINTS.block} for finishing a block.`,
-          'XP and levels never go down.',
-        ],
-      },
-      {
-        heading: 'Weekly target',
-        points: [
-          `${WEEK_TARGET} training days a week, or fewer when your lift days and the 2-in-a-row limit leave fewer.`,
-          'Two workouts on one day count as one day.',
-          'Off weeks have no target.',
+          `${POINTS.set} a set, ${POINTS.setRestSkipped} if you skip its rest.`,
+          `${POINTS.finish} a workout, +${POINTS.allSets} with every set logged.`,
+          `${POINTS.week} a week on target, ${POINTS.block} a block. XP never goes down.`,
         ],
       },
       {
         heading: 'Streak',
         points: [
-          'Each week on target adds 1 to your streak.',
-          `Each streak week adds ${Math.round(STREAK_STEP * 100)}% to your XP, up to +${Math.round(STREAK_STEP * STREAK_MAX_WEEKS * 100)}%.`,
-          `Can’t train? Tap “Can’t train today?”. ${SKIPS_EXCUSED === 1 ? 'One skip' : SKIPS_EXCUSED + ' skips'} a week keeps your streak.`,
-          'A workout missed without telling Forma resets it.',
+          `Train ${WEEK_TARGET} days a week (fewer if your schedule allows fewer). No target on off weeks.`,
+          `Each week on target: +${Math.round(STREAK_STEP * 100)}% XP, up to +${Math.round(STREAK_STEP * STREAK_MAX_WEEKS * 100)}%.`,
+          `“Can’t train today?” excuses ${SKIPS_EXCUSED === 1 ? 'one skip' : SKIPS_EXCUSED + ' skips'} a week. Silent misses reset it.`,
         ],
       },
       {
         heading: 'Friends',
         points: [
-          'Signed in, turn on sharing in Progress, then Friends.',
-          'Friends see your level, streak and workouts. Never weights, reps or RIR.',
-          'Invite with a code. The week’s board ranks you by XP earned this week.',
-          'Open a friend and tap the heart on a workout to cheer it.',
+          'Sign in, then share from Progress → Friends. Invite with a code.',
+          'They see level, streak and workouts. Never weights, reps or RIR.',
+          'The board ranks the week’s XP. Tap the heart to cheer a workout.',
         ],
       },
     ],

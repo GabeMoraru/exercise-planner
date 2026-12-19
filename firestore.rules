@@ -57,10 +57,10 @@ service cloud.firestore {
           && exists(/databases/$(database)/documents/share/$(uid)/friends/$(request.auth.uid))
           && request.resource.data.keys().hasOnly(['from', 'name', 'session', 'label', 'at'])
           && shortText(request.resource.data.name, 40)
-          && shortText(request.resource.data.session, 80)
+          && request.resource.data.session.matches('s_[0-9]{4}-[0-9]{2}-[0-9]{2}_(UA|LA|UB|LB)')
           && shortText(request.resource.data.label, 40)
           && request.resource.data.at is int
-          && request.resource.data.at <= request.time.toMillis() + 60000;
+          && request.resource.data.at <= request.time.toMillis() + 86400000;
       }
     }
 

@@ -72,22 +72,24 @@ const liftDay = (d: DateKey) => dayMode(d) === 'pref' || !!store.cfg.on[d];
 const forcedDay = (d: DateKey) => !!store.cfg.on[d] && !store.cfg.skip[d] && !deadDays.has(d);
 /** announced skips ("Can't train today?") a week forgives: more than this and the week is judged as missed */
 export const SKIPS_EXCUSED = 1;
-/* The workouts the planner (computePlan) could fit in the week, at most WEEK_TARGET: lift days from the first workout
-   on, outside deload, never 3 in a row counting the days trained before and the forced days just after (into next
-   week too). `excused` skipped days count as closed (the target after announced skips); other skips stay open. */
-function capacity(week: DateKey, first: DateKey, trained: Set<DateKey>, excused: number) {
+/* The training days the planner (computePlan) could fit in the week, at most WEEK_TARGET: lift days from the first
+   workout on, outside deload, never 3 in a row counting the days trained before and the forced days just after (into
+   next week too). A day already trained always counts, whatever the settings say now, so the target never drops
+   below what was done. Days before `from` count only if trained (they are past). `excused` skipped days count as
+   closed (the target after announced skips); other skips stay open. */
+function capacity(week: DateKey, first: DateKey, trained: Set<DateKey>, excused: number, from = '') {
   let run = trained.has(add(week, -1)) ? (trained.has(add(week, -2)) ? 2 : 1) : 0,
     n = 0;
   for (let i = 0; i < 7; i++) {
     const d = add(week, i);
-    let open = d >= first && !deadDays.has(d) && liftDay(d);
-    if (open && store.cfg.skip[d] && excused > 0) {
+    let open = trained.has(d) || (d >= from && d >= first && !deadDays.has(d) && liftDay(d));
+    if (open && !trained.has(d) && store.cfg.skip[d] && excused > 0) {
       open = false;
       excused--;
     }
     let ahead = 0;
     while (ahead < 2 && forcedDay(add(d, ahead + 1))) ahead++;
-    if (open && run + ahead < 2) {
+    if (open && (trained.has(d) || run + ahead < 2)) {
       n++;
       run++;
     } else run = 0;
@@ -109,21 +111,16 @@ const allWeeks = $derived.by(() => {
     first = done[0]?.date ?? today(),
     now = monday(today()),
     trained = new Set(done.map((s) => s.date)),
-    days = daysIn(done),
-    final = store.cfg.weeksFinal ?? '';
+    days = daysIn(done);
   const out: Week[] = [];
   let streak = 0;
   // from the first workout's week (this week at the latest: a workout dated ahead of this device's clock waits)
   for (let m = monday(first < today() ? first : today()); m <= now; m = add(m, 7)) {
-    // a finished week keeps the target it ended with: today's settings never rewrite history. Until then it is the
-    // lower of what it was when first seen and what it is now: adding training never raises it (a reached target
-    // stays reached), while a late fact (a synced workout that starts a deload) can still lower it
+    // a week's target is set when first seen and held: a finished week keeps it for good (today's settings never
+    // rewrite history), and an open one changes only when its plan changes mid-week (settleWeeks), never upwards
     const frozen = store.cfg.weekTargets?.[m],
-      ended = !!frozen && m <= final,
-      target = ended ? frozen[0] : Math.min(frozen?.[0] ?? WEEK_TARGET, capacity(m, first, trained, 0)),
-      excused = ended
-        ? frozen[1]
-        : Math.min(target, frozen?.[1] ?? WEEK_TARGET, capacity(m, first, trained, SKIPS_EXCUSED)),
+      target = frozen ? frozen[0] : capacity(m, first, trained, 0),
+      excused = frozen ? frozen[1] : Math.min(target, capacity(m, first, trained, SKIPS_EXCUSED)),
       count = days.get(m)?.size ?? 0,
       multiplier = multiplierFor(streak);
     const result: WeekResult =
@@ -152,25 +149,55 @@ export function weekSummary(w: Week): string {
   if (w.result === 'missed') return 'Last week came up short. Streak reset.';
   return 'Rest week done';
 }
+/** what this week's plan rests on (usual week, forced days, deload days): when it changes, the open week is re-judged */
+export const planSettings = () => {
+  const m = monday(today());
+  return JSON.stringify([
+    store.cfg.days?.map((d) => d.s),
+    Object.keys(store.cfg.on).sort(),
+    [0, 1, 2, 3, 4, 5, 6].filter((i) => deadDays.has(add(m, i))),
+  ]);
+};
 /** Freezes each week's target as first seen (this week's too), and a week's final target once it ends; call only once
-    the account's data is in. Returns the weeks that ended since the last call (to say how they went; none the first
-    time, when all of history settles at once), or null when nothing changed. */
-export function settleWeeks(): Week[] | null {
+    the account's data is in. `replanned`: the planning settings changed since the last call, so the open week's target
+    becomes what is still possible: the days trained plus what the new settings leave from today (never higher).
+    Returns the weeks that ended since the last call (to say how they went; none the first time, when all of history
+    settles at once), or null when nothing changed. */
+export function settleWeeks(replanned = false): Week[] | null {
   const now = monday(today()),
     final = store.cfg.weeksFinal,
     all = weeks(),
     seen = all.filter((w) => !store.cfg.weekTargets?.[w.monday]),
-    ended = all.filter((w) => w.monday < now && w.monday > (final ?? '')),
-    // an open week's target only ever comes down: once lower, putting the days back can't take a hit away
-    lowered = all.filter((w) => {
-      const frozen = store.cfg.weekTargets?.[w.monday];
-      return !!frozen && w.monday > (final ?? '') && (w.target < frozen[0] || w.excused < frozen[1]);
-    });
-  if (!seen.length && !ended.length && !lowered.length) return null;
+    ended = all.filter((w) => w.monday < now && w.monday > (final ?? ''));
+  const open = all.at(-1),
+    frozenNow = open && store.cfg.weekTargets?.[open.monday];
+  let possible: [number, number] | null = null;
+  if (replanned && open && frozenNow && open.monday === now) {
+    const done = doneList(),
+      first = done[0]?.date ?? today(),
+      trained = new Set(done.map((s) => s.date)),
+      target = Math.min(frozenNow[0], capacity(now, first, trained, 0, today())),
+      excused = Math.min(target, frozenNow[1], capacity(now, first, trained, SKIPS_EXCUSED, today()));
+    if (target < frozenNow[0] || excused < frozenNow[1]) possible = [target, excused];
+  }
+  if (!seen.length && !ended.length && !possible) return null;
   store.cfg.weekTargets ??= {};
-  for (const w of [...seen, ...ended, ...lowered]) store.cfg.weekTargets[w.monday] = [w.target, w.excused];
+  for (const w of [...seen, ...ended]) store.cfg.weekTargets[w.monday] = [w.target, w.excused];
+  if (possible && open) store.cfg.weekTargets[open.monday] = possible;
   if (ended.length) store.cfg.weeksFinal = ended[ended.length - 1].monday;
   return final ? ended : [];
+}
+
+/** Records the sets prescribed on finished workouts saved before that was kept, so their "every set" bonus stops
+    following today's equipment. Returns the ids to save. */
+export function stampPlanned(): string[] {
+  const ids: string[] = [];
+  for (const s of Object.values(store.sess))
+    if (s.done && s.planned === undefined && loggedEntries(s).length) {
+      s.planned = countSets(s);
+      ids.push(s.id);
+    }
+  return ids;
 }
 
 /* ---------- XP ---------- */

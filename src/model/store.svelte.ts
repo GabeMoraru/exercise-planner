@@ -89,6 +89,8 @@ export function resetStore() {
 export function clearLocal() {
   try {
     localStorage.removeItem(LOCAL_KEY);
+    // the workout that was open (app/resume.svelte.ts) belongs to the same account
+    localStorage.removeItem('wp1r');
   } catch {
     // nothing to clear
   }
@@ -161,6 +163,8 @@ const finished = $derived(
 );
 /** finished sessions, oldest first */
 export const doneList = (): Session[] => finished;
+/** a workout is already finished on this date: one a day, the next waits for tomorrow */
+export const trainedOn = (d: DateKey) => doneList().some((s) => s.date === d);
 export function nextTpl(): TemplateId {
   const d = doneList();
   if (!d.length) return 'UA';

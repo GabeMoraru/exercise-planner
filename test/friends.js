@@ -85,6 +85,10 @@ const docs = {
     };
     await open(p, {settleMs: 600});
 
+    // signed in and never set up: Today invites to share; the ring didn't celebrate data arriving at launch
+    assert.equal(await p.locator('#levelBtn.gained').count(), 0, 'no XP glow at launch');
+    await p.waitForSelector('#shareOffer');
+
     // Ana: Progress → Friends, sharing starts off
     await tap('#levelBtn');
     await sheet('Progress');
@@ -130,6 +134,11 @@ const docs = {
     await p.fill('#friendCode', 'ZZZZZZZZ');
     await tap('#addCode');
     await p.waitForFunction(() => /didn’t work/.test(document.getElementById('toast').textContent));
+    // a sheet is a modal dialog in the top layer: the toast is a popover shown after it, so it draws above
+    assert(
+      await p.evaluate(() => document.getElementById('toast').matches(':popover-open.on')),
+      'the toast shows above the open sheet',
+    );
     // the same invite again (already friends) goes through without a fuss
     await p.fill('#friendCode', code.toLowerCase());
     await tap('#addCode');
@@ -171,6 +180,10 @@ const docs = {
     await p.waitForSelector('#shareToggle[aria-checked=false]');
     assert(!(await stored())['share/u1'], 'sharing off deletes the profile');
     assert(!(await stored())['invites/' + code], 'removing a friend deletes the invite they came in with');
+    await sheet('Friends');
+    await tap('#shClose');
+    await p.waitForTimeout(400);
+    assert.equal(await p.locator('#shareOffer').count(), 0, 'having opened Friends, Today stops inviting');
 
     // the removed friend's old code no longer brings them back
     await become('u2');

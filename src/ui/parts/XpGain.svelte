@@ -2,7 +2,6 @@
      total, the level bar fills (a level-up fills it, bursts and starts the next level), then the streak and new badges. -->
 <script lang="ts">
   import type {Action} from 'svelte/action';
-  import {buzz} from '../../lib/feedback.svelte.ts';
   import {animate, EASE, reducedMotion} from '../../lib/motion.ts';
   import {levelOf, levelStart, type SessionPoints} from '../../model/points.svelte.ts';
   import Icon from '../Icon.svelte';
@@ -38,7 +37,6 @@
     if (!leveled || crossed) return;
     const timer = setTimeout(() => {
       crossed = true;
-      buzz([30, 40, 70]);
     }, burstAt);
     return () => clearTimeout(timer);
   });

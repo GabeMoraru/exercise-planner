@@ -145,7 +145,19 @@ export async function stillFriendOf(friendUid: string): Promise<boolean> {
   const {backend, uid} = signedIn();
   return !!(await backend.getDocument(`share/${friendUid}/friends/${uid}`).catch(() => null));
 }
+const CHEERS_KEPT_DAYS = 30;
+/** Cheers received, newest first. A time ahead of this clock reads as now; cheers older than a month are cleared. */
 export async function listCheers(): Promise<Cheer[]> {
-  const {backend, uid} = signedIn();
-  return (await backend.listDocuments(`share/${uid}/cheers`)).map((d) => d.data() as Cheer).sort((a, b) => b.at - a.at);
+  const {backend, uid} = signedIn(),
+    now = Date.now(),
+    docs = await backend.listDocuments(`share/${uid}/cheers`),
+    old = docs.filter((d) => (d.data() as Cheer).at < now - CHEERS_KEPT_DAYS * 864e5);
+  old.forEach((d) => backend.deleteDocument(`share/${uid}/cheers/${d.id}`).catch(() => {}));
+  return docs
+    .filter((d) => !old.includes(d))
+    .map((d) => {
+      const cheer = d.data() as Cheer;
+      return {...cheer, at: Math.min(cheer.at, now)};
+    })
+    .sort((a, b) => b.at - a.at);
 }

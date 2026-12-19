@@ -1,8 +1,8 @@
 <!-- One friend: their level, streak and week, recent workouts to cheer, and Remove. -->
 <script lang="ts">
-  import {cheer, cheered, friends, removeFriend} from '../../app/friends.svelte.ts';
+  import {cheer, cheered, friends, removeFriend, sharedThisWeek, streakOf} from '../../app/friends.svelte.ts';
   import {weekdayAndDayOfMonth} from '../../lib/dates.ts';
-  import {buzz, toast} from '../../lib/feedback.svelte.ts';
+  import {toast} from '../../lib/feedback.svelte.ts';
   import {animate, EASE} from '../../lib/motion.ts';
   import {badges, levelStart} from '../../model/points.svelte.ts';
   import Icon from '../Icon.svelte';
@@ -26,7 +26,6 @@
     if (!ok) return;
     burst = session;
     setTimeout(() => burst === session && (burst = ''), 900);
-    buzz([15, 30, 25]);
     animate(button, [{transform: 'scale(1)'}, {transform: 'scale(1.35)'}, {transform: 'none'}], {
       duration: 480,
       easing: EASE.spring,
@@ -51,13 +50,13 @@
     <p class="lvlTo">{p.xp.toLocaleString()} XP</p>
   </div>
   <dl class="finishStats ptStats">
-    <div style="--i:0" class={[p.streak && 'won']}>
+    <div style="--i:0" class={[streakOf(p) && 'won']}>
       <dt>Streak</dt>
-      <dd>{p.streak}<small>wk</small></dd>
+      <dd>{streakOf(p)}<small>wk</small></dd>
     </div>
     <div style="--i:1">
       <dt>This week</dt>
-      <dd>{p.week.done}<small>/{p.week.target}</small></dd>
+      <dd>{sharedThisWeek(p) ? p.week.done : 0}<small>/{sharedThisWeek(p) ? p.week.target : '–'}</small></dd>
     </div>
     <div style="--i:2">
       <dt>Best</dt>

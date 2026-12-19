@@ -1,7 +1,7 @@
 /* Sharing with friends: the shared profile and keeping it published, friends and their progress, invites and cheers.
    Device-only saves (no sign-in) have none of it. Data access is services/social.ts. */
 import {today} from '../lib/clock.svelte.ts';
-import {monday} from '../lib/dates.ts';
+import {add, monday} from '../lib/dates.ts';
 import {toast} from '../lib/feedback.svelte.ts';
 import {templatesOf} from '../model/plan.svelte.ts';
 import {badges, points, sessionPoints} from '../model/points.svelte.ts';
@@ -92,6 +92,7 @@ export async function setSharing(on: boolean): Promise<boolean> {
     return true;
   } catch {
     store.cfg.share = was;
+    clearTimeout(publishTimer);
     // a write that timed out still goes out once there is a connection: queue its undo after it
     if (on) social.unpublishProfile().catch(() => {});
     else {
@@ -116,7 +117,7 @@ export interface FriendView {
   /** null: not sharing right now */
   profile: SharedProfile | null;
 }
-export const friends = $state({list: [] as FriendView[], loaded: false, loading: false});
+export const friends = $state({list: [] as FriendView[], loaded: false, loading: false, failed: false});
 // the lists belong to one account
 let listsOf: string | null = null;
 function forThisAccount() {
@@ -139,12 +140,17 @@ export async function loadFriends() {
       }),
     );
     friends.loaded = true;
+    friends.failed = false;
   } catch {
-    toast('Couldn’t load friends');
+    friends.failed = true;
   } finally {
     friends.loading = false;
   }
 }
+/** a friend's share is from this week (a profile only updates while its owner opens the app) */
+export const sharedThisWeek = (p: SharedProfile | null) => !!p && p.week.monday === monday(today());
+/** a friend's streak as far as their last share tells: gone once a whole week passed without a share */
+export const streakOf = (p: SharedProfile | null) => (p && p.week.monday >= add(monday(today()), -7) ? p.streak : 0);
 /** a friend's XP this week (0 when their last share is from an earlier week) */
 export const weekXpOf = (p: SharedProfile | null) => (p && p.week.monday === monday(today()) ? p.weekXp : 0);
 
@@ -225,8 +231,13 @@ export async function acceptInvite(typed: string, invite: Invite): Promise<boole
     await social.acceptInvite(social.normalizeCode(typed), invite, shareName());
     friends.loaded = false;
     return true;
-  } catch {
-    // sharing goes back off if it was only turned on for this
+  } catch (e) {
+    // a slow connection: the write may still land, and adding again is safe, so sharing stays on for the retry
+    if ((e as Error)?.message === 'timeout') {
+      toast('Slow connection. Tap Add again.');
+      return false;
+    }
+    // refused: sharing goes back off if it was only turned on for this
     if (!wasSharing) await setSharing(false);
     toast('Couldn’t add. Try again.');
     return false;

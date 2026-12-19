@@ -1,18 +1,17 @@
 /* Starting and finishing a workout session. */
 import {today} from '../lib/clock.svelte.ts';
 import {weekdayAndDayOfMonth} from '../lib/dates.ts';
-import {buzz, toast} from '../lib/feedback.svelte.ts';
+import {toast} from '../lib/feedback.svelte.ts';
 import {curBlock, microNo, preview, templatesOf} from '../model/plan.svelte.ts';
 import {badges, points, sessionPoints} from '../model/points.svelte.ts';
-import {canShare, shareName} from './friends.svelte.ts';
 import {plan} from '../model/schedule.svelte.ts';
 import {countSets, exAt, freezeVer, pagesOf, prevEntry, slotsOf, verdict} from '../model/select.svelte.ts';
-import {gymFor, gymName, loggedSets, saveCfg, saveSess, store, totalLogged} from '../model/store.svelte.ts';
+import {gymFor, gymName, loggedSets, saveCfg, saveSess, store, totalLogged, trainedOn} from '../model/store.svelte.ts';
 import type {PlannedSession, Session} from '../model/types.ts';
 import CompleteSheet from '../ui/sheets/CompleteSheet.svelte';
 import {goTo} from './navigation.ts';
 import {openSheet} from './sheet.svelte.ts';
-import {ui, type RestState} from './ui.svelte.ts';
+import {ui, type LoggedSet, type RestState} from './ui.svelte.ts';
 
 /** Opens the logger for the next workout, creating today's session (and freezing its block) on first start. */
 export function startSess(next: PlannedSession) {
@@ -20,9 +19,9 @@ export function startSess(next: PlannedSession) {
   if (!s) {
     if (!slotsOf(preview({...next, gym: gymFor(today())})).length)
       return toast('No exercises available. Check gym equipment.');
+    if (trainedOn(today())) return toast('One workout a day. The next one is tomorrow.');
     const id = 's_' + today() + '_' + next.tpl,
       b = curBlock();
-    if (store.sess[id]?.done) return toast('Already logged today');
     store.sess[id] = {
       id,
       tpl: next.tpl,
@@ -70,10 +69,44 @@ export function startRest({
   ui.rest = {...details, ends_at: seconds ? Date.now() + total_ms : null, total_ms, finished: false};
   scheduleRestEnd();
 }
+/** A rest saved before iOS closed the app (app/resume.svelte.ts) carries on from its deadline. */
+export function resumeRest(rest: RestState) {
+  endRest();
+  ui.rest = rest;
+  scheduleRestEnd();
+}
+// the stored copy of the set a rest follows, while it is still that log of an open session
+function loggedEntry(r: RestState) {
+  const s = store.sess[r.session_id],
+    entry = s?.log[r.logged.slot]?.[r.logged.k];
+  return s && !s.done && entry && entry.ts === r.logged.ts ? {s, entry} : null;
+}
 /** The rest bar's Skip: ends the rest early and marks the set, which earns fewer points. */
 export function skipRest() {
-  ui.rest?.mark_rest_skipped();
+  const found = ui.rest && loggedEntry(ui.rest);
+  if (found) {
+    found.entry.restSkipped = 1;
+    saveSess(found.s.id);
+  }
   endRest();
+}
+/** The rest bar's Undo: takes the logged set back and puts its numbers in the fields again.
+ * Returns the screen and set it was logged on, for the logger to go back to. */
+export function undoLog(): LoggedSet | null {
+  const r = ui.rest,
+    found = r && loggedEntry(r);
+  if (!r || !found) return null;
+  const {s} = found,
+    l = r.logged,
+    sets = s.log[l.slot];
+  if (l.previous) sets[l.k] = l.previous;
+  else delete sets[l.k];
+  if (!sets.some(Boolean)) delete s.log[l.slot];
+  s.ex = l.pins;
+  saveSess(s.id);
+  Object.assign(ui.draft, l.refill);
+  endRest();
+  return l;
 }
 export function endRest() {
   clearTimeout(restFinishTimer);
@@ -81,7 +114,12 @@ export function endRest() {
   restSerial++;
   ui.rest = null;
 }
-// at the deadline: buzz and say so wherever the user is, then fold the rest away
+// at the deadline: say so wherever the user is, then fold the rest away.
+// iOS pauses a Home Screen app as soon as it is swiped away, and its timers with it (they run late on return,
+// by however long the phone slept): coming back to the front measures the deadline again.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && ui.rest && !ui.rest.finished) scheduleRestEnd();
+});
 function scheduleRestEnd() {
   clearTimeout(restFinishTimer);
   const endsAt = ui.rest?.ends_at,
@@ -91,7 +129,6 @@ function scheduleRestEnd() {
     () => {
       if (serial !== restSerial || !ui.rest) return;
       ui.rest.finished = true;
-      buzz([40, 70, 40, 70, 90]);
       toast('Rest done');
       restClearTimer = setTimeout(() => serial === restSerial && endRest(), 6000);
     },
@@ -132,15 +169,11 @@ export function finish(s: Session) {
         .filter((b) => b.earned)
         .map((b) => b.id),
     );
-  // the first finish while signed in offers sharing once
-  const offerSharing = canShare() && !store.cfg.share;
-  if (offerSharing) store.cfg.share = {name: shareName()};
   s.planned = countSets(s);
   s.done = true;
   s.finished = Date.now();
   saveSess(s.id);
-  buzz([20, 50, 20, 50, 40]);
-  goTo('today', false);
+  goTo('today');
   openSheet(templatesOf(s)[s.tpl].name + ' complete', CompleteSheet, {
     sets: totalLogged(s),
     gym: gymName(s.gym),
@@ -156,7 +189,5 @@ export function finish(s: Session) {
     newBadges: badges()
       .filter((b) => b.earned && !earnedBefore.has(b.id))
       .map((b) => b.name),
-    offerSharing,
   });
-  if (offerSharing) saveCfg();
 }

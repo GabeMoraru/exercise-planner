@@ -3,11 +3,11 @@
   import type {Action} from 'svelte/action';
   import {slide} from 'svelte/transition';
   import {goTo} from '../../app/navigation.ts';
-  import {endRest, finish, skipRest, startRest} from '../../app/session.ts';
+  import {finish, skipRest, startRest, undoLog} from '../../app/session.ts';
   import {openSheet} from '../../app/sheet.svelte.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {timeLabel} from '../../lib/dates.ts';
-  import {buzz, toast} from '../../lib/feedback.svelte.ts';
+  import {toast} from '../../lib/feedback.svelte.ts';
   import {animate, EASE, reducedMotion} from '../../lib/motion.ts';
   import {EX, PAST_FAILURE, RIRS, rirLabel} from '../../model/data.ts';
   import {HOW} from '../../model/how.ts';
@@ -80,6 +80,40 @@
   });
   // a running rest gates the next set: its numbers show (to set up the machine) but it logs only once rest ends
   const resting = $derived(!!rest?.ends_at && !rest.finished);
+  // the ring's animation clock can stop while the phone sleeps: back in front, it starts again from the deadline
+  let ringSync = $state(0);
+  $effect(() => {
+    if (!resting) return;
+    const sync = () => document.visibilityState === 'visible' && ringSync++;
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
+  });
+  // the screen stays on while a rest runs, so the countdown is there at a glance (iOS drops the lock when hidden)
+  $effect(() => {
+    if (!resting || !navigator.wakeLock) return;
+    let lock: WakeLockSentinel | null = null,
+      asking = false,
+      live = true;
+    const hold = () => {
+      if (asking || document.visibilityState !== 'visible' || (lock && !lock.released)) return;
+      asking = true;
+      navigator.wakeLock.request('screen').then(
+        (l) => {
+          asking = false;
+          if (live) lock = l;
+          else l.release().catch(() => {});
+        },
+        () => (asking = false),
+      );
+    };
+    hold();
+    document.addEventListener('visibilitychange', hold);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', hold);
+      lock?.release().catch(() => {});
+    };
+  });
   const restIn = (node: Element) => (reducedMotion.matches ? {duration: 0} : slide(node, {duration: 260}));
 
   // a stepper button: tap = one step; hold = repeats, faster and faster (400 ms down to 90 ms)
@@ -156,13 +190,12 @@
   {@const pageLeft = (q: SlotView[]) => q.some((x) => loggedSets(s, x.i) < x.sl.sets)}
   {@const pageLogged = (q: SlotView[]) => q.reduce((t, x) => t + loggedSets(s, x.i), 0)}
   {@const tabName = ({e: x, k: j}: {e: number; k: number}) => (pair ? 'AB'[x] + (j + 1) : setName(sl, j))}
-  {@const move = (n: number, j?: number, fromExercise = ei, play_haptic = true) => {
+  {@const move = (n: number, j?: number, fromExercise = ei) => {
     if (n < 0 || n >= pages.length) return;
     const dir = n - pageIndex,
       swap = !dir && j != null && seq[j]?.e !== fromExercise;
     ui.session.page = n;
     ui.session.set = j;
-    if (play_haptic) buzz(5);
     if (dir) scrollTo(0, 0);
     tick().then(() =>
       animate(document.getElementById(dir ? 'exercise' : swap && !pair ? 'exHead' : 'entry'), [
@@ -187,7 +220,6 @@
         ? (p.load ?? inc * 4)
         : Math.max(t === 'L' ? 0 : 1, Math.round((val + inc * sign) * 10) / 10);
     ui.draft[id + t] = inp.value = String(nextValue);
-    buzz(6);
     // the number rolls: up on +, down on −
     animate(
       inp,
@@ -248,20 +280,6 @@
     s.ex = {...s.ex, [at.i]: at.ex};
     for (const t of ['L', 'R', 'I']) delete ui.draft[at.id + t];
     saveSess(s.id);
-    buzz([10, 40, 18]);
-    const undo = () => {
-      if (s.done) return;
-      const sets = s.log[slotKey];
-      if (previousEntry) sets[at.k] = previousEntry;
-      else delete sets[at.k];
-      if (!sets.some(Boolean)) delete s.log[slotKey];
-      s.ex = previousPins;
-      saveSess(s.id);
-      // the numbers come back to the fields, ready to fix and log again
-      Object.assign(ui.draft, {[at.id + 'L']: String(load), [at.id + 'R']: String(reps), [at.id + 'I']: rir});
-      endRest();
-      move(at.page, at.pos);
-    };
     const completed = at.page,
       remaining = pages.findIndex(pageLeft),
       moving_on = !at.done && remaining >= 0;
@@ -271,12 +289,7 @@
       // next set on this screen (wrapping, so a skipped set isn't lost), else the next screen with sets left
       const here = [...at.seq.slice(at.pos + 1), ...at.seq.slice(0, at.pos)].find((x) => !isLogged(x)),
         following = pages.findIndex((q, n) => n > at.page && pageLeft(q));
-      move(
-        here ? at.page : following < 0 ? remaining : following,
-        here ? at.seq.indexOf(here) : undefined,
-        at.ei,
-        false,
-      );
+      move(here ? at.page : following < 0 ? remaining : following, here ? at.seq.indexOf(here) : undefined, at.ei);
       // a superset's A goes straight to B; everything else rests
       const straightToPartner = at.pair && here && here.e !== at.ei && at.ei === 0;
       rest_seconds = straightToPartner ? null : at.restSeconds;
@@ -291,17 +304,19 @@
       receipt: `${load} × ${reps} · RIR ${rirLabel(rir)}`,
       beat_last,
       past_failure: rir === PAST_FAILURE,
-      undo_last_log: undo,
-      mark_rest_skipped: () => {
-        // the stored copy (a state proxy), and only while it is still this log
-        const logged = s.log[slotKey]?.[at.k];
-        if (s.done || !logged || logged.ts !== entry.ts) return;
-        logged.restSkipped = 1;
-        saveSess(s.id);
+      logged: {
+        slot: slotKey,
+        k: at.k,
+        ts: entry.ts as number,
+        previous: previousEntry ?? undefined,
+        pins: previousPins,
+        // Undo brings the numbers back to the fields, ready to fix and log again
+        refill: {[at.id + 'L']: String(load), [at.id + 'R']: String(reps), [at.id + 'I']: rir},
+        page: at.page,
+        pos: at.pos,
       },
     });
     toast(rir === PAST_FAILURE ? 'Past failure: stop a rep sooner' : moving_on ? at.name + ' logged' : headline);
-    if (rir === PAST_FAILURE) buzz([60, 40, 60]);
     tick().then(() => {
       if (!at.done) {
         // the page's bar grows from what was logged before to what is logged now
@@ -482,7 +497,6 @@
                 class={[p.rir === r.v && 'goal', r.v === PAST_FAILURE && 'over']}
                 onclick={() => {
                   ui.draft[id + 'I'] = r.v;
-                  buzz(6);
                 }}
               >
                 {r.l}
@@ -508,15 +522,17 @@
             {#if rest.ends_at}
               <svg class="restRing" viewBox="0 0 44 44" aria-hidden="true">
                 <circle cx="22" cy="22" r="19" />
-                <circle
-                  class="drain"
-                  cx="22"
-                  cy="22"
-                  r="19"
-                  pathLength="1"
-                  style:animation-duration="{rest.total_ms}ms"
-                  style:animation-delay="{rest.ends_at - rest.total_ms - Date.now()}ms"
-                />
+                {#key ringSync}
+                  <circle
+                    class="drain"
+                    cx="22"
+                    cy="22"
+                    r="19"
+                    pathLength="1"
+                    style:animation-duration="{rest.total_ms}ms"
+                    style:animation-delay="{rest.ends_at - rest.total_ms - Date.now()}ms"
+                  />
+                {/key}
               </svg>
             {:else}
               <span class="restGo" aria-hidden="true">
@@ -530,7 +546,10 @@
               <small class={[rest.past_failure && 'over']}>
                 {rest.receipt}{#if rest.beat_last}<span class="beatChip">{rest.beat_last}</span>{/if}<button
                   id="restUndo"
-                  onclick={rest.undo_last_log}
+                  onclick={() => {
+                    const at = undoLog();
+                    if (at) move(at.page, at.pos);
+                  }}
                 >
                   Undo
                 </button>

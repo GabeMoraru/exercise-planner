@@ -1958,9 +1958,31 @@ h2.fieldLabel {
     padding-top: 5px;
     padding-bottom: calc(84px + var(--bottom));
   }
-  /* no tab bar while onboarding */
+  /* first run: no tab bar; the step's next button docks at the foot of the screen, in thumb reach, and the page
+     scrolls under it */
   #header:has(#tabs[hidden]) + main {
-    padding-bottom: calc(28px + var(--bottom));
+    padding-bottom: max(14px, var(--bottom));
+  }
+  main:has(> .obSteps) {
+    display: flex;
+    flex-direction: column;
+  }
+  main:has(> .obSteps) > .primary {
+    order: 1;
+    position: sticky;
+    bottom: max(14px, var(--bottom));
+    z-index: 3;
+    margin-top: auto;
+    /* the page behind it: hidden below the button, fading out above it */
+    box-shadow:
+      0 36px 0 36px var(--bg),
+      0 -14px 26px 8px #0d0d15e6;
+  }
+  main:has(> .obSteps) > .account {
+    order: 2;
+  }
+  main:has(> .obSteps) > section:last-of-type {
+    margin-bottom: 24px;
   }
   .today,
   .weeks {

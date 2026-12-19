@@ -76,8 +76,13 @@ p,
 ol {
   margin: 0;
 }
+/* the page is at least one screen tall (border-box: the top inset included), so a short screen
+   (a workout) can dock its controls at the bottom instead of leaving blank space below them */
 body {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
 }
 button,
 input,
@@ -168,7 +173,7 @@ small,
 }
 #header,
 main {
-  margin: auto;
+  margin-inline: auto;
   width: min(100%, 1176px);
   padding-inline: var(--pad);
 }
@@ -242,6 +247,7 @@ main {
   color: var(--violet);
 }
 main {
+  flex-grow: 1;
   padding-top: 22px;
   padding-bottom: 64px;
 }
@@ -1107,6 +1113,8 @@ details[open] ol {
   perspective: 900px;
   padding-bottom: calc(20px + var(--bottom));
   overflow-x: clip;
+  display: flex;
+  flex-direction: column;
 }
 .sbar #dayName {
   font-size: 1rem;
@@ -1246,12 +1254,10 @@ details[open] ol {
   box-shadow: inset 0 0 0 1px #9883e8;
 }
 .nextBar {
-  margin-top: 14px;
+  margin-top: auto;
 }
 /* a session's prev / list / next: navigation, set apart from the exercise's content above */
-.exTools + .nextBar,
-.histBox + .nextBar {
-  margin-top: 20px;
+.exBody + .nextBar {
   padding-top: 16px;
   border-top: 1px solid var(--line);
 }
@@ -1278,6 +1284,15 @@ h2.fieldLabel {
 }
 #exercise {
   touch-action: pan-y pinch-zoom;
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+}
+.exBody {
+  padding-bottom: 14px;
+}
+.exBody > :last-child {
+  margin-bottom: 0;
 }
 .exThumb {
   flex: none;
@@ -2079,8 +2094,8 @@ h2.fieldLabel {
   .choices {
     margin-top: 6px;
   }
-  .nextBar {
-    margin: 6px 0 0;
+  .exBody {
+    padding-bottom: 6px;
   }
   .logger .primary {
     min-height: 48px;
@@ -2590,7 +2605,6 @@ form label[for='gName'] {
 main.welcome {
   display: grid;
   align-items: center;
-  min-height: 100svh;
   padding-block: clamp(18px, 4vh, 50px) calc(22px + var(--bottom));
 }
 .boot {
@@ -2787,8 +2801,9 @@ main.welcome {
     grid-area: auto;
     border-radius: 20px;
   }
+  /* the demo gives up the room the notch and home indicator take, so the welcome fits one iPhone screen */
   #sample {
-    height: clamp(190px, 36svh, 350px);
+    height: clamp(190px, calc(36svh - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 350px);
   }
   .sampleTools {
     padding: 9px 12px;

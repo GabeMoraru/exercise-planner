@@ -427,172 +427,175 @@
       snapBack(ev.currentTarget);
     }}
   >
-    {#if pair}
-      <h1 class="visuallyHidden">Superset: {EX[pg[0].ex].n} and {EX[pg[1].ex].n}</h1>
-      <div class="ssHead" id="exHead" data-ex={ex}>
-        <SsFlow page={pg} />
-        <SsPicker
-          page={pg}
-          selected={ei}
-          onpick={(n) => {
-            const j = seq.findIndex((x) => x.e === n && !isLogged(x));
-            move(pageIndex, j < 0 ? seq.findLastIndex((x) => x.e === n) : j);
-          }}
-        >
-          {#snippet meta(x)}
-            {@const warmups = warmupLabel(warmupSets(s, x.i))}
-            {EX[x.ex].m + (warmups ? ' · ' : '')}<span class="warmups">{warmups}</span>
-          {/snippet}
-          {#snippet side(x)}
-            {@const n = loggedSets(s, x.i)}
-            <span class={['ssCount', n >= x.sl.sets && 'ok']}>
-              {#if n >= x.sl.sets}<Icon name="check" size={14} />{/if}{n}/{x.sl.sets}
-            </span>
-          {/snippet}
-        </SsPicker>
-      </div>
-    {:else}
-      <div class="exerciseHead" id="exHead" data-ex={ex}>
-        {#if DEMO[ex]}
-          <button class="exThumb" aria-label="Exercise form: {e.n}" onclick={() => demoSheet(ex)}>
-            <RepPreview key={ex} live />
-          </button>
-        {:else}
-          <Muscle group={e.g} delt={e.delt} />
-        {/if}
-        <div>
-          <h1>{e.n}</h1>
-          <div class="meta">
-            <span>
-              <span class="nw">
-                <SetPips total={sl.sets} logged={loggedSets(s, i)} />{setsLabel(sl)}
-              </span>{[e.m, timeLabel(sl.rest) + ' rest', warmupLabel(warmupSets(s, i))]
-                .filter(Boolean)
-                .map((part) => ' · ' + part)
-                .join('')}
-            </span>
-          </div>
+    <!-- the card fills the screen; Next docks at its foot -->
+    <div class="exBody">
+      {#if pair}
+        <h1 class="visuallyHidden">Superset: {EX[pg[0].ex].n} and {EX[pg[1].ex].n}</h1>
+        <div class="ssHead" id="exHead" data-ex={ex}>
+          <SsFlow page={pg} />
+          <SsPicker
+            page={pg}
+            selected={ei}
+            onpick={(n) => {
+              const j = seq.findIndex((x) => x.e === n && !isLogged(x));
+              move(pageIndex, j < 0 ? seq.findLastIndex((x) => x.e === n) : j);
+            }}
+          >
+            {#snippet meta(x)}
+              {@const warmups = warmupLabel(warmupSets(s, x.i))}
+              {EX[x.ex].m + (warmups ? ' · ' : '')}<span class="warmups">{warmups}</span>
+            {/snippet}
+            {#snippet side(x)}
+              {@const n = loggedSets(s, x.i)}
+              <span class={['ssCount', n >= x.sl.sets && 'ok']}>
+                {#if n >= x.sl.sets}<Icon name="check" size={14} />{/if}{n}/{x.sl.sets}
+              </span>
+            {/snippet}
+          </SsPicker>
         </div>
-      </div>
-    {/if}
-    {#if e.uni && !sl.sides}<p class="note">Train both sides, resting between each. Log the weaker side.</p>{/if}
-    <div class="surface logger">
-      {#if seq.length > 1}
-        <div class={['pair setTabs', pair && 'ss']} use:pill>
-          {#each seq as x, j (j)}
-            <button data-set={j} data-e={x.e} aria-pressed={j === pos} onclick={() => move(pageIndex, j)}>
-              {#if isLogged(x)}<Icon name="check" size={16} />{/if}{tabName(x)}
+      {:else}
+        <div class="exerciseHead" id="exHead" data-ex={ex}>
+          {#if DEMO[ex]}
+            <button class="exThumb" aria-label="Exercise form: {e.n}" onclick={() => demoSheet(ex)}>
+              <RepPreview key={ex} live />
             </button>
-          {/each}
+          {:else}
+            <Muscle group={e.g} delt={e.delt} />
+          {/if}
+          <div>
+            <h1>{e.n}</h1>
+            <div class="meta">
+              <span>
+                <span class="nw">
+                  <SetPips total={sl.sets} logged={loggedSets(s, i)} />{setsLabel(sl)}
+                </span>{[e.m, timeLabel(sl.rest) + ' rest', warmupLabel(warmupSets(s, i))]
+                  .filter(Boolean)
+                  .map((part) => ' · ' + part)
+                  .join('')}
+              </span>
+            </div>
+          </div>
         </div>
       {/if}
-      <div id="entry">
-        <div class={['setFields', resting && !done && 'gated']} inert={resting && !done}>
-          <div class="steps">
-            {@render stepper('L', 'Weight (lb)', L)}{@render stepper('R', 'Reps', R)}
-          </div>
-          {#if !p.feeler && p.why}
-            <p class="coach">
-              <span>{p.why}</span>
-            </p>
-          {/if}
-          <div class="fieldRow">
-            <span class="fieldLabel" id="rirLabel">Reps in reserve</span>
-            <span class="rirTarget">Target {rirLabel(p.rir)}</span>
-          </div>
-          <div class="choices" id="rir" role="group" aria-labelledby="rirLabel" use:pill>
-            {#each RIRS as r (r.v)}
-              <button
-                data-rir={r.v}
-                aria-label="RIR {r.l}"
-                aria-pressed={rv === r.v}
-                class={[p.rir === r.v && 'goal', r.v === PAST_FAILURE && 'over']}
-                onclick={() => {
-                  ui.draft[id + 'I'] = r.v;
-                }}
-              >
-                {r.l}
+      {#if e.uni && !sl.sides}<p class="note">Train both sides, resting between each. Log the weaker side.</p>{/if}
+      <div class="surface logger">
+        {#if seq.length > 1}
+          <div class={['pair setTabs', pair && 'ss']} use:pill>
+            {#each seq as x, j (j)}
+              <button data-set={j} data-e={x.e} aria-pressed={j === pos} onclick={() => move(pageIndex, j)}>
+                {#if isLogged(x)}<Icon name="check" size={16} />{/if}{tabName(x)}
               </button>
             {/each}
           </div>
-          <p class={['rirCaption', rv === PAST_FAILURE && 'over']} use:pulse={rv}>
-            {rv == null ? '' : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
-          </p>
-        </div>
-        {#if rest}
-          {@const left = rest.finished || !rest.ends_at ? 0 : Math.max(0, rest.ends_at - now)}
-          <div
-            id="rest"
-            class={['restBar', rest.finished && 'done', !rest.ends_at && 'go', rest.beat_last && 'beat']}
-            transition:restIn
-            onintroend={() =>
-              // once grown, the bar and its Undo may sit below the fold on a small phone (logging scrolls to the top)
-              document
-                .getElementById('log')
-                ?.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth'})}
-          >
-            {#if rest.ends_at}
-              <svg class="restRing" viewBox="0 0 44 44" aria-hidden="true">
-                <circle cx="22" cy="22" r="19" />
-                {#key ringSync}
-                  <circle
-                    class="drain"
-                    cx="22"
-                    cy="22"
-                    r="19"
-                    pathLength="1"
-                    style:animation-duration="{rest.total_ms}ms"
-                    style:animation-delay="{rest.ends_at - rest.total_ms - Date.now()}ms"
-                  />
-                {/key}
-              </svg>
-            {:else}
-              <span class="restGo" aria-hidden="true">
-                <Icon name={rest.nothing_left_to_log ? 'check' : 'right'} />
-              </span>
+        {/if}
+        <div id="entry">
+          <div class={['setFields', resting && !done && 'gated']} inert={resting && !done}>
+            <div class="steps">
+              {@render stepper('L', 'Weight (lb)', L)}{@render stepper('R', 'Reps', R)}
+            </div>
+            {#if !p.feeler && p.why}
+              <p class="coach">
+                <span>{p.why}</span>
+              </p>
             {/if}
-            <div class="restText" role="timer" aria-label={rest.ends_at ? 'Rest' : 'Next'}>
-              <b use:pulse={rest.ends_at}>
-                {rest.ends_at ? timeLabel(Math.ceil(left / 1000)) : rest.headline}
-              </b>
-              <small class={[rest.past_failure && 'over']}>
-                {rest.receipt}{#if rest.beat_last}<span class="beatChip">{rest.beat_last}</span>{/if}<button
-                  id="restUndo"
+            <div class="fieldRow">
+              <span class="fieldLabel" id="rirLabel">Reps in reserve</span>
+              <span class="rirTarget">Target {rirLabel(p.rir)}</span>
+            </div>
+            <div class="choices" id="rir" role="group" aria-labelledby="rirLabel" use:pill>
+              {#each RIRS as r (r.v)}
+                <button
+                  data-rir={r.v}
+                  aria-label="RIR {r.l}"
+                  aria-pressed={rv === r.v}
+                  class={[p.rir === r.v && 'goal', r.v === PAST_FAILURE && 'over']}
                   onclick={() => {
-                    const at = undoLog();
-                    if (at) move(at.page, at.pos);
+                    ui.draft[id + 'I'] = r.v;
                   }}
                 >
-                  Undo
+                  {r.l}
                 </button>
-              </small>
+              {/each}
             </div>
-            {#if resting}<button id="restSkip" aria-label="Skip rest: the set earns half XP" onclick={skipRest}>
-                Skip<small>½ XP</small>
-              </button>{/if}
+            <p class={['rirCaption', rv === PAST_FAILURE && 'over']} use:pulse={rv}>
+              {rv == null ? '' : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
+            </p>
           </div>
-        {/if}
-        <button class="primary" id="log" disabled={resting && !done} onclick={log}>
-          {#if resting && !done}<Icon name="lock" />Log {tabName(seq[pos])} after rest{:else}<Icon name="check" />{done
-              ? 'Update set'
-              : 'Log set'}{/if}
-        </button>
+          {#if rest}
+            {@const left = rest.finished || !rest.ends_at ? 0 : Math.max(0, rest.ends_at - now)}
+            <div
+              id="rest"
+              class={['restBar', rest.finished && 'done', !rest.ends_at && 'go', rest.beat_last && 'beat']}
+              transition:restIn
+              onintroend={() =>
+                // once grown, the bar and its Undo may sit below the fold on a small phone (logging scrolls to the top)
+                document
+                  .getElementById('log')
+                  ?.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth'})}
+            >
+              {#if rest.ends_at}
+                <svg class="restRing" viewBox="0 0 44 44" aria-hidden="true">
+                  <circle cx="22" cy="22" r="19" />
+                  {#key ringSync}
+                    <circle
+                      class="drain"
+                      cx="22"
+                      cy="22"
+                      r="19"
+                      pathLength="1"
+                      style:animation-duration="{rest.total_ms}ms"
+                      style:animation-delay="{rest.ends_at - rest.total_ms - Date.now()}ms"
+                    />
+                  {/key}
+                </svg>
+              {:else}
+                <span class="restGo" aria-hidden="true">
+                  <Icon name={rest.nothing_left_to_log ? 'check' : 'right'} />
+                </span>
+              {/if}
+              <div class="restText" role="timer" aria-label={rest.ends_at ? 'Rest' : 'Next'}>
+                <b use:pulse={rest.ends_at}>
+                  {rest.ends_at ? timeLabel(Math.ceil(left / 1000)) : rest.headline}
+                </b>
+                <small class={[rest.past_failure && 'over']}>
+                  {rest.receipt}{#if rest.beat_last}<span class="beatChip">{rest.beat_last}</span>{/if}<button
+                    id="restUndo"
+                    onclick={() => {
+                      const at = undoLog();
+                      if (at) move(at.page, at.pos);
+                    }}
+                  >
+                    Undo
+                  </button>
+                </small>
+              </div>
+              {#if resting}<button id="restSkip" aria-label="Skip rest: the set earns half XP" onclick={skipRest}>
+                  Skip<small>½ XP</small>
+                </button>{/if}
+            </div>
+          {/if}
+          <button class="primary" id="log" disabled={resting && !done} onclick={log}>
+            {#if resting && !done}<Icon name="lock" />Log {tabName(seq[pos])} after rest{:else}<Icon
+                name="check"
+              />{done ? 'Update set' : 'Log set'}{/if}
+          </button>
+        </div>
       </div>
-    </div>
-    <HistBox
-      history={exHistory(key, s.id).slice().reverse()}
-      first_time_hint="First time: pick a weight you can lift {p.reps}× with {rirLabel(p.rir)} left."
-    />
-    <!-- the exercise's reference rows, one grouped card; the bar below is navigation, set apart -->
-    <div class="exTools">
-      <SetupRow station={key} onclick={() => openMachineSetup(key)} />
-      {#if DEMO[ex]}
-        <button class="text cueLine" id="form" onclick={() => demoSheet(ex)}>
-          <span class="cuePlay" aria-hidden="true"><Icon name="play" size={14} /></span><span>
-            <strong>Exercise form</strong>{HOW[ex]?.s[0] || 'How to do it'}
-          </span><Icon name="right" size={17} />
-        </button>
-      {/if}
+      <HistBox
+        history={exHistory(key, s.id).slice().reverse()}
+        first_time_hint="First time: pick a weight you can lift {p.reps}× with {rirLabel(p.rir)} left."
+      />
+      <!-- the exercise's reference rows, one grouped card; the bar below is navigation, set apart -->
+      <div class="exTools">
+        <SetupRow station={key} onclick={() => openMachineSetup(key)} />
+        {#if DEMO[ex]}
+          <button class="text cueLine" id="form" onclick={() => demoSheet(ex)}>
+            <span class="cuePlay" aria-hidden="true"><Icon name="play" size={14} /></span><span>
+              <strong>Exercise form</strong>{HOW[ex]?.s[0] || 'How to do it'}
+            </span><Icon name="right" size={17} />
+          </button>
+        {/if}
+      </div>
     </div>
     <div class="nextBar">
       <button

@@ -44,7 +44,11 @@ export const GUIDE: GuideSection[] = [
       },
       {
         heading: 'You do',
-        points: ['Warm up, then hit each target.', 'Log the weight, reps and RIR of every working set.'],
+        points: [
+          'Warm up, then hit each target.',
+          'Log the weight, reps and RIR of every working set.',
+          'Every logged set earns XP, whatever the numbers. Friends can follow along if you share.',
+        ],
       },
     ],
   },

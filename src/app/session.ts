@@ -3,7 +3,7 @@ import {today} from '../lib/clock.svelte.ts';
 import {weekdayAndDayOfMonth} from '../lib/dates.ts';
 import {buzz, toast} from '../lib/feedback.svelte.ts';
 import {curBlock, microNo, preview, templatesOf} from '../model/plan.svelte.ts';
-import {badges, points, POINTS, sessionPoints} from '../model/points.svelte.ts';
+import {badges, points, sessionPoints} from '../model/points.svelte.ts';
 import {canShare, shareName} from './friends.svelte.ts';
 import {plan} from '../model/schedule.svelte.ts';
 import {countSets, exAt, freezeVer, pagesOf, prevEntry, slotsOf, verdict} from '../model/select.svelte.ts';
@@ -74,7 +74,6 @@ export function startRest({
 export function skipRest() {
   ui.rest?.mark_rest_skipped();
   endRest();
-  toast(`Rest skipped: that set earns ${POINTS.setRestSkipped} XP`);
 }
 export function endRest() {
   clearTimeout(restFinishTimer);

@@ -1428,12 +1428,21 @@ h2.fieldLabel {
 }
 #restSkip {
   flex: none;
+  flex-direction: column;
+  gap: 0;
   min-width: 48px;
   padding: 0 10px;
   border-radius: 13px;
   background: #ffffff0a;
   color: var(--violet);
   font-size: var(--t-label);
+  line-height: 1.1;
+}
+/* what skipping costs, said before the tap */
+#restSkip small {
+  color: var(--muted);
+  font-size: 0.625rem;
+  font-weight: 650;
 }
 #restUndo {
   min-height: 32px;

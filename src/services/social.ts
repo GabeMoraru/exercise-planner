@@ -140,6 +140,11 @@ export async function sendCheer(friendUid: string, session: string, label: strin
     at: Date.now(),
   });
 }
+/** whether you are still in the friend's list (a friend may read their own entry there) */
+export async function stillFriendOf(friendUid: string): Promise<boolean> {
+  const {backend, uid} = signedIn();
+  return !!(await backend.getDocument(`share/${friendUid}/friends/${uid}`).catch(() => null));
+}
 export async function listCheers(): Promise<Cheer[]> {
   const {backend, uid} = signedIn();
   return (await backend.listDocuments(`share/${uid}/cheers`)).map((d) => d.data() as Cheer).sort((a, b) => b.at - a.at);

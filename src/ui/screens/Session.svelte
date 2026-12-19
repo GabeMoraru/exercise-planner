@@ -459,9 +459,14 @@
         <div>
           <h1>{e.n}</h1>
           <div class="meta">
-            <span class="nw">
-              <SetPips total={sl.sets} logged={loggedSets(s, i)} />{sl.sets + (sl.sets === 1 ? ' set' : ' sets')}
-            </span>{['', e.m, timeLabel(sl.rest) + ' rest', warmupLabel(warmupSets(s, i))].filter(Boolean).join(' · ')}
+            <span>
+              <span class="nw">
+                <SetPips total={sl.sets} logged={loggedSets(s, i)} />{sl.sets + (sl.sets === 1 ? ' set' : ' sets')}
+              </span>{[e.m, timeLabel(sl.rest) + ' rest', warmupLabel(warmupSets(s, i))]
+                .filter(Boolean)
+                .map((part) => ' · ' + part)
+                .join('')}
+            </span>
           </div>
         </div>
       </div>
@@ -574,14 +579,17 @@
       history={exHistory(key, s.id).slice().reverse()}
       first_time_hint="First time: pick a weight you can lift {p.reps}× with {rirLabel(p.rir)} left."
     />
-    <SetupRow station={key} onclick={() => openMachineSetup(key)} />
-    {#if DEMO[ex]}
-      <button class="text cueLine" id="form" onclick={() => demoSheet(ex)}>
-        <span class="cuePlay" aria-hidden="true"><Icon name="play" size={14} /></span><span>
-          <strong>Exercise form</strong>{HOW[ex]?.s[0] || 'How to do it'}
-        </span><Icon name="right" size={17} />
-      </button>
-    {/if}
+    <!-- the exercise's reference rows, one grouped card; the bar below is navigation, set apart -->
+    <div class="exTools">
+      <SetupRow station={key} onclick={() => openMachineSetup(key)} />
+      {#if DEMO[ex]}
+        <button class="text cueLine" id="form" onclick={() => demoSheet(ex)}>
+          <span class="cuePlay" aria-hidden="true"><Icon name="play" size={14} /></span><span>
+            <strong>Exercise form</strong>{HOW[ex]?.s[0] || 'How to do it'}
+          </span><Icon name="right" size={17} />
+        </button>
+      {/if}
+    </div>
     <div class="nextBar">
       <button
         class="round"

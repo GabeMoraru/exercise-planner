@@ -1248,6 +1248,13 @@ details[open] ol {
 .nextBar {
   margin-top: 14px;
 }
+/* a session's prev / list / next: navigation, set apart from the exercise's content above */
+.exTools + .nextBar,
+.histBox + .nextBar {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
 .nextBar button:last-child {
   padding: 0 14px;
 }
@@ -3126,6 +3133,45 @@ main.setup section {
 .setupRow:before {
   display: none;
 }
+/* in a session: Machine setup and Exercise form share one card, a hairline between them (inset past the icons) */
+.exTools {
+  margin: 18px 0 0;
+  border-radius: 18px;
+  background: var(--raised);
+  overflow: hidden;
+}
+.exTools .setupRow {
+  margin: 0;
+  border-radius: 0 !important;
+  background: none;
+}
+.exTools .setupRow > svg:first-child {
+  flex: none;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  padding: 10px;
+  border-radius: 50%;
+  background: #ffffff0d;
+}
+.exTools .cueLine {
+  position: relative;
+  align-items: center;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 0;
+}
+.exTools .cueLine:before {
+  position: absolute;
+  content: '';
+  inset: 0 0 auto 65px;
+  height: 1px;
+  background: var(--line);
+}
+.exTools .cueLine:active,
+.exTools .setupRow:active {
+  background: #ffffff0a;
+}
 
 /* Planner and in-session controls */
 .setup {
@@ -3511,6 +3557,10 @@ main.setup section {
 
 .histBox {
   margin: 14px 0 4px;
+}
+/* in a session, History starts a new section below the logger card */
+.logger + .histBox {
+  margin-top: 22px;
 }
 .histEmpty {
   margin: 0;

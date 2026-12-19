@@ -362,7 +362,7 @@
     <button class="round" id="back" aria-label="Back to Today" onclick={() => goTo('today')}>
       <Icon name="left" />
     </button>
-    <button id="jump" onclick={jump}>{templatesOf(s)[s.tpl].name} <Icon name="down" size={16} /></button><button
+    <span id="dayName">{templatesOf(s)[s.tpl].name}</span><button
       class="text"
       id="finish"
       onclick={() => {

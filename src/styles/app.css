@@ -957,7 +957,7 @@ html[data-nav] #v {
   view-transition-name: screen;
 }
 html[data-nav] #heroName,
-html[data-nav] #jump {
+html[data-nav] #dayName {
   view-transition-name: workout-title;
 }
 ::view-transition-group(*) {
@@ -1108,7 +1108,7 @@ details[open] ol {
   padding-bottom: calc(20px + var(--bottom));
   overflow-x: clip;
 }
-.sbar #jump {
+.sbar #dayName {
   font-size: 1rem;
   font-weight: 550;
   letter-spacing: -0.025em;
@@ -3330,7 +3330,7 @@ main.setup section {
 .heading h2,
 .sheetHead h2,
 #sampleName,
-.sbar #jump,
+.sbar #dayName,
 .datebox b {
   font-family: Unbounded, sans-serif;
 }

@@ -83,7 +83,7 @@ const docs = {
       await p.waitForFunction(() => window.T && !T.ui.booting);
       await p.waitForTimeout(400);
     };
-    await open(p, 600);
+    await open(p, {settleMs: 600});
 
     // Ana: Progress → Friends, sharing starts off
     await tap('#levelBtn');

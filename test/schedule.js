@@ -234,7 +234,7 @@ CASES.push(
   for (const c of CASES) {
     const p = await b.newPage();
     await p.clock.setFixedTime(new Date(c.now));
-    await open(p, 300);
+    await open(p, {settleMs: 300});
     const got = await p.evaluate((c) => {
       const st = T.store;
       st.cfg = T.norm(c.cfg);

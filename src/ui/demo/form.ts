@@ -1343,7 +1343,6 @@ interface PreviewState {
   elapsed: number;
   last: number;
   shown?: number;
-  cost: number;
   /** the Welcome preview's slow camera sway: a camera with one zoom for the whole arc */
   sway?: {view: ReturnType<typeof camera>; zoom: number; seconds: number; amount: number; yaw: number};
 }
@@ -1393,6 +1392,7 @@ function previewTick(now: number) {
     rankPreviews();
   }
   const panel = document.getElementById('panel') as HTMLDialogElement | null;
+  let runnable = false;
   for (const canvas of drawn) {
     const state = previewState.get(canvas);
     if (!state?.draw || !canvas.isConnected || !state.seen) {
@@ -1403,40 +1403,46 @@ function previewTick(now: number) {
       canvas.closest('button')?.hasAttribute('data-paused') ||
       (panel && panel.open !== panel.contains(canvas)) ||
       !(state.live || moving.has(canvas));
-    // live previews run at the display rate while they stay cheap; list thumbnails at 15 fps
-    const step = state.live ? (state.cost > 9 ? 30 : 0) : 62;
+    // live previews at 30 fps (they can run for a whole workout), list thumbnails at 15 fps
+    const step = state.live ? 30 : 62;
     if (held) state.last = now;
-    else if (now - state.last >= step) {
-      const dt = Math.min(150, now - state.last) / 1000;
-      state.elapsed += dt;
-      state.last = now;
-      const {period, phase, lift, hold} = state.rep,
-        t = state.elapsed,
-        x = phase(t % period);
-      let turned = false;
-      if (state.sway) {
-        const sway = state.sway,
-          // the camera drifts back toward the main angle while the rep holds at the top
-          holding = t % period > lift && t % period < lift + hold;
-        sway.seconds += dt;
-        sway.amount += ((holding ? 0.4 : 1) - sway.amount) * Math.min(1, dt * 2.5);
-        const yaw = SWAY_DEGREES * sway.amount * Math.sin((2 * Math.PI * sway.seconds) / SWAY_SECONDS);
-        if (Math.abs(yaw - sway.yaw) > 0.04) {
-          const [base, pitch] = specs[state.key].view;
-          state.draw = sway.view([base + yaw, pitch], false, false, true, sway.zoom);
-          sway.yaw = yaw;
-          turned = true;
+    else {
+      runnable = true;
+      if (now - state.last >= step) {
+        const dt = Math.min(150, now - state.last) / 1000;
+        state.elapsed += dt;
+        state.last = now;
+        const {period, phase, lift, hold} = state.rep,
+          t = state.elapsed,
+          x = phase(t % period);
+        let turned = false;
+        if (state.sway) {
+          const sway = state.sway,
+            // the camera drifts back toward the main angle while the rep holds at the top
+            holding = t % period > lift && t % period < lift + hold;
+          sway.seconds += dt;
+          sway.amount += ((holding ? 0.4 : 1) - sway.amount) * Math.min(1, dt * 2.5);
+          const yaw = SWAY_DEGREES * sway.amount * Math.sin((2 * Math.PI * sway.seconds) / SWAY_SECONDS);
+          if (Math.abs(yaw - sway.yaw) > 0.04) {
+            const [base, pitch] = specs[state.key].view;
+            state.draw = sway.view([base + yaw, pitch], false, false, true, sway.zoom);
+            sway.yaw = yaw;
+            turned = true;
+          }
         }
-      }
-      if (x !== state.shown || turned) {
-        const begin = performance.now();
-        state.draw(x, state.key === 'dbcurl' && Math.floor(t / period) % 2 === 1);
-        state.cost = state.cost * 0.9 + (performance.now() - begin) * 0.1;
-        state.shown = x;
+        if (x !== state.shown || turned) {
+          state.draw(x, state.key === 'dbcurl' && Math.floor(t / period) % 2 === 1);
+          state.shown = x;
+        }
       }
     }
   }
-  if (drawn.size) previewFrame = requestAnimationFrame(previewTick);
+  if (!drawn.size) return;
+  // while nothing can move (a sheet covers them, paused, scrolled out of the top ranks) look again a few times a
+  // second instead of every frame
+  previewFrame = runnable
+    ? requestAnimationFrame(previewTick)
+    : window.setTimeout(() => (previewFrame = requestAnimationFrame(previewTick)), 400);
 }
 function runPreviews() {
   if (!previewFrame && drawn.size && !reducedMotion.matches) previewFrame = requestAnimationFrame(previewTick);
@@ -1494,7 +1500,6 @@ function watchPreview(canvas: HTMLCanvasElement, key: string) {
     rep: cadence(key),
     elapsed: 0,
     last: 0,
-    cost: 0,
   };
   previewState.set(canvas, state);
   previewObserver ??= new IntersectionObserver(

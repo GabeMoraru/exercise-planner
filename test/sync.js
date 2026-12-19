@@ -23,7 +23,7 @@ const cfg = {
   p.on('pageerror', (e) => errors.push(e.message));
   await p.clock.setFixedTime(new Date('2026-12-17T09:00:00'));
   await p.addInitScript(fakeFirebase, {uid: 'u1', docs: {'data/users/u1/cfg': {j: JSON.stringify(cfg)}}});
-  await open(p, 400);
+  await open(p, {settleMs: 400});
   await p.evaluate(() => T.goTo('week'));
   await p.waitForTimeout(300);
   const pick = async (mode) => {

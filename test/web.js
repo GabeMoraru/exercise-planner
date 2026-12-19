@@ -44,7 +44,7 @@ const check = (ok, name, info) => {
     await p.waitForTimeout(500);
   };
   try {
-    await open(p, 500);
+    await open(p, {settleMs: 500});
     let s = await screen();
     check(s.main === 'welcome' && s.msg === '' && !s.header, 'signed out: the sign-in screen, no header or tabs', s);
     check(

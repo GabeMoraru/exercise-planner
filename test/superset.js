@@ -26,7 +26,7 @@ const check = (ok, name, info = '') => {
   p.on('pageerror', (e) => errors.push(e.message));
   await p.clock.setFixedTime(new Date('2026-12-19T09:00:00')); // Saturday: home gym, UB is next
   await p.addInitScript((c) => localStorage.setItem('wp1', JSON.stringify({cfg: c, sess: {}})), cfg);
-  await open(p, 400);
+  await open(p, {settleMs: 400});
   const plan = await p.evaluate(() => {
     const out = [];
     for (const bk of T.blocks())
@@ -194,7 +194,7 @@ const check = (ok, name, info = '') => {
     const q = await b.newPage({viewport: {width, height: 700}});
     await q.clock.setFixedTime(new Date('2026-12-19T09:00:00'));
     await q.addInitScript((c) => localStorage.setItem('wp1', JSON.stringify({cfg: c, sess: {}})), cfg);
-    await open(q, 300);
+    await open(q, {settleMs: 300});
     const clipped = () =>
       q.evaluate(() =>
         [...document.querySelectorAll('.ssCard,.ssCard *,.ssHead,.ssHead *')]

@@ -1361,7 +1361,16 @@ h2.fieldLabel {
   stroke: var(--mint);
   stroke-linecap: round;
   stroke-dasharray: 1;
-  transition: stroke-dashoffset 0.25s linear;
+  /* duration = the rest, delay = minus the time already rested (Session.svelte): one animation, not a redraw per tick */
+  animation: restDrain linear forwards;
+}
+@keyframes restDrain {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 1;
+  }
 }
 .restBar.done .restRing circle {
   stroke: var(--mint);

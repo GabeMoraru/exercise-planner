@@ -74,7 +74,8 @@ export function norm(saved: Partial<Config>): Config {
 
 export function saveLocal(): boolean {
   try {
-    localStorage.setItem(LOCAL_KEY, JSON.stringify(store));
+    // a plain copy serializes several times faster than walking the deep $state proxy
+    localStorage.setItem(LOCAL_KEY, JSON.stringify($state.snapshot(store)));
     return true;
   } catch {
     return false;

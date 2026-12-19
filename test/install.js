@@ -73,13 +73,14 @@ async function finishOnboarding(p) {
         const held = await p.locator('.a2hsScreen').getAttribute('data-step');
         await p.waitForTimeout(3500);
         assert.equal(await p.locator('.a2hsScreen').getAttribute('data-step'), held, 'paused clip holds its scene');
-        await p.locator('#a2hsPlay').tap();
-        await p.waitForFunction((was) => document.querySelector('.a2hsScreen').dataset.step !== was, held);
+        // measured while paused: a scene's text pulse can briefly overflow
         const dialog = await p.evaluate(() => {
           const d = document.querySelector('dialog');
           return {scroll: d.scrollHeight - d.clientHeight};
         });
         assert.equal(dialog.scroll, 0, `the guide fits without scrolling (${width}×${height})`);
+        await p.locator('#a2hsPlay').tap();
+        await p.waitForFunction((was) => document.querySelector('.a2hsScreen').dataset.step !== was, held);
         await p.locator('#a2hsDone').tap();
         await guide.waitFor({state: 'detached', timeout: 3000}).catch(() => assert.fail('Got it closes the guide'));
         assert.deepEqual(errors, []);

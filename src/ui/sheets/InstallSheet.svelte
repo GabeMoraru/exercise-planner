@@ -68,7 +68,10 @@
       [SETTLE_MS, () => aim(scene)],
       [SCENES[scene].ms, () => show((scene + 1) % SCENES.length)],
     ];
-    timers = events.filter(([at]) => at > sceneElapsed).map(([at, run]) => setTimeout(run, at - sceneElapsed));
+    // a pause past the scene's end (a late timer) still moves on at once; only the earlier events are skipped
+    timers = events
+      .filter(([at], i) => i === events.length - 1 || at > sceneElapsed)
+      .map(([at, run]) => setTimeout(run, Math.max(0, at - sceneElapsed)));
   }
   function stop() {
     timers.forEach(clearTimeout);

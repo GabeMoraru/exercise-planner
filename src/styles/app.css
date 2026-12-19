@@ -1209,7 +1209,8 @@ details[open] ol {
   padding: 9px 5px 5px;
   transition: box-shadow 0.15s;
 }
-.step:focus-within {
+/* typing in the box; a tapped - or + keeps focus but must not hide the target ring */
+.step:has(input:focus) {
   box-shadow: 0 0 0 2px var(--violet);
 }
 .step input:focus-visible {
@@ -1244,7 +1245,7 @@ details[open] ol {
 }
 /* the prescription: while a box holds it, it wears the mint ring of the RIR target. Moved off it (- +, typing),
    the label gives way to "Target 30.5", which puts it back */
-.step.onTarget:not(:focus-within) {
+.step.onTarget:not(:has(input:focus)) {
   box-shadow: inset 0 0 0 1px var(--mint);
 }
 .step .fieldLabel {
@@ -1380,7 +1381,7 @@ h2.fieldLabel {
   color: #b3b2c633;
 }
 /* an empty weight asks for a value */
-.step:has(input:placeholder-shown):not(:focus-within) {
+.step:has(input:placeholder-shown):not(:has(input:focus)) {
   box-shadow: 0 0 0 1.5px #beaaff66;
 }
 .step button {

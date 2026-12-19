@@ -102,6 +102,31 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await p.evaluate(() => (T.store.cfg.days = T.store.cfg.days.map((d) => ({...d, s: 'pref'}))));
     assert.equal((await weeks())[0][1], 4, 'more lift days later never raise a frozen target');
 
+    // finished weeks are history: changing the usual week later moves neither their results nor XP, either way
+    await seed(cfg(), ['2027-01-04', '2027-01-05', '2027-01-11', '2027-01-12']);
+    await p.waitForTimeout(50);
+    assert.equal(await p.evaluate(() => T.store.cfg.weeksFinal), '2027-01-11');
+    const history = async () => [
+      (await weeks())
+        .slice(0, 2)
+        .map((w) => w[4])
+        .join(),
+      await xp(),
+    ];
+    const past = await history();
+    assert.equal(past[0], 'missed,missed');
+    await p.evaluate(
+      () => (T.store.cfg.days = T.store.cfg.days.map((d, i) => ({...d, s: [1, 2].includes(i) ? 'pref' : 'rest'}))),
+    );
+    assert.deepEqual(await history(), past, 'fewer lift days later: past weeks stay missed, no free XP');
+    await p.evaluate(() => (T.store.cfg.days = T.store.cfg.days.map((d) => ({...d, s: 'pref'}))));
+    assert.deepEqual(await history(), past, 'and back: nothing lost');
+
+    // a workout dated ahead of this device's clock (another time zone) still leaves this week to show
+    await seed(cfg(), ['2027-01-27']);
+    assert.equal((await weeks()).at(-1)[0], '2027-01-18', 'this week is there');
+    assert.equal(await p.evaluate(() => T.points().week.monday), '2027-01-18');
+
     // a reached target stays reached: forcing an extra day afterwards raises neither the target nor costs XP
     await seed(cfg({days: days([1, 2])}), ['2027-01-11', '2027-01-12', '2027-01-18', '2027-01-19']);
     await p.waitForTimeout(50);
@@ -174,6 +199,7 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     await fresh.fill('#R', '5');
     await tap('[data-rir="1"]');
     await tap('#log');
+    assert.match(await fresh.locator('#restSkip').innerText(), /Skip\s*½ XP/, 'Skip says what it costs first');
     await tap('#restSkip');
     assert.equal(
       await fresh.evaluate(

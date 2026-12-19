@@ -109,16 +109,21 @@ const allWeeks = $derived.by(() => {
     first = done[0]?.date ?? today(),
     now = monday(today()),
     trained = new Set(done.map((s) => s.date)),
-    days = daysIn(done);
+    days = daysIn(done),
+    final = store.cfg.weeksFinal ?? '';
   const out: Week[] = [];
   let streak = 0;
-  for (let m = monday(first); m <= now; m = add(m, 7)) {
-    // a week's target is the lower of what it was when first seen (frozen) and what it is now: adding training
-    // later never raises it (a reached target stays reached), and facts that arrive late (a synced workout that
-    // starts a deload) can still lower it
+  // from the first workout's week (this week at the latest: a workout dated ahead of this device's clock waits)
+  for (let m = monday(first < today() ? first : today()); m <= now; m = add(m, 7)) {
+    // a finished week keeps the target it ended with: today's settings never rewrite history. Until then it is the
+    // lower of what it was when first seen and what it is now: adding training never raises it (a reached target
+    // stays reached), while a late fact (a synced workout that starts a deload) can still lower it
     const frozen = store.cfg.weekTargets?.[m],
-      target = Math.min(frozen?.[0] ?? WEEK_TARGET, capacity(m, first, trained, 0)),
-      excused = Math.min(target, frozen?.[1] ?? WEEK_TARGET, capacity(m, first, trained, SKIPS_EXCUSED)),
+      ended = !!frozen && m <= final,
+      target = ended ? frozen[0] : Math.min(frozen?.[0] ?? WEEK_TARGET, capacity(m, first, trained, 0)),
+      excused = ended
+        ? frozen[1]
+        : Math.min(target, frozen?.[1] ?? WEEK_TARGET, capacity(m, first, trained, SKIPS_EXCUSED)),
       count = days.get(m)?.size ?? 0,
       multiplier = multiplierFor(streak);
     const result: WeekResult =
@@ -147,15 +152,25 @@ export function weekSummary(w: Week): string {
   if (w.result === 'missed') return 'Last week came up short. Streak reset.';
   return 'Rest week done';
 }
-/** Freezes each week's target as first seen (this week's too); call only once the account's data is in.
-    Returns the weeks that finished since the last call (to say how they went), or null when nothing changed. */
+/** Freezes each week's target as first seen (this week's too), and a week's final target once it ends; call only once
+    the account's data is in. Returns the weeks that ended since the last call (to say how they went; none the first
+    time, when all of history settles at once), or null when nothing changed. */
 export function settleWeeks(): Week[] | null {
   const now = monday(today()),
-    fresh = weeks().filter((w) => !store.cfg.weekTargets?.[w.monday]);
-  if (!fresh.length) return null;
+    final = store.cfg.weeksFinal,
+    all = weeks(),
+    seen = all.filter((w) => !store.cfg.weekTargets?.[w.monday]),
+    ended = all.filter((w) => w.monday < now && w.monday > (final ?? '')),
+    // an open week's target only ever comes down: once lower, putting the days back can't take a hit away
+    lowered = all.filter((w) => {
+      const frozen = store.cfg.weekTargets?.[w.monday];
+      return !!frozen && w.monday > (final ?? '') && (w.target < frozen[0] || w.excused < frozen[1]);
+    });
+  if (!seen.length && !ended.length && !lowered.length) return null;
   store.cfg.weekTargets ??= {};
-  for (const w of fresh) store.cfg.weekTargets[w.monday] = [w.target, w.excused];
-  return fresh.filter((w) => w.monday < now);
+  for (const w of [...seen, ...ended, ...lowered]) store.cfg.weekTargets[w.monday] = [w.target, w.excused];
+  if (ended.length) store.cfg.weeksFinal = ended[ended.length - 1].monday;
+  return final ? ended : [];
 }
 
 /* ---------- XP ---------- */

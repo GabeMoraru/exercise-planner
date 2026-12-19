@@ -205,7 +205,11 @@ export function prescribe(sess: AnySession, slotIdx: number, setIdx: number): Pr
   const last = prevEntry(key, setIdx, id);
   if (prior) {
     const S0 = strength(prior.load, prior.reps, prior.rir) * 0.97;
-    return {...choose(S0, t, lo, hi, step, prior.load, mx), why: ''};
+    // later sets follow today's: the one before (on this side, for a set done per side)
+    return {
+      ...choose(S0, t, lo, hi, step, prior.load, mx),
+      why: (slot.sides ? 'This side, last set ' : 'Last set ') + logLabel(prior),
+    };
   }
   const bk = blockOf(sess),
     ph: Phase = bk.gen ? phase(bk, sess.micro || 1) : {};
@@ -344,12 +348,14 @@ export function pagesOf(s: AnySession): SlotView[][] {
 }
 // set order on a screen: A1, B1, A2, B2… for a pair
 /** set order on a screen; e = which exercise of the page, k = its set */
-export function setSeq(pg: {sl: {sets: number}}[]): {e: number; k: number}[] {
+export function setSeq(pg: {sl: Pick<Slot, 'sets' | 'sides'>}[]): {e: number; k: number}[] {
   const out: {e: number; k: number}[] = [],
-    n = Math.max(...pg.map((x) => x.sl.sets));
-  for (let k = 0; k < n; k++)
+    // a round is one set of each exercise; a set done per side takes both sides in its turn
+    width = (x: (typeof pg)[number]) => (x.sl.sides ? 2 : 1),
+    rounds = Math.max(...pg.map((x) => x.sl.sets / width(x)));
+  for (let r = 0; r < rounds; r++)
     pg.forEach((x, e) => {
-      if (k < x.sl.sets) out.push({e, k});
+      for (let k = r * width(x); k < Math.min((r + 1) * width(x), x.sl.sets); k++) out.push({e, k});
     });
   return out;
 }
@@ -437,7 +443,6 @@ const REG: Record<string, string> = {
   curlSL: 'lengthened',
   curlL: 'shortened',
 };
-const SIDES = new Set(['toepress', 'legextU']);
 // role of each exercise, for fill-ins when a gym lacks every listed option
 export const ROLEX: Record<string, string[]> = {},
   ROLEOF: Record<string, string> = {};
@@ -487,15 +492,13 @@ export function autoTpl(f1: MuscleGroup[], f2: MuscleGroup[], prev?: Templates):
     const slots = ROLES[t].map((r) => {
       const v = pairs[r][ab],
         ex = optEx(v),
-        e = EX[ex[0]],
-        sd = SIDES.has(v);
+        e = EX[ex[0]];
       return {
         ex: ex.length > 1 ? ex : ex[0],
         role: r,
         sup: SUPER[r] ? 1 : undefined,
         reg: REG[v],
         range: r === 'neck' ? [6, 10] : e.c ? [5, 8] : [5, 10],
-        sides: sd ? 1 : undefined,
       } as Slot;
     });
     tpl[d] = {name: TPL[d].name, type: t, slots: orderSlots(slots, f1, f2)};

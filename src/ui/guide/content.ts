@@ -395,7 +395,7 @@ export const GUIDE: GuideSection[] = [
           'Failure: the point where the next full rep won’t go up.',
           'Compound: works several joints, like a press or row.',
           'Isolation: works one joint, like a curl or raise.',
-          'Unilateral: one side at a time.',
+          'Unilateral: one side at a time. Each set is done once per side.',
           'Superset: two exercises back to back, no rest between.',
         ],
       },

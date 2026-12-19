@@ -7,6 +7,7 @@
   import {openSheet} from '../../app/sheet.svelte.ts';
   import {ui} from '../../app/ui.svelte.ts';
   import {timeLabel} from '../../lib/dates.ts';
+  import {fmtL} from '../../lib/format.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
   import {animate, EASE, reducedMotion} from '../../lib/motion.ts';
   import {EX, PAST_FAILURE, RIRS, rirLabel} from '../../model/data.ts';
@@ -35,7 +36,7 @@
   import SetupRow from '../parts/SetupRow.svelte';
   import SsFlow from '../parts/SsFlow.svelte';
   import SsPicker from '../parts/SsPicker.svelte';
-  import {setName} from '../setName.ts';
+  import {pairSetName, setName, setsLabel} from '../setName.ts';
   import {demoSheet, openMachineSetup} from '../sheets/index.ts';
   import FinishSheet from '../sheets/FinishSheet.svelte';
   import JumpSheet from '../sheets/JumpSheet.svelte';
@@ -55,7 +56,7 @@
 
   // what each reps-in-reserve pick means, said plainly under the choices
   const RIR_MEANING: Record<number, string> = {
-    [PAST_FAILURE]: 'a rep past failure. Stop 1 rep sooner',
+    [PAST_FAILURE]: 'past failure. Stop 1 rep sooner',
     0: 'nothing left',
     0.5: 'maybe one left',
     1: 'one rep left',
@@ -190,7 +191,8 @@
   {@const all = count === total}
   {@const pageLeft = (q: SlotView[]) => q.some((x) => loggedSets(s, x.i) < x.sl.sets)}
   {@const pageLogged = (q: SlotView[]) => q.reduce((t, x) => t + loggedSets(s, x.i), 0)}
-  {@const tabName = ({e: x, k: j}: {e: number; k: number}) => (pair ? 'AB'[x] + (j + 1) : setName(sl, j))}
+  {@const tabName = ({e: x, k: j}: {e: number; k: number}) =>
+    pair ? pairSetName('AB'[x], pg[x].sl, j) : setName(sl, j)}
   {@const move = (n: number, j?: number, fromExercise = ei) => {
     if (n < 0 || n >= pages.length) return;
     const dir = n - pageIndex,
@@ -211,16 +213,9 @@
     );
   }}
   {@const field = (t: 'L' | 'R') => document.getElementById(t) as HTMLInputElement}
-  {@const step = (t: 'L' | 'R', sign: number) => {
-    const inp = field(t),
-      inc = t === 'L' ? stepOf(key) : 1;
-    const val = Number(inp.value.replace(',', '.')) || 0;
-    // an empty weight starts from the prescription, else a light first guess (4 steps), not from 0
-    const nextValue =
-      t === 'L' && !inp.value.trim()
-        ? (p.load ?? inc * 4)
-        : Math.max(t === 'L' ? 0 : 1, Math.round((val + inc * sign) * 10) / 10);
-    ui.draft[id + t] = inp.value = String(nextValue);
+  {@const setField = (t: 'L' | 'R', value: number, sign: number) => {
+    const inp = field(t);
+    ui.draft[id + t] = inp.value = String(value);
     // the number rolls: up on +, down on −
     animate(
       inp,
@@ -230,6 +225,17 @@
       ],
       180,
     );
+  }}
+  {@const step = (t: 'L' | 'R', sign: number) => {
+    const inp = field(t),
+      inc = t === 'L' ? stepOf(key) : 1;
+    const val = Number(inp.value.replace(',', '.')) || 0;
+    // an empty weight starts from the prescription, else a light first guess (4 steps), not from 0
+    const nextValue =
+      t === 'L' && !inp.value.trim()
+        ? (p.load ?? inc * 4)
+        : Math.max(t === 'L' ? 0 : 1, Math.round((val + inc * sign) * 10) / 10);
+    setField(t, nextValue, sign);
   }}
   {@const log = () => {
     // {@const} values are live: take the set being logged before the log changes them
@@ -247,6 +253,8 @@
       name: tabName(seq[pos]),
       partnerName: pair ? EX[pg[1 - ei].ex].n : '',
       restSeconds: Math.max(...pg.map((x) => x.sl.rest)),
+      sides: !!sl.sides,
+      sideRestSeconds: sl.rest,
       loggedOnPage: pageLogged(pg),
     };
     const load = Number(field('L').value.replace(',', '.')),
@@ -293,7 +301,8 @@
       move(here ? at.page : following < 0 ? remaining : following, here ? at.seq.indexOf(here) : undefined, at.ei);
       // a superset's A goes straight to B; everything else rests
       const straightToPartner = at.pair && here && here.e !== at.ei && at.ei === 0;
-      rest_seconds = straightToPartner ? null : at.restSeconds;
+      // between the two sides of a set: that exercise's own rest, even inside a superset
+      rest_seconds = straightToPartner ? null : here?.e === at.ei && at.sides ? at.sideRestSeconds : at.restSeconds;
       headline = straightToPartner ? 'Go: ' + at.partnerName : 'Next set';
     }
     // the bar under Log set shows what was logged and holds Undo (a toast there would cover the controls)
@@ -362,7 +371,7 @@
     <button class="round" id="back" aria-label="Back to Today" onclick={() => goTo('today')}>
       <Icon name="left" />
     </button>
-    <button id="jump" onclick={jump}>{templatesOf(s)[s.tpl].name} <Icon name="down" size={16} /></button><button
+    <span id="dayName">{templatesOf(s)[s.tpl].name}</span><button
       class="text"
       id="finish"
       onclick={() => {
@@ -423,172 +432,169 @@
       snapBack(ev.currentTarget);
     }}
   >
-    {#if pair}
-      <h1 class="visuallyHidden">Superset: {EX[pg[0].ex].n} and {EX[pg[1].ex].n}</h1>
-      <div class="ssHead" id="exHead" data-ex={ex}>
-        <SsFlow page={pg} />
-        <SsPicker
-          page={pg}
-          selected={ei}
-          onpick={(n) => {
-            const j = seq.findIndex((x) => x.e === n && !isLogged(x));
-            move(pageIndex, j < 0 ? seq.findLastIndex((x) => x.e === n) : j);
-          }}
-        >
-          {#snippet meta(x)}
-            {@const warmups = warmupLabel(warmupSets(s, x.i))}
-            {EX[x.ex].m + (warmups ? ' · ' : '')}<span class="warmups">{warmups}</span>
-          {/snippet}
-          {#snippet side(x)}
-            {@const n = loggedSets(s, x.i)}
-            <span class={['ssCount', n >= x.sl.sets && 'ok']}>
-              {#if n >= x.sl.sets}<Icon name="check" size={14} />{/if}{n}/{x.sl.sets}
-            </span>
-          {/snippet}
-        </SsPicker>
-      </div>
-    {:else}
-      <div class="exerciseHead" id="exHead" data-ex={ex}>
-        {#if DEMO[ex]}
-          <button class="exThumb" aria-label="Exercise form: {e.n}" onclick={() => demoSheet(ex)}>
-            <RepPreview key={ex} live />
-          </button>
-        {:else}
-          <Muscle group={e.g} delt={e.delt} />
-        {/if}
-        <div>
-          <h1>{e.n}</h1>
-          <div class="meta">
-            <span>
-              <span class="nw">
-                <SetPips total={sl.sets} logged={loggedSets(s, i)} />{sl.sets + (sl.sets === 1 ? ' set' : ' sets')}
-              </span>{[e.m, timeLabel(sl.rest) + ' rest', warmupLabel(warmupSets(s, i))]
-                .filter(Boolean)
-                .map((part) => ' · ' + part)
-                .join('')}
-            </span>
-          </div>
+    <!-- the card fills the screen; Next docks at its foot -->
+    <div class="exBody">
+      {#if pair}
+        <h1 class="visuallyHidden">Superset: {EX[pg[0].ex].n} and {EX[pg[1].ex].n}</h1>
+        <div class="ssHead" id="exHead" data-ex={ex}>
+          <SsFlow page={pg} />
+          <SsPicker
+            page={pg}
+            selected={ei}
+            onpick={(n) => {
+              const j = seq.findIndex((x) => x.e === n && !isLogged(x));
+              move(pageIndex, j < 0 ? seq.findLastIndex((x) => x.e === n) : j);
+            }}
+          >
+            {#snippet meta(x)}
+              {@const warmups = warmupLabel(warmupSets(s, x.i))}
+              {EX[x.ex].m + (warmups ? ' · ' : '')}<span class="warmups">{warmups}</span>
+            {/snippet}
+            {#snippet side(x)}
+              {@const n = loggedSets(s, x.i)}
+              <span class={['ssCount', n >= x.sl.sets && 'ok']}>
+                {#if n >= x.sl.sets}<Icon name="check" size={14} />{/if}{n}/{x.sl.sets}
+              </span>
+            {/snippet}
+          </SsPicker>
         </div>
-      </div>
-    {/if}
-    {#if e.uni && !sl.sides}<p class="note">Train both sides, resting between each. Log the weaker side.</p>{/if}
-    <div class="surface logger">
-      {#if seq.length > 1}
-        <div class={['pair setTabs', pair && 'ss']} use:pill>
-          {#each seq as x, j (j)}
-            <button data-set={j} data-e={x.e} aria-pressed={j === pos} onclick={() => move(pageIndex, j)}>
-              {#if isLogged(x)}<Icon name="check" size={16} />{/if}{tabName(x)}
+      {:else}
+        <div class="exerciseHead" id="exHead" data-ex={ex}>
+          {#if DEMO[ex]}
+            <button class="exThumb" aria-label="Exercise form: {e.n}" onclick={() => demoSheet(ex)}>
+              <RepPreview key={ex} live />
             </button>
-          {/each}
+          {:else}
+            <Muscle group={e.g} delt={e.delt} />
+          {/if}
+          <div>
+            <h1>{e.n}</h1>
+            <div class="meta">
+              <span>
+                <span class="nw">
+                  <SetPips total={sl.sets} logged={loggedSets(s, i)} />{setsLabel(sl)}
+                </span>{[e.m, timeLabel(sl.rest) + ' rest', warmupLabel(warmupSets(s, i))]
+                  .filter(Boolean)
+                  .map((part) => ' · ' + part)
+                  .join('')}
+              </span>
+            </div>
+          </div>
         </div>
       {/if}
-      <div id="entry">
-        <div class={['setFields', resting && !done && 'gated']} inert={resting && !done}>
-          <div class="steps">
-            {@render stepper('L', 'Weight (lb)', L)}{@render stepper('R', 'Reps', R)}
-          </div>
-          {#if !p.feeler && p.why}
-            <p class="coach">
-              <span>{p.why}</span>
-            </p>
-          {/if}
-          <div class="fieldRow">
-            <span class="fieldLabel" id="rirLabel">Reps in reserve</span>
-            <span class="rirTarget">Target {rirLabel(p.rir)}</span>
-          </div>
-          <div class="choices" id="rir" role="group" aria-labelledby="rirLabel" use:pill>
-            {#each RIRS as r (r.v)}
-              <button
-                data-rir={r.v}
-                aria-label="RIR {r.l}"
-                aria-pressed={rv === r.v}
-                class={[p.rir === r.v && 'goal', r.v === PAST_FAILURE && 'over']}
-                onclick={() => {
-                  ui.draft[id + 'I'] = r.v;
-                }}
-              >
-                {r.l}
+      {#if e.uni && !sl.sides}<p class="note">Train both sides, resting between each. Log the weaker side.</p>{/if}
+      <div class="surface logger">
+        {#if seq.length > 1}
+          <div class={['pair setTabs', pair && 'ss']} use:pill>
+            {#each seq as x, j (j)}
+              <button data-set={j} data-e={x.e} aria-pressed={j === pos} onclick={() => move(pageIndex, j)}>
+                {#if isLogged(x)}<Icon name="check" size={16} />{/if}{tabName(x)}
               </button>
             {/each}
           </div>
-          <p class={['rirCaption', rv === PAST_FAILURE && 'over']} use:pulse={rv}>
-            {rv == null ? '' : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
-          </p>
-        </div>
-        {#if rest}
-          {@const left = rest.finished || !rest.ends_at ? 0 : Math.max(0, rest.ends_at - now)}
-          <div
-            id="rest"
-            class={['restBar', rest.finished && 'done', !rest.ends_at && 'go', rest.beat_last && 'beat']}
-            transition:restIn
-            onintroend={() =>
-              // once grown, the bar and its Undo may sit below the fold on a small phone (logging scrolls to the top)
-              document
-                .getElementById('log')
-                ?.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth'})}
-          >
-            {#if rest.ends_at}
-              <svg class="restRing" viewBox="0 0 44 44" aria-hidden="true">
-                <circle cx="22" cy="22" r="19" />
-                {#key ringSync}
-                  <circle
-                    class="drain"
-                    cx="22"
-                    cy="22"
-                    r="19"
-                    pathLength="1"
-                    style:animation-duration="{rest.total_ms}ms"
-                    style:animation-delay="{rest.ends_at - rest.total_ms - Date.now()}ms"
-                  />
-                {/key}
-              </svg>
-            {:else}
-              <span class="restGo" aria-hidden="true">
-                <Icon name={rest.nothing_left_to_log ? 'check' : 'right'} />
+        {/if}
+        <div id="entry">
+          <div class={['setFields', resting && !done && 'gated']} inert={resting && !done}>
+            <div class="steps">
+              {@render stepper('L', 'Weight (lb)', L, p.load)}{@render stepper('R', 'Reps', R, p.reps)}
+            </div>
+            <div class="fieldRow">
+              <span class="fieldLabel" id="rirLabel">RIR</span>
+              <span class={['rirCaption', rv === PAST_FAILURE && 'over']} use:pulse={rv}>
+                {rv == null ? '' : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
               </span>
-            {/if}
-            <div class="restText" role="timer" aria-label={rest.ends_at ? 'Rest' : 'Next'}>
-              <b use:pulse={rest.ends_at}>
-                {rest.ends_at ? timeLabel(Math.ceil(left / 1000)) : rest.headline}
-              </b>
-              <small class={[rest.past_failure && 'over']}>
-                {rest.receipt}{#if rest.beat_last}<span class="beatChip">{rest.beat_last}</span>{/if}<button
-                  id="restUndo"
+            </div>
+            <div class="choices" id="rir" role="group" aria-label="Reps in reserve" use:pill>
+              {#each RIRS as r (r.v)}
+                <button
+                  data-rir={r.v}
+                  aria-label="RIR {r.l}"
+                  aria-pressed={rv === r.v}
+                  class={[p.rir === r.v && 'goal', r.v === PAST_FAILURE && 'over']}
                   onclick={() => {
-                    const at = undoLog();
-                    if (at) move(at.page, at.pos);
+                    ui.draft[id + 'I'] = r.v;
                   }}
                 >
-                  Undo
+                  {r.l}
                 </button>
-              </small>
+              {/each}
             </div>
-            {#if resting}<button id="restSkip" aria-label="Skip rest: the set earns half XP" onclick={skipRest}>
-                Skip<small>½ XP</small>
-              </button>{/if}
           </div>
-        {/if}
-        <button class="primary" id="log" disabled={resting && !done} onclick={log}>
-          {#if resting && !done}<Icon name="lock" />Log {tabName(seq[pos])} after rest{:else}<Icon name="check" />{done
-              ? 'Update set'
-              : 'Log set'}{/if}
-        </button>
+          {#if rest}
+            {@const left = rest.finished || !rest.ends_at ? 0 : Math.max(0, rest.ends_at - now)}
+            <div
+              id="rest"
+              class={['restBar', rest.finished && 'done', !rest.ends_at && 'go', rest.beat_last && 'beat']}
+              transition:restIn
+              onintroend={() =>
+                // once grown, the bar and its Undo may sit below the fold on a small phone (logging scrolls to the top)
+                document
+                  .getElementById('log')
+                  ?.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth'})}
+            >
+              {#if rest.ends_at}
+                <svg class="restRing" viewBox="0 0 44 44" aria-hidden="true">
+                  <circle cx="22" cy="22" r="19" />
+                  {#key ringSync}
+                    <circle
+                      class="drain"
+                      cx="22"
+                      cy="22"
+                      r="19"
+                      pathLength="1"
+                      style:animation-duration="{rest.total_ms}ms"
+                      style:animation-delay="{rest.ends_at - rest.total_ms - Date.now()}ms"
+                    />
+                  {/key}
+                </svg>
+              {:else}
+                <span class="restGo" aria-hidden="true">
+                  <Icon name={rest.nothing_left_to_log ? 'check' : 'right'} />
+                </span>
+              {/if}
+              <div class="restText" role="timer" aria-label={rest.ends_at ? 'Rest' : 'Next'}>
+                <b use:pulse={rest.ends_at}>
+                  {rest.ends_at ? timeLabel(Math.ceil(left / 1000)) : rest.headline}
+                </b>
+                <small class={[rest.past_failure && 'over']}>
+                  {rest.receipt}{#if rest.beat_last}<span class="beatChip">{rest.beat_last}</span>{/if}<button
+                    id="restUndo"
+                    onclick={() => {
+                      const at = undoLog();
+                      if (at) move(at.page, at.pos);
+                    }}
+                  >
+                    Undo
+                  </button>
+                </small>
+              </div>
+              {#if resting}<button id="restSkip" aria-label="Skip rest: the set earns half XP" onclick={skipRest}>
+                  Skip<small>½ XP</small>
+                </button>{/if}
+            </div>
+          {/if}
+          <button class="primary" id="log" disabled={resting && !done} onclick={log}>
+            {#if resting && !done}<Icon name="lock" />Log {tabName(seq[pos])} after rest{:else}<Icon
+                name="check"
+              />{done ? 'Update set' : 'Log set'}{/if}
+          </button>
+        </div>
       </div>
-    </div>
-    <HistBox
-      history={exHistory(key, s.id).slice().reverse()}
-      first_time_hint="First time: pick a weight you can lift {p.reps}× with {rirLabel(p.rir)} left."
-    />
-    <!-- the exercise's reference rows, one grouped card; the bar below is navigation, set apart -->
-    <div class="exTools">
-      <SetupRow station={key} onclick={() => openMachineSetup(key)} />
-      {#if DEMO[ex]}
-        <button class="text cueLine" id="form" onclick={() => demoSheet(ex)}>
-          <span class="cuePlay" aria-hidden="true"><Icon name="play" size={14} /></span><span>
-            <strong>Exercise form</strong>{HOW[ex]?.s[0] || 'How to do it'}
-          </span><Icon name="right" size={17} />
-        </button>
-      {/if}
+      <HistBox
+        history={exHistory(key, s.id).slice().reverse()}
+        first_time_hint="First time: pick a weight you can lift {p.reps}× with {rirLabel(p.rir)} left."
+      />
+      <!-- the exercise's reference rows, one grouped card; the bar below is navigation, set apart -->
+      <div class="exTools">
+        <SetupRow station={key} onclick={() => openMachineSetup(key)} />
+        {#if DEMO[ex]}
+          <button class="text cueLine" id="form" onclick={() => demoSheet(ex)}>
+            <span class="cuePlay" aria-hidden="true"><Icon name="play" size={14} /></span><span>
+              <strong>Exercise form</strong>{HOW[ex]?.s[0] || 'How to do it'}
+            </span><Icon name="right" size={17} />
+          </button>
+        {/if}
+      </div>
     </div>
     <div class="nextBar">
       <button
@@ -610,8 +616,12 @@
     </div>
   </article>
 
-  {#snippet stepper(t: 'L' | 'R', label: string, value: string | number)}
-    <div class="step">
+  {#snippet stepper(t: 'L' | 'R', label: string, value: string | number, target: number | null | undefined)}
+    {@const shown = String(value).trim()}
+    <!-- the prescription fills the box and wears the mint target ring; moved off it with - + or typing, the label
+         gives way to the target, which puts it back on tap -->
+    {@const offTarget = target != null && (!shown || Number(shown.replace(',', '.')) !== target)}
+    <div class={['step', target != null && !offTarget && 'onTarget', offTarget && 'offTarget']}>
       <button data-t={t} data-add="-1" aria-label="Decrease {label}" use:holdToRepeat={() => step(t, -1)}>
         <Icon name="minus" />
       </button>
@@ -633,6 +643,18 @@
       <button data-t={t} data-add="1" aria-label="Increase {label}" use:holdToRepeat={() => step(t, 1)}>
         <Icon name="plus" />
       </button>
+      {#if target != null}
+        <button
+          class="toTarget"
+          data-target={t}
+          tabindex={offTarget ? 0 : -1}
+          aria-hidden={!offTarget}
+          aria-label="Back to target {target}{t === 'L' ? ' lb' : ' reps'}"
+          onclick={() => setField(t, target, target > (Number(shown.replace(',', '.')) || 0) ? 1 : -1)}
+        >
+          Target {fmtL(target)}{t === 'L' ? ' lb' : ''}
+        </button>
+      {/if}
     </div>
   {/snippet}
 {/snippet}

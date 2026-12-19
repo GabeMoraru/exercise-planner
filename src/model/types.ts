@@ -120,6 +120,9 @@ export interface Session {
   finished?: number;
   /** sets prescribed when it finished (the "every set" bonus keeps to it) */
   planned?: number;
+  /** unilateral exercises take one set per side (Left, Right); missing on workouts started before that rule,
+      which keep the one set they were logged with */
+  unilateralSetsPerSide?: 1;
   blk: string;
   micro: number;
 }

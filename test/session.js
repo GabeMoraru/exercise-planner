@@ -31,16 +31,31 @@ import open, {launch} from './support/app.js';
     await tap('#toastAction');
     assert.equal(await p.evaluate(() => T.store.cfg.skip[T.today()]), undefined, 'undo brings today back');
 
-    // each exercise shows its sets as pips (one per set): on Today's rows and in the logger's header
+    // each exercise shows its sets as pips (one per set, two when it is done per side): on Today's rows and in the
+    // logger's header
     const pipsMatchCount = (selector) =>
       p.$$eval(selector, (all) =>
-        all.map((x) => x.querySelectorAll('.setPips i').length === parseInt(x.textContent.match(/(\d+) sets?/)[1])),
+        all.map((x) => {
+          const [, n, perSide] = x.textContent.match(/(\d+) sets?( per side)?/);
+          return x.querySelectorAll('.setPips i').length === n * (perSide ? 2 : 1);
+        }),
       );
     const rows = await pipsMatchCount('.row[data-ex]:not(.ssCard) .name small');
     assert(rows.length && rows.every(Boolean), 'Today rows show one pip per set');
     await tap('#start');
     await p.locator('#exHead .meta').waitFor();
     assert.deepEqual(await pipsMatchCount('#exHead .meta'), [true], 'the logger header shows one pip per set');
+    // the prescription fills the box and wears the target ring (a new exercise has no weight yet, only reps);
+    // - or + moves off it and the label shows the target, which puts it back on tap
+    const target = await p.inputValue('#R');
+    assert.equal(await p.locator('.step.onTarget #R').count(), 1, 'reps start on target');
+    await tap('[data-t=R][data-add="1"]');
+    assert.notEqual(await p.inputValue('#R'), target, '+ moves the reps');
+    assert.equal(await text('[data-target=R]'), `Target ${target}`, 'the target shows once off it');
+    assert.equal(await p.locator('.step.offTarget #R').count(), 1);
+    await tap('[data-target=R]');
+    assert.equal(await p.inputValue('#R'), target, 'tapping the target puts it back');
+    assert.equal(await p.locator('.step.onTarget #R').count(), 1);
     const logSet = async () => {
       await p.fill('#L', '20');
       await p.fill('#R', '5');

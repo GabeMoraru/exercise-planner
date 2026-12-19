@@ -6,7 +6,7 @@ import {curBlock, microNo, preview, templatesOf} from '../model/plan.svelte.ts';
 import {badges, points, sessionPoints} from '../model/points.svelte.ts';
 import {plan} from '../model/schedule.svelte.ts';
 import {countSets, exAt, freezeVer, pagesOf, prevEntry, slotsOf, verdict} from '../model/select.svelte.ts';
-import {gymFor, gymName, loggedSets, saveCfg, saveSess, store, totalLogged} from '../model/store.svelte.ts';
+import {gymFor, gymName, loggedSets, saveCfg, saveSess, store, totalLogged, trainedOn} from '../model/store.svelte.ts';
 import type {PlannedSession, Session} from '../model/types.ts';
 import CompleteSheet from '../ui/sheets/CompleteSheet.svelte';
 import {goTo} from './navigation.ts';
@@ -19,9 +19,9 @@ export function startSess(next: PlannedSession) {
   if (!s) {
     if (!slotsOf(preview({...next, gym: gymFor(today())})).length)
       return toast('No exercises available. Check gym equipment.');
+    if (trainedOn(today())) return toast('One workout a day. The next one is tomorrow.');
     const id = 's_' + today() + '_' + next.tpl,
       b = curBlock();
-    if (store.sess[id]?.done) return toast('Already logged today');
     store.sess[id] = {
       id,
       tpl: next.tpl,

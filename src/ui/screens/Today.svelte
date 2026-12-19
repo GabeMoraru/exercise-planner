@@ -11,7 +11,16 @@
   import {blockOf, preview, templatesOf} from '../../model/plan.svelte.ts';
   import {plan} from '../../model/schedule.svelte.ts';
   import {countSets, slotsOf} from '../../model/select.svelte.ts';
-  import {gymFor, gymName, isVisit, liveSession, saveCfg, store, totalLogged} from '../../model/store.svelte.ts';
+  import {
+    gymFor,
+    gymName,
+    isVisit,
+    liveSession,
+    saveCfg,
+    store,
+    totalLogged,
+    trainedOn,
+  } from '../../model/store.svelte.ts';
   import type {PlannedSession} from '../../model/types.ts';
   import {dumbbell} from '../art/dumbbell.ts';
   import Contours from '../Contours.svelte';
@@ -34,6 +43,7 @@
   const session = $derived(live || (next ? preview(next as PlannedSession) : null));
   const isToday = $derived(session?.date === today());
   const early = $derived(!live && !isToday);
+  const doneToday = $derived(!live && trainedOn(today()));
   const upcoming = $derived(planned.slice(1));
   const slotCount = $derived(session ? slotsOf(session).length : 0);
   const allSets = $derived(session ? countSets(session) : 0);
@@ -156,8 +166,13 @@
           Change gym <Icon name="arrow" />
         </button>
       {:else}
-        <button class="start" id="start" onclick={start}>
-          <Icon name="play" size={18} />{live ? 'Resume session' : early ? 'Start early' : 'Start session'}
+        <!-- one workout a day: once today's is done, the next one waits for its day -->
+        <button class="start" id="start" disabled={doneToday} onclick={start}>
+          {#if doneToday}<Icon name="check" size={18} />Done for today{:else}<Icon name="play" size={18} />{live
+              ? 'Resume session'
+              : early
+                ? 'Start early'
+                : 'Start session'}{/if}
         </button>
       {/if}
     </section>

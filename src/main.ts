@@ -17,6 +17,21 @@ takeLinkedCode();
 mount(App, {target: document.body});
 startSync();
 
+// production only: offline launch and cached files (public/sw.js); the dev server and test build stay uncached
+if (import.meta.env.PROD && import.meta.env.MODE !== 'test' && 'serviceWorker' in navigator)
+  addEventListener('load', () =>
+    navigator.serviceWorker
+      .register('./sw.js')
+      .then(() => navigator.serviceWorker.ready)
+      // what this first load fetched before the worker ran, so the next launch works offline
+      .then((registration) =>
+        registration.active?.postMessage({
+          cache: [location.href, ...performance.getEntriesByType('resource').map((entry) => entry.name)],
+        }),
+      )
+      .catch(() => {}),
+  );
+
 // dev server and test build (`--mode test`) only: window.T reads any module's live exports, e.g. T.store, T.plan(4)
 if (import.meta.env.DEV || import.meta.env.MODE === 'test')
   Promise.all(

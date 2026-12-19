@@ -6,9 +6,16 @@
   import {emptyConfig, saveCfg, store} from '../../model/store.svelte.ts';
   import Contours from '../Contours.svelte';
   import RepPreview from '../demo/RepPreview.svelte';
+  import {studioGPU} from '../demo/gpu.ts';
   import Icon from '../Icon.svelte';
   import Brand from '../parts/Brand.svelte';
   import {demoSheet, openGuideSection} from '../sheets/index.ts';
+
+  // a new user lands on Today next: set up its thumbnails' WebGL surface (shader compile) now, while nothing moves
+  $effect(() => {
+    const warm = setTimeout(() => studioGPU(2), 2000);
+    return () => clearTimeout(warm);
+  });
 
   const DEMOS = [
     ['latM', 'Lateral raise'],

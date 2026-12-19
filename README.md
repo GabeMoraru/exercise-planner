@@ -30,6 +30,6 @@ npm run format                        # apply Prettier
 | `src/ui/`                       | `screens/`, `sheets/`, `parts/` components; `demo/` 3D exercise demos; icons and motion                |
 | `src/services/`                 | sign-in and sync (`cloud.svelte.ts`) and the Firebase SDK behind it (`firebase.ts`)                    |
 | `src/lib/`                      | dates, clock, formatting, motion and feedback helpers                                                  |
-| `public/`                       | manifest, icons, CNAME and Firebase's sign-in helper, copied as-is                                     |
+| `public/`                       | manifest, icons, CNAME, service worker (`sw.js`) and Firebase's sign-in helper, copied as-is           |
 
 Merging to `main` builds `dist/` and publishes it to GitHub Pages (`.github/workflows/deploy.yml`).

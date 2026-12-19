@@ -1,4 +1,5 @@
-/* Sharing with friends: the shared profile and keeping it published, friends and their progress, invites and cheers.
+/* Sharing with friends: the shared profile and keeping it published, your username, friend requests, friends and their
+   progress, and cheers.
    Device-only saves (no sign-in) have none of it. Data access is services/social.ts. */
 import {today} from '../lib/clock.svelte.ts';
 import {add, monday} from '../lib/dates.ts';
@@ -6,9 +7,10 @@ import {toast} from '../lib/feedback.svelte.ts';
 import {templatesOf} from '../model/plan.svelte.ts';
 import {badges, points, sessionPoints} from '../model/points.svelte.ts';
 import {doneList, saveCfg, store, totalLogged} from '../model/store.svelte.ts';
+import type {SentRequest} from '../model/types.ts';
 import {account} from '../services/cloud.svelte.ts';
 import * as social from '../services/social.ts';
-import type {Cheer, Invite, SharedProfile} from '../services/social.ts';
+import type {Cheer, FriendRequest, Person, SharedProfile} from '../services/social.ts';
 
 const NAME_MAX = 24;
 export const canShare = () => account.signedIn;
@@ -53,6 +55,7 @@ const profile = $derived.by((): SharedProfile => {
     badges: badges()
       .filter((b) => b.earned)
       .map((b) => b.id),
+    handle: myHandle() || undefined,
   };
 });
 export const sharedProfile = (): SharedProfile => profile;
@@ -79,11 +82,12 @@ export async function setSharing(on: boolean): Promise<boolean> {
   const was = store.cfg.share;
   try {
     if (on) {
-      store.cfg.share = {on: 1, name: shareName()};
+      store.cfg.share = {...was, on: 1, name: shareName()};
       await social.publishProfile(profile);
       published = JSON.stringify(profile);
     } else {
-      store.cfg.share = {name: shareName()};
+      store.cfg.share = {...was, name: shareName()};
+      delete store.cfg.share.on;
       clearTimeout(publishTimer);
       await social.unpublishProfile();
       published = '';
@@ -108,6 +112,9 @@ export function setShareName(typed: string) {
   if (!name || name === shareName()) return;
   store.cfg.share = {...store.cfg.share, name};
   saveCfg();
+  // the name people see when they look up your username
+  const handle = myHandle();
+  if (handle) social.claimHandle(handle, name).catch(() => {});
 }
 
 /* ---------- friends ---------- */
@@ -126,6 +133,8 @@ function forThisAccount() {
   friends.list = [];
   friends.loaded = false;
   cheers.list = [];
+  requests.incoming = [];
+  announced = [];
 }
 export async function loadFriends() {
   if (!sharing() || friends.loading) return;
@@ -166,82 +175,217 @@ export async function removeFriend(uid: string) {
   }
 }
 
-/* ---------- invites ---------- */
-export const inviteLink = (code: string) => `${location.origin}/#add=${code}`;
-/** Makes an invite and hands it to the share sheet (or copies it). */
-export async function shareInvite(): Promise<string | null> {
-  if (offline()) return null;
-  let code: string;
-  try {
-    code = await social.createInvite(shareName());
-  } catch {
-    toast('Couldn’t make an invite. Try again.');
-    return null;
-  }
-  // a link opens Safari, not the Home Screen app: the code works in either
-  const text = `Train with me on Forma. In Forma, open Progress, then Friends, and add code ${code}`,
-    url = inviteLink(code);
-  try {
-    if (navigator.share) await navigator.share({title: 'Forma', text, url});
-    else {
-      await navigator.clipboard.writeText(text + ': ' + url);
-      toast('Invite copied');
-    }
-  } catch {
-    // closing the share sheet is fine: the code still shows
-  }
-  return code;
+/* ---------- your username ---------- */
+export const myHandle = () => store.cfg.share?.handle ?? '';
+export const normalizeHandle = social.normalizeHandle;
+/** why a typed username can't be one, or '' when it can */
+export function handleProblem(handle: string) {
+  if (handle.length < social.HANDLE_MIN) return `At least ${social.HANDLE_MIN} characters`;
+  if (!/^[a-z]/.test(handle)) return 'Start with a letter';
+  return social.validHandle(handle) ? '' : 'Letters, numbers and _ only';
 }
-/** an invite code from an opened link (#add=CODE), kept until it is used */
-const PENDING_KEY = 'formaAdd';
-export function takeLinkedCode() {
-  const match = /^#add=([A-Za-z0-9]+)/.exec(location.hash);
-  if (!match) return;
+export type HandleCheck = 'mine' | 'free' | 'taken' | 'failed';
+export async function checkHandle(handle: string): Promise<HandleCheck> {
   try {
-    sessionStorage.setItem(PENDING_KEY, social.normalizeCode(match[1]));
+    const holder = await social.lookUpHandle(handle);
+    return !holder ? 'free' : holder.uid === account.uid ? 'mine' : 'taken';
   } catch {
-    // no storage: the link just opens the app
-  }
-  history.replaceState(null, '', location.pathname + location.search);
-}
-export function pendingCode(): string | null {
-  try {
-    const code = sessionStorage.getItem(PENDING_KEY);
-    sessionStorage.removeItem(PENDING_KEY);
-    return code;
-  } catch {
-    return null;
+    return 'failed';
   }
 }
-export type InviteLookup = {ok: true; invite: Invite} | {ok: false; message: string};
-export async function lookUpInvite(typed: string): Promise<InviteLookup> {
-  const code = social.normalizeCode(typed);
-  if (code.length !== social.CODE_LENGTH) return {ok: false, message: `Codes have ${social.CODE_LENGTH} characters`};
-  if (!navigator.onLine) return {ok: false, message: 'You’re offline. Try again with a connection.'};
-  const invite = await social.readInvite(code);
-  if (!invite) return {ok: false, message: 'That code didn’t work. It may have expired.'};
-  if (invite.from === account.uid) return {ok: false, message: 'That’s your own code'};
-  return {ok: true, invite};
+/** a free username made from your name (with digits when that one is taken); '' when none could be checked */
+export async function suggestHandle(): Promise<string> {
+  let base = normalizeHandle(shareName()).replace(/^[^a-z]+/, '');
+  if (base.length < social.HANDLE_MIN) base = 'lifter';
+  base = base.slice(0, social.HANDLE_MAX - 3);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const tryHandle = attempt ? base + (10 + Math.floor(Math.random() * 990)) : base,
+      check = await checkHandle(tryHandle);
+    if (check === 'failed') return '';
+    if (check !== 'taken') return tryHandle;
+  }
+  return '';
 }
-/** Adds the inviter as a friend (turning sharing on: friends see each other). */
-export async function acceptInvite(typed: string, invite: Invite): Promise<boolean> {
-  const wasSharing = sharing();
-  if (!wasSharing && !(await setSharing(true))) return false;
+/** Takes a username, letting the old one go. The message says why not, '' when it worked. */
+export async function setHandle(handle: string): Promise<string> {
+  const problem = handleProblem(handle);
+  if (problem) return problem;
+  if (!navigator.onLine) return 'You’re offline. Try again with a connection.';
+  if (handle === myHandle()) return '';
+  const previous = myHandle();
   try {
-    await social.acceptInvite(social.normalizeCode(typed), invite, shareName());
-    friends.loaded = false;
-    return true;
+    await social.claimHandle(handle, shareName(), previous || undefined);
   } catch (e) {
-    // a slow connection: the write may still land, and adding again is safe, so sharing stays on for the retry
-    if ((e as Error)?.message === 'timeout') {
-      toast('Slow connection. Tap Add again.');
-      return false;
+    if (e instanceof social.HandleTaken) return 'Taken. Try another.';
+    // a slow write may still have landed: then it's yours, and the old one goes
+    const holder = await social.lookUpHandle(handle).catch(() => null);
+    if (holder?.uid !== account.uid) return 'Couldn’t save. Try again.';
+    if (previous) social.claimHandle(handle, shareName(), previous).catch(() => {});
+  }
+  store.cfg.share = {...store.cfg.share, name: shareName(), handle};
+  saveCfg();
+  // requests still waiting carry the old username, which is free now: they go again under the new one
+  sentRequests().forEach((p) =>
+    social
+      .cancelRequest(p.uid)
+      .then(() => social.sendRequest(p.uid, handle))
+      .catch(() => {}),
+  );
+  return '';
+}
+/** Hands your username to the share sheet (or copies it), for someone to add you. */
+export async function shareHandle() {
+  const handle = myHandle();
+  if (!handle) return;
+  const text = `Add me on Forma: @${handle}`;
+  try {
+    if (navigator.share) await navigator.share({title: 'Forma', text, url: location.origin});
+    else {
+      await navigator.clipboard.writeText(`${text} ${location.origin}`);
+      toast('Copied');
     }
-    // refused: sharing goes back off if it was only turned on for this
-    if (!wasSharing) await setSharing(false);
-    toast('Couldn’t add. Try again.');
+  } catch {
+    // closing the share sheet is fine
+  }
+}
+
+/* ---------- friend requests ---------- */
+export const requests = $state({incoming: [] as FriendRequest[]});
+/** requests sent that may still wait, newest first */
+export const sentRequests = () => store.cfg.share?.sent ?? [];
+function keepSent(sent: SentRequest[]) {
+  store.cfg.share = {...store.cfg.share, name: shareName(), sent};
+  if (!sent.length) delete store.cfg.share.sent;
+  saveCfg();
+}
+function forgetSent(uid: string) {
+  if (sentRequests().some((p) => p.uid === uid)) keepSent(sentRequests().filter((p) => p.uid !== uid));
+}
+/** requests waiting for you: a dot on the level ring and a line on the Friends row */
+export const waitingRequests = () => (sharing() ? requests.incoming.length : 0);
+// each request received is announced once per visit (an acceptance once: it settles the request)
+let announced: string[] = [];
+/** Loads requests received (announcing new ones) and settles the ones you sent: accepted (announced) or gone. */
+export async function checkRequests() {
+  if (!sharing()) return;
+  forThisAccount();
+  try {
+    requests.incoming = await social.listRequests();
+  } catch {
+    return;
+  }
+  const fresh = requests.incoming.filter((r) => !announced.includes(r.uid));
+  announced.push(...fresh.map((r) => r.uid));
+  const accepted: string[] = [];
+  await Promise.all(
+    sentRequests().map(async (p) => {
+      try {
+        if (await social.stillFriendOf(p.uid)) {
+          accepted.push(p.name);
+          forgetSent(p.uid);
+        } else if (!(await social.requestWaiting(p.uid))) forgetSent(p.uid);
+      } catch {
+        // checked again next time
+      }
+    }),
+  );
+  if (accepted.length) loadFriends();
+  const news = accepted.length + fresh.length;
+  if (!news) return;
+  toast(
+    news === 1
+      ? accepted.length
+        ? `${accepted[0]} accepted your request`
+        : `${fresh[0].name} wants to be friends`
+      : !accepted.length
+        ? `${fresh.length} friend requests`
+        : !fresh.length
+          ? `${accepted.length} requests accepted`
+          : `${news} friend updates`,
+  );
+}
+export type PersonLookup = {ok: true; person: Person} | {ok: false; message: string};
+/** who a typed username belongs to */
+export async function findPerson(typed: string): Promise<PersonLookup> {
+  const handle = normalizeHandle(typed);
+  if (handleProblem(handle)) return {ok: false, message: 'Not a username'};
+  if (handle === myHandle()) return {ok: false, message: 'That’s you'};
+  if (!navigator.onLine) return {ok: false, message: 'You’re offline'};
+  let person: Person | null;
+  try {
+    person = await social.lookUpHandle(handle);
+  } catch {
+    return {ok: false, message: 'Couldn’t look. Try again.'};
+  }
+  if (!person) return {ok: false, message: 'No one has that username'};
+  if (person.uid === account.uid) return {ok: false, message: 'That’s you'};
+  return {ok: true, person};
+}
+/** where you stand with someone: friends, they asked you, you asked them, or neither */
+export const standingWith = (uid: string) =>
+  friends.list.some((f) => f.uid === uid)
+    ? 'friend'
+    : requests.incoming.some((r) => r.uid === uid)
+      ? 'asked'
+      : sentRequests().some((p) => p.uid === uid)
+        ? 'sent'
+        : 'new';
+/** Asks them to be friends; when they already asked you, accepts instead. */
+export async function requestFriend(person: Person): Promise<'sent' | 'friends' | false> {
+  const theirs = requests.incoming.find((r) => r.uid === person.uid);
+  if (theirs) return (await acceptRequest(theirs)) && 'friends';
+  if (offline()) return false;
+  try {
+    // one waiting already (sent from another device) counts; requests are never rewritten
+    if (!(await social.requestWaiting(person.uid))) await social.sendRequest(person.uid, myHandle());
+  } catch {
+    toast('Couldn’t send. Try again.');
     return false;
   }
+  keepSent([{...person, at: Date.now()}, ...sentRequests().filter((p) => p.uid !== person.uid)]);
+  return 'sent';
+}
+export async function cancelRequest(uid: string) {
+  if (offline()) return false;
+  try {
+    await social.cancelRequest(uid);
+  } catch {
+    toast('Couldn’t cancel. Try again.');
+    return false;
+  }
+  forgetSent(uid);
+  return true;
+}
+/** Adds them as a friend: each of you sees the other. */
+export async function acceptRequest(request: FriendRequest): Promise<boolean> {
+  if (offline()) return false;
+  try {
+    await social.acceptRequest(request, shareName());
+  } catch (e) {
+    toast((e as Error)?.message === 'timeout' ? 'Slow connection. Tap again.' : 'Couldn’t add. Try again.');
+    return false;
+  }
+  requests.incoming = requests.incoming.filter((r) => r.uid !== request.uid);
+  forgetSent(request.uid);
+  // on the board at once; their progress fills in when it loads
+  if (!friends.list.some((f) => f.uid === request.uid))
+    friends.list = [...friends.list, {uid: request.uid, name: request.name, profile: null}];
+  social.readProfile(request.uid).then((profile) => {
+    const entry = friends.list.find((f) => f.uid === request.uid);
+    if (entry && profile) entry.profile = profile;
+  });
+  return true;
+}
+export async function declineRequest(request: FriendRequest): Promise<boolean> {
+  if (offline()) return false;
+  try {
+    await social.declineRequest(request.uid);
+  } catch {
+    toast('Couldn’t decline. Try again.');
+    return false;
+  }
+  requests.incoming = requests.incoming.filter((r) => r.uid !== request.uid);
+  return true;
 }
 
 /* ---------- cheers ---------- */

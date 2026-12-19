@@ -11,6 +11,12 @@ service cloud.firestore {
     function shortText(value, max) {
       return value is string && value.size() > 0 && value.size() <= max;
     }
+    // a friend request from `from` waits for `to` and is under 30 days old (src/services/social.ts REQUEST_DAYS)
+    function liveRequest(to, from) {
+      return exists(/databases/$(database)/documents/share/$(to)/requests/$(from))
+        && get(/databases/$(database)/documents/share/$(to)/requests/$(from)).data.at
+          > request.time.toMillis() - 30 * 86400000;
+    }
 
     // Each account reads and writes only its own documents, at data/users/<uid>/<doc>, stored as {j: "<JSON>"}.
     match /data/users/{uid}/{doc} {
@@ -31,21 +37,34 @@ service cloud.firestore {
         && request.resource.data.j is string
         && request.resource.data.j.size() < 20000;
 
-      // Who may read share/<uid>. The owner adds anyone back; a friend adds themself only with the owner's live invite,
-      // and only while the owner shares. Removing a friend also deletes the invite they came in with.
+      // Who may read share/<uid>. Both entries are written by whoever accepts a live request: the owner adds the one
+      // who asked them, someone adds themself to the list of the owner who asked them. Either side removes.
+      // Older entries also hold the invite code they came in with.
       match /friends/{friend} {
         allow get: if isUser(uid) || isUser(friend);
         allow list: if isUser(uid);
         allow delete: if isUser(uid) || isUser(friend);
         allow create: if signedIn() && friend != uid
-          && request.resource.data.keys().hasOnly(['name', 'code', 'since'])
+          && request.resource.data.keys().hasOnly(['name', 'since'])
           && shortText(request.resource.data.name, 40)
           && request.resource.data.since is int
-          && (isUser(uid)
-            || (isUser(friend)
-              && exists(/databases/$(database)/documents/share/$(uid))
-              && get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.from == uid
-              && get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.exp > request.time.toMillis()));
+          && ((isUser(uid) && liveRequest(uid, friend)) || (isUser(friend) && liveRequest(friend, uid)));
+      }
+
+      // A friend request to the owner from {from}, under the sender's own username and the name it shows. Only the two
+      // of them read or remove it; it is never changed (a new one comes after the old one goes).
+      match /requests/{from} {
+        allow get, delete: if isUser(uid) || isUser(from);
+        allow list: if isUser(uid);
+        allow create: if isUser(from) && from != uid
+          && request.resource.data.keys().hasOnly(['name', 'handle', 'at'])
+          && shortText(request.resource.data.name, 40)
+          && request.resource.data.handle is string
+          && get(/databases/$(database)/documents/handles/$(request.resource.data.handle)).data.uid == from
+          && get(/databases/$(database)/documents/handles/$(request.resource.data.handle)).data.name
+            == request.resource.data.name
+          && request.resource.data.at is int
+          && request.resource.data.at <= request.time.toMillis() + 86400000;
       }
 
       // A friend's cheer on one of the owner's workouts, one per friend and workout.
@@ -64,16 +83,16 @@ service cloud.firestore {
       }
     }
 
-    // An invite: read by its code (never listed), made and removed by its owner, live for a week.
-    match /invites/{code} {
+    // A username: looked up by its exact name (never listed), held by one account, which renames or frees it.
+    match /handles/{handle} {
       allow get: if signedIn();
-      allow delete: if signedIn() && resource.data.from == request.auth.uid;
-      allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['from', 'name', 'exp'])
-        && request.resource.data.from == request.auth.uid
-        && shortText(request.resource.data.name, 40)
-        && request.resource.data.exp is int
-        && request.resource.data.exp <= request.time.toMillis() + 8 * 86400000;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create, update: if signedIn()
+        && handle.matches('[a-z][a-z0-9_]{2,19}')
+        && (resource == null || resource.data.uid == request.auth.uid)
+        && request.resource.data.keys().hasOnly(['uid', 'name'])
+        && request.resource.data.uid == request.auth.uid
+        && shortText(request.resource.data.name, 40);
     }
   }
 }

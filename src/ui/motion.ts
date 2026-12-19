@@ -1,6 +1,8 @@
 /* Interaction motion as Svelte actions. Every one is a no-op with reduced motion. */
-import {animate, EASE, reducedMotion} from '../lib/motion.ts';
+import {animate, EASE, REDUCED_FADE_MS, reducedMotion} from '../lib/motion.ts';
 import type {Action} from 'svelte/action';
+import {backOut, cubicOut} from 'svelte/easing';
+import {fade, fly, scale, slide, type TransitionConfig} from 'svelte/transition';
 
 const PRESSED = '[aria-pressed=true],[aria-current=true]';
 
@@ -99,6 +101,21 @@ export function revealRows(root: Element | null | undefined) {
 export const reveal: Action<HTMLElement> = (root) => {
   revealRows(root);
 };
+
+/** Svelte transition: a block opens to its height and folds away (a section, a list row); a quick fade with reduced motion. */
+export const grow = (node: Element, {duration = 300} = {}): TransitionConfig =>
+  reducedMotion.matches ? fade(node, {duration: REDUCED_FADE_MS}) : slide(node, {duration, easing: cubicOut});
+/** Svelte transition: a card rises into place as it fades in; a quick fade with reduced motion. */
+export const rise = (node: Element): TransitionConfig =>
+  reducedMotion.matches ? fade(node, {duration: REDUCED_FADE_MS}) : fly(node, {y: 10, duration: 260, easing: cubicOut});
+/** Svelte transition: a mark or chip pops in with a little overshoot; a quick fade with reduced motion. */
+export const popIn = (node: Element): TransitionConfig =>
+  reducedMotion.matches
+    ? fade(node, {duration: REDUCED_FADE_MS})
+    : scale(node, {start: 0.6, duration: 360, easing: backOut});
+/** A field that refused what was typed shakes. */
+export const shake = (element: Element | null | undefined) =>
+  animate(element, [{transform: 'translateX(-6px)'}, {transform: 'translateX(6px)'}, {transform: 'none'}], 260);
 
 /** Press feedback for every button, also for keyboard activation and taps too quick to paint :active. */
 export function installPressFeedback() {

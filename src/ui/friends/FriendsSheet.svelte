@@ -1,58 +1,56 @@
-<!-- Friends: the share switch, your name, this week's board (you and your friends by XP this week), invites, cheers. -->
+<!-- Friends: the share switch, friend requests, this week's board (you and your friends by XP this week), adding friends
+     by username, cheers, and your name and username. -->
 <script lang="ts">
   import {onMount} from 'svelte';
+  import {flip} from 'svelte/animate';
   import {saveCfg, store} from '../../model/store.svelte.ts';
-  import {cubicOut} from 'svelte/easing';
-  import {fade, slide} from 'svelte/transition';
   import {weekdayAndDayOfMonth, dateKey} from '../../lib/dates.ts';
   import {
-    cheers,
     checkCheers,
+    checkRequests,
+    cheers,
     friends,
     loadFriends,
-    lookUpInvite,
     markCheersSeen,
+    myHandle,
     setShareName,
     setSharing,
-    shareInvite,
+    shareHandle,
     shareName,
     sharedProfile,
     sharing,
     streakOf,
     weekXpOf,
   } from '../../app/friends.svelte.ts';
-  import {toast} from '../../lib/feedback.svelte.ts';
-  import {animate, EASE, REDUCED_FADE_MS, reducedMotion} from '../../lib/motion.ts';
+  import {reducedMotion} from '../../lib/motion.ts';
   import Icon from '../Icon.svelte';
-  import {pulse, reveal} from '../motion.ts';
+  import {grow, pulse, reveal, rise} from '../motion.ts';
   import Switch from '../parts/Switch.svelte';
-  import {openAddFriend, openFriend} from '../sheets/index.ts';
+  import {openFriend} from '../sheets/index.ts';
+  import FindFriend from './FindFriend.svelte';
+  import FriendRequests from './FriendRequests.svelte';
+  import UsernameField from './UsernameField.svelte';
 
   let busy = $state(false);
-  let code = $state('');
-  let typed = $state('');
-  let codeBox = $state<HTMLElement>();
+  let editingHandle = $state(false);
 
+  function load() {
+    loadFriends();
+    checkRequests();
+    checkCheers().then(markCheersSeen);
+  }
   onMount(() => {
     // opening Friends answers the "Train with friends" card on Today
     if (!store.cfg.share) {
       store.cfg.share = {name: shareName()};
       saveCfg();
     }
-    if (sharing()) {
-      loadFriends();
-      checkCheers().then(markCheersSeen);
-    }
+    if (sharing()) load();
   });
-  // sharing on: the rest of the sheet grows open; off: it folds away (fades with reduced motion)
-  const grow = (node: Element) =>
-    reducedMotion.matches ? fade(node, {duration: REDUCED_FADE_MS}) : slide(node, {duration: 340, easing: cubicOut});
   async function toggle() {
     busy = true;
     const on = !sharing();
-    if ((await setSharing(on)) && on) {
-      loadFriends();
-    }
+    if ((await setSharing(on)) && on) load();
     busy = false;
   }
   // you and your friends, by XP this week
@@ -61,45 +59,25 @@
       .map((entry) => ({...entry, xp: entry.me ? (entry.profile?.weekXp ?? 0) : weekXpOf(entry.profile)}))
       .sort((a, b) => b.xp - a.xp || +b.me - +a.me),
   );
-  async function invite() {
-    busy = true;
-    const made = await shareInvite();
-    busy = false;
-    if (!made) return;
-    code = made;
-    requestAnimationFrame(() => {
-      // on a small phone the code lands below the fold: bring it into view
-      codeBox?.scrollIntoView({block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth'});
-      animate(
-        codeBox,
-        [
-          {transform: 'scale(.9)', opacity: 0},
-          {transform: 'none', opacity: 1},
-        ],
-        {
-          duration: 420,
-          easing: EASE.spring,
-        },
-      );
-    });
-  }
-  async function add(event: SubmitEvent) {
-    event.preventDefault();
-    busy = true;
-    const found = await lookUpInvite(typed);
-    busy = false;
-    if (!found.ok) {
-      animate(document.getElementById('friendCode'), [
-        {transform: 'translateX(-6px)'},
-        {transform: 'translateX(6px)'},
-        {transform: 'none'},
-      ]);
-      return toast(found.message);
-    }
-    openAddFriend(typed, found.invite);
-  }
   const initial = (name: string) => (name.trim()[0] || '?').toUpperCase();
+  const flipTiming = () => ({duration: reducedMotion.matches ? 0 : 320});
 </script>
+
+{#snippet line(entry: (typeof board)[number], i: number)}
+  <span class="rank" use:pulse={i}>{i + 1}</span>
+  <span class="avatar" aria-hidden="true">{initial(entry.name)}</span>
+  <span class="name">
+    {entry.name}{#if entry.me}<em>&nbsp;(you)</em>{/if}
+    <small>
+      {entry.profile
+        ? `Level ${entry.profile.level}` + (streakOf(entry.profile) ? ` · ${streakOf(entry.profile)}-week streak` : '')
+        : entry.me
+          ? ''
+          : 'Not sharing right now'}
+    </small>
+  </span>
+  <b class="weekXp" use:pulse={entry.xp}>{entry.xp.toLocaleString()}<small>XP</small></b>
+{/snippet}
 
 <Switch
   id="shareToggle"
@@ -110,41 +88,18 @@
   onchange={toggle}
 />
 {#if sharing()}
-  <div class="friendsBody" transition:grow>
-    <label class="shareName">
-      Your name
-      <input
-        id="shareName"
-        maxlength="24"
-        autocomplete="off"
-        value={shareName()}
-        onchange={(e) => setShareName(e.currentTarget.value)}
-      />
-    </label>
+  <div class="friendsBody" transition:grow={{duration: 340}}>
+    <FriendRequests />
 
     <h3 class="cueHead">This week</h3>
     <ol class="board" use:reveal>
       {#each board as entry, i (entry.uid)}
-        {#snippet line()}
-          <span class="rank">{i + 1}</span>
-          <span class="avatar" aria-hidden="true">{initial(entry.name)}</span>
-          <span class="name">
-            {entry.name}{#if entry.me}<em>&nbsp;(you)</em>{/if}
-            <small>
-              {entry.profile
-                ? `Level ${entry.profile.level}` +
-                  (streakOf(entry.profile) ? ` · ${streakOf(entry.profile)}-week streak` : '')
-                : 'Not sharing right now'}
-            </small>
-          </span>
-          <b class="weekXp" use:pulse={entry.xp}>{entry.xp.toLocaleString()}<small>XP</small></b>
-        {/snippet}
-        <li>
+        <li animate:flip={flipTiming()} in:grow>
           {#if entry.me}
-            <div class="row friendRow me" data-friend="me">{@render line()}</div>
+            <div class="row friendRow me" data-friend="me">{@render line(entry, i)}</div>
           {:else}
             <button class="row friendRow" data-friend={entry.uid} onclick={() => openFriend(entry.uid)}>
-              {@render line()}
+              {@render line(entry, i)}
             </button>
           {/if}
         </li>
@@ -156,30 +111,27 @@
           Couldn’t load friends.<button class="text" id="retryFriends" onclick={() => loadFriends()}>Try again</button>
         </p>
       {:else}
-        <p class="note">{friends.loading ? 'Loading friends…' : 'No friends yet. Invite one with a code.'}</p>
+        <p class="note">{friends.loading ? 'Loading friends…' : 'No friends yet. Add one by username.'}</p>
       {/if}
     {/if}
 
-    <button class="primary" id="invite" disabled={busy} onclick={invite}><Icon name="plus" />Invite a friend</button>
-    {#if code}
-      <p class="inviteCode" bind:this={codeBox}>
-        <span>Your code</span><b id="myCode">{code}</b><small>Works for 7 days</small>
-      </p>
+    <h3 class="cueHead">Add friends</h3>
+    {#if !myHandle()}
+      <div class="handleSetup" id="handleSetup" out:grow={{duration: 260}}>
+        <p class="setupLead"><b>Pick a username</b>Friends add you by it, and you add them by theirs.</p>
+        <UsernameField id="newHandle" />
+      </div>
+    {:else}
+      <div in:rise>
+        <div class="myHandle">
+          <span class="name">Your username<b id="myHandle" use:pulse={myHandle()}>@{myHandle()}</b></span>
+          <button class="round" id="shareHandle" aria-label="Share your username" onclick={shareHandle}>
+            <Icon name="share" size={19} />
+          </button>
+        </div>
+        <FindFriend />
+      </div>
     {/if}
-    <form class="addCode" onsubmit={add}>
-      <input
-        id="friendCode"
-        placeholder="Friend’s code"
-        autocomplete="off"
-        autocapitalize="characters"
-        spellcheck="false"
-        maxlength="12"
-        bind:value={typed}
-      />
-      <button class="round" id="addCode" aria-label="Add friend" disabled={busy || !typed.trim()}>
-        <Icon name="right" />
-      </button>
-    </form>
 
     {#if cheers.list.length}
       <h3 class="cueHead">Cheers</h3>
@@ -192,6 +144,35 @@
           </li>
         {/each}
       </ul>
+    {/if}
+
+    <h3 class="cueHead">You</h3>
+    <label class="shareName">
+      Name friends see
+      <input
+        id="shareName"
+        maxlength="24"
+        autocomplete="off"
+        value={shareName()}
+        onchange={(e) => setShareName(e.currentTarget.value)}
+      />
+    </label>
+    {#if myHandle()}
+      <div class="handleEdit">
+        {#if editingHandle}
+          <div transition:grow={{duration: 260}}>
+            <span class="fieldLabel">
+              Username<button class="text" id="keepHandle" onclick={() => (editingHandle = false)}>Cancel</button>
+            </span>
+            <UsernameField id="editHandle" onsaved={() => (editingHandle = false)} />
+          </div>
+        {:else}
+          <button class="row editHandleRow" id="changeHandle" onclick={() => (editingHandle = true)}>
+            <span class="name">Username<small>@{myHandle()}</small></span>
+            <span class="text">Change</span>
+          </button>
+        {/if}
+      </div>
     {/if}
   </div>
 {/if}

@@ -1,6 +1,6 @@
 // A stand-in for the Firebase backend (src/services/firebase.js): same interface, set as window.firebaseStandIn. Use: p.addInitScript(fakeFirebase, seed).
 // Accounts and documents live in sessionStorage so they survive reloads. Reads and writes follow firestore.rules
-// (the account's own data/users/<uid>/, share/, invites/); seed.readOnly refuses every write.
+// (the account's own data/users/<uid>/, share/, handles/); seed.readOnly refuses every write.
 // seed (applied on the first load only): uid = already signed in, docs = {path: {j: JSON}}.
 // seed.authAfter = ms: sign-in state arrives that much later (Firebase still loading).
 // seed.serverAfter = ms: the first snapshot comes from the cache (fromCache) and the server's only that much later.
@@ -94,7 +94,7 @@ export default function fakeFirebase(seed = {}) {
       return Promise.resolve(docs[path] ?? null);
     },
     listDocuments(path) {
-      if (!current || !new RegExp(`^share/${current.uid}/(friends|cheers)$`).test(path))
+      if (!current || !new RegExp(`^share/${current.uid}/(friends|cheers|requests)$`).test(path))
         return fail('permission-denied');
       return Promise.resolve(snapshot(path).docs);
     },
@@ -109,45 +109,58 @@ export default function fakeFirebase(seed = {}) {
   const keysOnly = (v, keys) => Object.keys(v).every((k) => keys.includes(k));
   const shortText = (x, max) => typeof x === 'string' && x.length > 0 && x.length <= max;
   const isInt = (x) => Number.isInteger(x);
+  const liveRequest = (to, from) => docs[`share/${to}/requests/${from}`]?.at > Date.now() - 30 * 864e5;
   function isFriend(owner) {
     return !!docs[`share/${owner}/friends/${current?.uid}`];
   }
   function mayRead(path) {
     const me = current?.uid;
     if (!me) return false;
-    if (path.startsWith('data/users/' + me + '/') || path.startsWith('invites/')) return true;
+    if (path.startsWith('data/users/' + me + '/') || path.startsWith('handles/')) return true;
     const shared = /^share\/([^/]+)$/.exec(path);
     if (shared) return shared[1] === me || isFriend(shared[1]);
-    const friend = /^share\/([^/]+)\/friends\/([^/]+)$/.exec(path);
-    return !!friend && (friend[1] === me || friend[2] === me);
+    const pair = /^share\/([^/]+)\/(friends|requests)\/([^/]+)$/.exec(path);
+    return !!pair && (pair[1] === me || pair[3] === me);
   }
   function mayWrite(path, v) {
     const me = current?.uid;
     if (!me) return false;
     if (path.startsWith('data/users/' + me + '/')) return true;
     if (path === 'share/' + me) return typeof v.j === 'string' && v.j.length < 20000;
-    if (path.startsWith('invites/'))
+    const handle = /^handles\/(.+)$/.exec(path);
+    if (handle)
       return (
-        !docs[path] &&
-        keysOnly(v, ['from', 'name', 'exp']) &&
-        v.from === me &&
-        shortText(v.name, 40) &&
-        isInt(v.exp) &&
-        v.exp <= Date.now() + 8 * 864e5
+        /^[a-z][a-z0-9_]{2,19}$/.test(handle[1]) &&
+        (!docs[path] || docs[path].uid === me) &&
+        keysOnly(v, ['uid', 'name']) &&
+        v.uid === me &&
+        shortText(v.name, 40)
       );
     const friend = /^share\/([^/]+)\/friends\/([^/]+)$/.exec(path);
     if (friend) {
-      const [, owner, who] = friend,
-        invite = docs['invites/' + v.code];
+      const [, owner, who] = friend;
       return (
         !docs[path] &&
         owner !== who &&
-        keysOnly(v, ['name', 'code', 'since']) &&
+        keysOnly(v, ['name', 'since']) &&
         shortText(v.name, 40) &&
         isInt(v.since) &&
-        (owner === me || (who === me && !!docs['share/' + owner] && invite?.from === owner && invite.exp > Date.now()))
+        ((owner === me && liveRequest(owner, who)) || (who === me && liveRequest(who, owner)))
       );
     }
+    const request = /^share\/([^/]+)\/requests\/([^/]+)$/.exec(path);
+    if (request)
+      return (
+        !docs[path] &&
+        request[2] === me &&
+        request[1] !== me &&
+        keysOnly(v, ['name', 'handle', 'at']) &&
+        shortText(v.name, 40) &&
+        docs['handles/' + v.handle]?.uid === me &&
+        docs['handles/' + v.handle].name === v.name &&
+        isInt(v.at) &&
+        v.at <= Date.now() + 864e5
+      );
     const cheer = /^share\/([^/]+)\/cheers\/([^/]+)$/.exec(path);
     if (cheer)
       return (
@@ -168,8 +181,8 @@ export default function fakeFirebase(seed = {}) {
     const me = current?.uid;
     if (!me) return false;
     if (path === 'share/' + me || path.startsWith(`share/${me}/cheers/`)) return true;
-    if (path.startsWith('invites/')) return docs[path]?.from === me;
-    const friend = /^share\/([^/]+)\/friends\/([^/]+)$/.exec(path);
-    return !!friend && (friend[1] === me || friend[2] === me);
+    if (path.startsWith('handles/')) return docs[path]?.uid === me;
+    const pair = /^share\/([^/]+)\/(friends|requests)\/([^/]+)$/.exec(path);
+    return !!pair && (pair[1] === me || pair[3] === me);
   }
 }

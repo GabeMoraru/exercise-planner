@@ -169,8 +169,8 @@ export interface Config {
   weekTargets?: Record<DateKey, [number, number]>;
   /** the last Monday whose week has ended: its target (and every one before) is final */
   weeksFinal?: DateKey;
-  /** sharing with friends: on, and the name they see */
-  share?: {on?: 1; name: string};
+  /** sharing with friends: on, the name they see, the username they find you by, and friend requests you sent */
+  share?: {on?: 1; name: string; handle?: string; sent?: SentRequest[]};
   /** the newest friend's cheer already shown (ms) */
   cheersSeen?: number;
   /** cheers sent, "<friend uid>_<session id>", newest last */
@@ -178,6 +178,14 @@ export interface Config {
   /** older saves only, migrated by norm() */
   rec?: Record<DateKey, 1>;
   fri?: Record<DateKey, 1>;
+}
+
+/** a friend request this account sent and that may still wait (requests can't be listed by their sender) */
+export interface SentRequest {
+  uid: string;
+  name: string;
+  handle: string;
+  at: number;
 }
 
 export interface AppData {

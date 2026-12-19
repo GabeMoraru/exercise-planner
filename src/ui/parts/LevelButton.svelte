@@ -9,7 +9,10 @@
   import {points} from '../../model/points.svelte.ts';
   import {pulse} from '../motion.ts';
   import {openProgress} from '../sheets/index.ts';
-  import {unseenCheers} from '../../app/friends.svelte.ts';
+  import {unseenCheers, waitingRequests} from '../../app/friends.svelte.ts';
+
+  // new cheers and friend requests waiting: a dot on the ring
+  const news = $derived(unseenCheers() + waitingRequests() > 0);
 
   const progress = $derived(points());
   let shown = $state<{xp: number; level: number; filled: number} | null>(null);
@@ -65,7 +68,7 @@
 <button
   id="levelBtn"
   class={['round', gained && 'gained']}
-  aria-label="Level {progress.level}: progress{unseenCheers() ? ', new cheers' : ''}"
+  aria-label="Level {progress.level}: progress{news ? ', news from friends' : ''}"
   bind:this={button}
   onclick={() => openProgress()}
   onanimationend={() => (gained = false)}
@@ -84,5 +87,5 @@
     />
   </svg>
   <b use:pulse={shownLevel}><small>Lv</small>{shownLevel || progress.level}</b>
-  {#if unseenCheers()}<i class="ringDot" aria-hidden="true"></i>{/if}
+  {#if news}<i class="ringDot" aria-hidden="true"></i>{/if}
 </button>

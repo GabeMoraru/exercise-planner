@@ -532,7 +532,7 @@ canvas {
   opacity: 0.6;
 }
 .timeline .dead .dot {
-  background: none;
+  background: var(--surface);
   border: 2px dashed var(--line);
 }
 /* Training plan: a rail of blocks and off weeks; the current block shows how far through it is */
@@ -541,21 +541,35 @@ canvas {
 }
 .timeline .tl {
   position: relative;
+  overflow: clip;
+  padding-inline: 16px;
+  gap: 12px;
 }
 .timeline .tl .dot {
   position: relative;
   z-index: 1;
 }
+/* the rail runs from dot to dot through rows of any height; each row clips its own two pieces */
+.timeline .tl:not(:first-child) .dot::before,
 .timeline .tl:not(:last-child) .dot::after {
   content: '';
   position: absolute;
   left: 50%;
-  top: 100%;
   width: 2px;
-  height: 64px;
+  height: 200px;
   margin-left: -1px;
   background: var(--line);
-  z-index: -1;
+}
+.timeline .tl .dot::before {
+  bottom: calc(100% + 4px);
+}
+.timeline .tl .dot::after {
+  top: calc(100% + 4px);
+}
+/* dividers start where the text does, past the rail (padding, dot, gap) */
+.timeline .row + .row:before {
+  left: 38px;
+  right: 16px;
 }
 .timeline .dead.tl {
   min-height: 52px;

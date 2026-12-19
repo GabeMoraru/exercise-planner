@@ -177,7 +177,7 @@ export const EX: Record<string, Exercise> = {
   legextU: {g: 'quads', n: 'Unilateral leg extension', eq: 'stack', m: 'Quads', tempo: '2000', uni: 1},
   curlS: {g: 'hams', n: 'Seated leg curl (leaned back)', eq: 'stack', m: 'Hamstrings', tempo: '3000'},
   curlL: {g: 'hams', n: 'Lying leg curl', eq: 'stack', m: 'Hamstrings', tempo: '3000'},
-  legpress: {c: 1, g: 'quads', n: 'Decline leg press', eq: 'plate', m: 'Quads, adductors', tempo: '4100'},
+  legpress: {c: 1, g: 'quads', n: 'Machine leg press (slow)', eq: 'plate', m: 'Quads, adductors', tempo: '4100'},
   adduct: {g: 'adductors', n: 'Seated adduction machine', eq: 'stack', m: 'Adductors', tempo: '4100'},
   legpressM: {c: 1, g: 'quads', n: 'Machine leg press', eq: 'plate', m: 'Quads', tempo: '3000'},
   crunchM: {g: 'abs', n: 'Machine crunch', eq: 'stack', m: 'Abs', tempo: '2000'},

@@ -88,16 +88,16 @@ export default function fakeFirebase(seed = {}) {
       return Promise.resolve(snapshot(path).docs);
     },
     deleteDocument(path) {
-      const me = current?.uid,
-        friend = /^share\/([^/]+)\/friends\/([^/]+)$/.exec(path);
-      if (!me || !(path === 'share/' + me || (friend && (friend[1] === me || friend[2] === me))))
-        return fail('permission-denied');
+      if (!mayDelete(path)) return fail('permission-denied');
       delete docs[path];
       keep('fbDocs', docs);
       return Promise.resolve();
     },
   };
-  // firestore.rules, in short
+  // firestore.rules, in short (same checks, same limits)
+  const keysOnly = (v, keys) => Object.keys(v).every((k) => keys.includes(k));
+  const shortText = (x, max) => typeof x === 'string' && x.length > 0 && x.length <= max;
+  const isInt = (x) => Number.isInteger(x);
   function isFriend(owner) {
     return !!docs[`share/${owner}/friends/${current?.uid}`];
   }
@@ -106,21 +106,59 @@ export default function fakeFirebase(seed = {}) {
     if (!me) return false;
     if (path.startsWith('data/users/' + me + '/') || path.startsWith('invites/')) return true;
     const shared = /^share\/([^/]+)$/.exec(path);
-    return !!shared && (shared[1] === me || isFriend(shared[1]));
+    if (shared) return shared[1] === me || isFriend(shared[1]);
+    const friend = /^share\/([^/]+)\/friends\/([^/]+)$/.exec(path);
+    return !!friend && (friend[1] === me || friend[2] === me);
   }
   function mayWrite(path, v) {
     const me = current?.uid;
     if (!me) return false;
-    if (path.startsWith('data/users/' + me + '/') || path === 'share/' + me) return true;
-    if (path.startsWith('invites/')) return !docs[path] && v.from === me;
+    if (path.startsWith('data/users/' + me + '/')) return true;
+    if (path === 'share/' + me) return typeof v.j === 'string' && v.j.length < 20000;
+    if (path.startsWith('invites/'))
+      return (
+        !docs[path] &&
+        keysOnly(v, ['from', 'name', 'exp']) &&
+        v.from === me &&
+        shortText(v.name, 40) &&
+        isInt(v.exp) &&
+        v.exp <= Date.now() + 8 * 864e5
+      );
     const friend = /^share\/([^/]+)\/friends\/([^/]+)$/.exec(path);
     if (friend) {
       const [, owner, who] = friend,
         invite = docs['invites/' + v.code];
-      return owner !== who && (owner === me || (who === me && invite?.from === owner && invite.exp > Date.now()));
+      return (
+        !docs[path] &&
+        owner !== who &&
+        keysOnly(v, ['name', 'code', 'since']) &&
+        shortText(v.name, 40) &&
+        isInt(v.since) &&
+        (owner === me || (who === me && !!docs['share/' + owner] && invite?.from === owner && invite.exp > Date.now()))
+      );
     }
     const cheer = /^share\/([^/]+)\/cheers\/([^/]+)$/.exec(path);
-    if (cheer) return !docs[path] && v.from === me && cheer[2] === me + '_' + v.session && isFriend(cheer[1]);
+    if (cheer)
+      return (
+        !docs[path] &&
+        v.from === me &&
+        cheer[2] === me + '_' + v.session &&
+        isFriend(cheer[1]) &&
+        keysOnly(v, ['from', 'name', 'session', 'label', 'at']) &&
+        shortText(v.name, 40) &&
+        shortText(v.session, 80) &&
+        shortText(v.label, 40) &&
+        isInt(v.at) &&
+        v.at <= Date.now() + 60000
+      );
     return false;
+  }
+  function mayDelete(path) {
+    const me = current?.uid;
+    if (!me) return false;
+    if (path === 'share/' + me || path.startsWith(`share/${me}/cheers/`)) return true;
+    if (path.startsWith('invites/')) return docs[path]?.from === me;
+    const friend = /^share\/([^/]+)\/friends\/([^/]+)$/.exec(path);
+    return !!friend && (friend[1] === me || friend[2] === me);
   }
 }

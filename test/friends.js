@@ -130,6 +130,13 @@ const docs = {
     await p.fill('#friendCode', 'ZZZZZZZZ');
     await tap('#addCode');
     await p.waitForFunction(() => /didn’t work/.test(document.getElementById('toast').textContent));
+    // the same invite again (already friends) goes through without a fuss
+    await p.fill('#friendCode', code.toLowerCase());
+    await tap('#addCode');
+    await sheet('Add friend');
+    await tap('#acceptInvite');
+    await sheet('Friends');
+    await p.waitForSelector('[data-friend=u1]');
 
     // Bea cheers Ana's workout: the heart fills and stays
     await tap('[data-friend=u1]');
@@ -161,6 +168,18 @@ const docs = {
     await tap('#shareToggle');
     await p.waitForSelector('#shareToggle[aria-checked=false]');
     assert(!(await stored())['share/u1'], 'sharing off deletes the profile');
+    assert(!(await stored())['invites/' + code], 'removing a friend deletes the invite they came in with');
+
+    // the removed friend's old code no longer brings them back
+    await become('u2');
+    await tap('#levelBtn');
+    await sheet('Progress');
+    await tap('#friendsLink');
+    await sheet('Friends');
+    await p.fill('#friendCode', code);
+    await tap('#addCode');
+    await p.waitForFunction(() => /didn’t work/.test(document.getElementById('toast').textContent));
+    assert(!(await stored())['share/u1/friends/u2']);
     assert.deepEqual(errors, []);
     console.log('ok   friends');
   } finally {

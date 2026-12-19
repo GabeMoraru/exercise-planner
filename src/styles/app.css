@@ -13,6 +13,8 @@
 }
 :root {
   color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   /* color */
   --bg: #0d0d15;
   --surface: #191922;
@@ -49,6 +51,8 @@
   /* layout */
   --pad: clamp(16px, 4vw, 42px);
   --bottom: env(safe-area-inset-bottom, 0px);
+  /* the screen's height: svh in Safari (its toolbars come and go); lvh on the Home Screen, see below */
+  --screen: 100svh;
   caret-color: var(--violet);
   accent-color: var(--violet);
   scrollbar-color: #535166 var(--bg);
@@ -68,6 +72,18 @@
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
 }
+/* iOS 26+ Home Screen app (viewport-fit=cover, black-translucent): after a launch or reload WebKit can make the
+   layout viewport env(safe-area-inset-top) shorter than the screen, leaving a blank strip under fixed bars at the
+   foot (WebKit bug 301108). A root at least that much taller gets the whole screen back, capped at 100lvh so it
+   never scrolls. svh and dvh keep the short height there, so screen-tall boxes use --screen. */
+@media (display-mode: standalone) {
+  html {
+    min-height: min(100lvh, calc(100% + env(safe-area-inset-top)));
+  }
+  :root {
+    --screen: 100lvh;
+  }
+}
 body,
 h1,
 h2,
@@ -80,15 +96,35 @@ ol {
    (a workout) can dock its controls at the bottom instead of leaving blank space below them */
 body {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
-  min-height: 100svh;
+  min-height: var(--screen);
   display: flex;
   flex-direction: column;
+}
+/* the status bar sits over the page (black-translucent): content scrolling up fades out under it */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top);
+  background: linear-gradient(var(--bg) 55%, #0d0d1500);
+  z-index: 6;
+  pointer-events: none;
 }
 button,
 input,
 summary {
   font: inherit;
   color: inherit;
+}
+/* a long press on a control or picture opens no callout or text selection (iOS) */
+button,
+summary,
+label,
+img,
+canvas {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 button,
 summary {
@@ -224,12 +260,15 @@ main {
   color: var(--violet);
   isolation: isolate;
 }
-#tabs [aria-current='true'] .tabFill {
+/* out of the flow on every tab, so the current tab's icon and label line up with the others */
+#tabs .tabFill {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(130deg, #44346c, #30274a);
   z-index: -1;
+}
+#tabs [aria-current='true'] .tabFill {
+  background: linear-gradient(130deg, #44346c, #30274a);
 }
 #tabs [aria-current='true'] svg,
 .setTabs [aria-pressed='true'] svg {
@@ -921,7 +960,7 @@ dialog {
   color: inherit;
   max-width: min(510px, 100%);
   width: 100%;
-  max-height: 89dvh;
+  max-height: calc(var(--screen) * 0.89);
   overscroll-behavior: contain;
   box-shadow:
     var(--elev-1),
@@ -1111,7 +1150,7 @@ details[open] ol {
   max-width: 600px;
   padding-top: 14px;
   perspective: 900px;
-  padding-bottom: calc(20px + var(--bottom));
+  padding-bottom: max(16px, calc(4px + var(--bottom)));
   overflow-x: clip;
   display: flex;
   flex-direction: column;
@@ -1393,10 +1432,6 @@ h2.fieldLabel {
 /* an empty weight asks for a value */
 .step:has(input:placeholder-shown):not(:has(input:focus)) {
   box-shadow: 0 0 0 1.5px #beaaff66;
-}
-.step button {
-  -webkit-touch-callout: none;
-  user-select: none;
 }
 .fieldRow {
   display: flex;
@@ -1897,7 +1932,7 @@ h2.fieldLabel {
     bottom: 0;
     left: 0;
     right: 0;
-    padding: 6px max(8px, env(safe-area-inset-left)) calc(8px + var(--bottom));
+    padding: 6px max(8px, env(safe-area-inset-left)) max(8px, var(--bottom));
     background: #16161ed9;
     -webkit-backdrop-filter: blur(18px) saturate(1.4);
     backdrop-filter: blur(18px) saturate(1.4);
@@ -1918,9 +1953,14 @@ h2.fieldLabel {
     min-height: 54px;
     padding: 0;
   }
+  /* clear of the tab bar (60px over the home indicator), with room to breathe */
   main {
     padding-top: 5px;
-    padding-bottom: calc(96px + var(--bottom));
+    padding-bottom: calc(84px + var(--bottom));
+  }
+  /* no tab bar while onboarding */
+  #header:has(#tabs[hidden]) + main {
+    padding-bottom: calc(28px + var(--bottom));
   }
   .today,
   .weeks {
@@ -2837,7 +2877,7 @@ main.welcome {
   .welcomeBody {
     grid-template-columns: 100%;
     grid-template-rows: auto;
-    gap: clamp(15px, 2.8svh, 26px);
+    gap: clamp(15px, calc(var(--screen) * 0.028), 26px);
   }
   .welcomeMark svg {
     width: 31px;
@@ -2859,7 +2899,7 @@ main.welcome {
   }
   /* the demo gives up the room the notch and home indicator take, so the welcome fits one iPhone screen */
   #sample {
-    height: clamp(190px, calc(36svh - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 350px);
+    height: clamp(190px, calc(var(--screen) * 0.36 - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 350px);
   }
   .sampleTools {
     padding: 9px 12px;
@@ -3378,7 +3418,7 @@ main.setup section {
     padding-inline: 8px;
   }
   main.session {
-    max-height: calc(100dvh - env(safe-area-inset-top));
+    max-height: calc(var(--screen) - env(safe-area-inset-top));
     overflow-y: auto;
     scroll-padding-block: 12px;
   }

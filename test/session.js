@@ -56,6 +56,17 @@ import open, {launch} from './support/app.js';
     await tap('[data-target=R]');
     assert.equal(await p.inputValue('#R'), target, 'tapping the target puts it back');
     assert.equal(await p.locator('.step.onTarget #R').count(), 1);
+    // - and + back onto it bring the target ring back too, though the tapped button keeps focus
+    const ring = async () => {
+      await p.waitForTimeout(300); // the ring eases in
+      return p.locator('#R').evaluate((input) => getComputedStyle(input.closest('.step')).boxShadow);
+    };
+    const onTargetRing = await ring();
+    await tap('[data-t=R][data-add="1"]');
+    await tap('[data-t=R][data-add="-1"]');
+    assert.equal(await p.inputValue('#R'), target);
+    assert.match(onTargetRing, /inset/, 'the target ring shows');
+    assert.equal(await ring(), onTargetRing, 'the target ring shows again after - and +');
     const logSet = async () => {
       await p.fill('#L', '20');
       await p.fill('#R', '5');

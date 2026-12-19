@@ -69,6 +69,8 @@ import open, {launch} from './support/app.js';
       '1',
       'the next set’s prescription stays fully readable',
     );
+    await p.waitForTimeout(300);
+    assert(await p.locator('.step button').first().isHidden(), 'the steppers’ - and + leave while the rest runs');
 
     // on a small phone every rest and logger control is reachable (nothing covers its centre)
     for (const [width, height] of [
@@ -110,6 +112,8 @@ import open, {launch} from './support/app.js';
     await p.waitForTimeout(400);
     assert.equal(await p.locator('#rest').count(), 0, 'Skip ends the rest');
     assert(await p.locator('#log').isEnabled(), 'Skip unlocks Log set');
+    await p.waitForTimeout(300);
+    assert(await p.locator('.step button').first().isVisible(), 'the steppers’ - and + come back');
 
     // a superset's A goes straight to B (no timer), then B rests and the rest runs out, unlocking the next set
     await logSet();

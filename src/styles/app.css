@@ -1316,15 +1316,43 @@ h2.fieldLabel {
   background: var(--danger);
   color: #3a0d06;
 }
-/* a running rest gates the next set: its prescribed numbers and RIR target stay crisp (to set up the machine);
-   only the controls fade until rest ends */
-.setFields .step button,
+/* a running rest gates the next set: its prescribed numbers and RIR target stay crisp (to set up the machine).
+   The - and + leave (their row keeps its height) so nothing looks broken, and pop back in once rest ends */
 .setFields #rir button {
   transition: opacity 0.15s;
 }
-.setFields.gated .step button,
 .setFields.gated #rir button:not(.goal) {
   opacity: 0.3;
+}
+.setFields .step button {
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-spring),
+    visibility 0s;
+}
+.setFields:not(.gated) .step button + label + button {
+  transition-delay: 0.05s;
+}
+.setFields.gated .step button {
+  opacity: 0;
+  transform: scale(0.6);
+  visibility: hidden;
+  transition:
+    opacity var(--dur-fast) var(--ease-in),
+    transform var(--dur-fast) var(--ease-in),
+    visibility 0s var(--dur-fast);
+}
+@media (prefers-reduced-motion: reduce) {
+  .setFields .step button,
+  .setFields.gated .step button {
+    transform: none;
+    transition:
+      opacity 0.15s,
+      visibility 0s;
+  }
+  .setFields.gated .step button {
+    transition-delay: 0s, 0.15s;
+  }
 }
 /* rest after a logged set: a mint ring drains over the rest, then glows */
 .restBar {

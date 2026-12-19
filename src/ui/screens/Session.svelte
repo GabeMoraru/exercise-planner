@@ -496,11 +496,6 @@
           <div class="steps">
             {@render stepper('L', 'Weight (lb)', L, p.load)}{@render stepper('R', 'Reps', R, p.reps)}
           </div>
-          {#if !p.feeler && p.why}
-            <p class="coach">
-              <span>{p.why}</span>
-            </p>
-          {/if}
           <div class="fieldRow">
             <span class="fieldLabel" id="rirLabel">Reps in reserve</span>
             <span class="rirTarget">Target {rirLabel(p.rir)}</span>

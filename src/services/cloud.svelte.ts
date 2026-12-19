@@ -72,7 +72,8 @@ export async function cloudConnect(onSignedIn: (sameAccount: boolean) => void): 
   account.signedIn = true;
   account.email = user.email || null;
   account.uid = user.uid;
-  account.firstName = (user.displayName || '').trim().split(/\s+/)[0] || (user.email || '').split('@')[0];
+  // never the email: friends would see the address's handle
+  account.firstName = (user.displayName || '').trim().split(/\s+/)[0];
   // the device copy belongs to one account: another account's starts empty
   let sameAccount = false;
   try {

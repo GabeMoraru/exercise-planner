@@ -9,6 +9,7 @@
   import SsFlow from '../parts/SsFlow.svelte';
   import SsPicker from '../parts/SsPicker.svelte';
   import {openMachineSetup, openSlotSheet} from './index.ts';
+  import {setsLabel} from '../setName.ts';
 
   let {session, index, note}: {session: Session; index: number; note: string} = $props();
   const page = $derived(pagesOf(session).find((q) => q.some((x) => x.i === index)) as SlotView[]);
@@ -47,7 +48,7 @@
   <p class="note ssGym"><Icon name="pin" size={15} />{gymName(session.gym)}</p>
   <SsFlow {page} />
   <SsPicker {page} selected={picked} onpick={pick}>
-    {#snippet meta(x)}{x.sl.sets} set{x.sl.sets === 1 ? '' : 's'} · {x.sl.range.join('–')} reps{/snippet}
+    {#snippet meta(x)}{setsLabel(x.sl)} · {x.sl.range.join('–')} reps{/snippet}
   </SsPicker>
   <div id="ssDetail" bind:this={detail}>
     {#key current}<SlotDetail {session} index={current} onsetup={setup} />{/key}

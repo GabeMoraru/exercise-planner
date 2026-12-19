@@ -597,7 +597,7 @@ td small {
   margin-top: 4px;
   letter-spacing: 0;
 }
-.name small span {
+.name small span:where(:not(.nw)) {
   margin: 0 2px;
 }
 /* one pip per set, mint once logged: the count reads at a glance */

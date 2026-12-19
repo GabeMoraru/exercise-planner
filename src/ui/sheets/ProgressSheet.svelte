@@ -8,7 +8,7 @@
   import Icon from '../Icon.svelte';
   import {reveal} from '../motion.ts';
   import XpBar from '../parts/XpBar.svelte';
-  import {canShare, friends, sharing} from '../../app/friends.svelte.ts';
+  import {canShare, friends, sharing, unseenCheers} from '../../app/friends.svelte.ts';
   import {openFriends, openGuideSection, openProgress} from './index.ts';
 
   const progress = $derived(points());
@@ -77,13 +77,16 @@
     <span class="guideNum" aria-hidden="true"><Icon name="friends" size={17} /></span>
     <span class="name">
       Friends<small>
-        {sharing()
-          ? friends.loaded
-            ? friends.list.length + (friends.list.length === 1 ? ' friend' : ' friends') + ' · this week’s board'
-            : 'This week’s board, invites and cheers'
-          : 'Share your progress with friends'}
+        {unseenCheers()
+          ? unseenCheers() + (unseenCheers() === 1 ? ' new cheer' : ' new cheers')
+          : sharing()
+            ? friends.loaded
+              ? friends.list.length + (friends.list.length === 1 ? ' friend' : ' friends') + ' · this week’s board'
+              : 'This week’s board, invites and cheers'
+            : 'Share your progress with friends'}
       </small>
     </span>
+    {#if unseenCheers()}<i class="newDot" aria-label="New cheers"></i>{/if}
     <Icon name="right" size={17} />
   </button>
 {/if}

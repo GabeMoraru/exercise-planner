@@ -238,7 +238,8 @@
     const slotKey = s.tpl + ':' + at.i,
       previousEntry = s.log[slotKey]?.[at.k],
       previousPins = s.ex,
-      entry: SetEntry = {load, reps, rir, ts: Date.now()};
+      // updating a set keeps the mark of a rest skipped after it
+      entry: SetEntry = {load, reps, rir, ts: Date.now(), ...(previousEntry?.restSkipped && {restSkipped: 1 as const})};
     // compared before saving: once today's set is in, the station's history no longer includes the seeded entries
     const before = prevEntry(at.ex + '@' + s.gym, at.k, s.id),
       beat_last = before && verdict(entry, before) === 'up' ? beatLabel(entry, before) : undefined;

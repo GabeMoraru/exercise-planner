@@ -41,13 +41,25 @@ const INVITE_DAYS = 7;
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 8;
 
-function signedIn(): {backend: SyncBackend; uid: string} {
-  const backend = signedInBackend(),
-    uid = backend?.currentUser?.uid;
-  if (!backend || !uid) throw new Error('Sign in to use friends');
-  return {backend, uid};
+type Documents = Pick<SyncBackend, 'setDocument' | 'getDocument' | 'listDocuments' | 'deleteDocument'>;
+const WAIT_MS = 15000;
+// with no connection a write waits for the server forever: give up instead, so the screen never hangs
+const within = <T>(work: Promise<T>): Promise<T> =>
+  Promise.race([work, new Promise<T>((_, fail) => setTimeout(() => fail(new Error('timeout')), WAIT_MS))]);
+function signedIn(): {backend: Documents; uid: string} {
+  const sync = signedInBackend(),
+    uid = sync?.currentUser?.uid;
+  if (!sync || !uid) throw new Error('Sign in to use friends');
+  return {
+    uid,
+    backend: {
+      setDocument: (path, value) => within(sync.setDocument(path, value)),
+      getDocument: (path) => within(sync.getDocument(path)),
+      listDocuments: (path) => within(sync.listDocuments(path)),
+      deleteDocument: (path) => within(sync.deleteDocument(path)),
+    },
+  };
 }
-
 export async function publishProfile(profile: SharedProfile) {
   const {backend, uid} = signedIn();
   await backend.setDocument('share/' + uid, {j: JSON.stringify(profile)});

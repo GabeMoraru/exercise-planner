@@ -118,6 +118,8 @@ export interface Session {
   started?: number;
   done?: boolean;
   finished?: number;
+  /** sets prescribed when it finished (the "every set" bonus keeps to it) */
+  planned?: number;
   blk: string;
   micro: number;
 }

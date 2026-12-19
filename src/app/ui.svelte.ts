@@ -32,6 +32,8 @@ export const ui = $state({
   view: 'today' as View,
   /** waiting for the account's data: the first screen shows the animated logo */
   booting: true,
+  /** the account's documents came from the server (or there is no account): safe to derive and save from them */
+  serverData: false,
   /** the open session: which screen (page) and which set on it */
   session: {id: null as string | null, page: 0, set: undefined as number | undefined},
   /** typed but not yet logged values, by "<slot>_<set>" + L (load), R (reps) or I (RIR) */

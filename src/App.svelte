@@ -5,7 +5,8 @@
   import {ui, type View} from './app/ui.svelte.ts';
   import {animate, arrive, viewTransitionRunning} from './lib/motion.ts';
   import {checkCheers, keepPublished, pendingCode, sharedProfile, sharing} from './app/friends.svelte.ts';
-  import {settleWeeks} from './model/points.svelte.ts';
+  import {settleWeeks, weekSummary} from './model/points.svelte.ts';
+  import {toast} from './lib/feedback.svelte.ts';
   import {saveCfg, store} from './model/store.svelte.ts';
   import {account} from './services/cloud.svelte.ts';
   import Icon from './ui/Icon.svelte';
@@ -23,14 +24,31 @@
   import Welcome from './ui/screens/Welcome.svelte';
   import {openAddFriend, openGuide} from './ui/sheets/index.ts';
 
-  // a finished week's target freezes once the account's data is in
+  // each week's target freezes once the account's data is in from the server (a cached copy may be stale);
+  // a week that just ended says how it went
   $effect(() => {
-    if (!ui.booting && store.cfg.gyms && settleWeeks()) saveCfg();
+    if (!ui.serverData || !store.cfg.gyms) return;
+    const ended = settleWeeks();
+    if (!ended) return;
+    saveCfg();
+    const last = ended.at(-1);
+    if (last) untrack(() => toast(weekSummary(last)));
   });
 
   // while sharing, friends see the latest progress
   $effect(() => {
     if (!ui.booting && store.cfg.gyms && sharing()) keepPublished(sharedProfile());
+  });
+  // a Home Screen app stays open for days: look for new cheers again when it comes back to the front
+  let cheersCheckedAt = 0;
+  $effect(() => {
+    const look = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - cheersCheckedAt < 120_000) return;
+      cheersCheckedAt = Date.now();
+      checkCheers();
+    };
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
   });
   // once signed in and set up: new cheers from friends, and an invite link this visit opened with
   let greeted = false;

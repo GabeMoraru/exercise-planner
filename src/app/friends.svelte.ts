@@ -13,7 +13,14 @@ import type {Cheer, Invite, SharedProfile} from '../services/social.ts';
 const NAME_MAX = 24;
 export const canShare = () => account.signedIn;
 export const sharing = () => account.signedIn && !!store.cfg.share?.on;
-export const shareName = () => store.cfg.share?.name || account.firstName || 'Friend';
+// capped: the default comes from the Google name or the email, and the rules refuse names past 40 characters
+export const shareName = () => (store.cfg.share?.name || account.firstName || 'Friend').slice(0, NAME_MAX);
+/** true (and says so) with no connection: friends need the server */
+function offline() {
+  if (navigator.onLine) return false;
+  toast('You’re offline. Try again with a connection.');
+  return true;
+}
 
 /** what friends see: activity only, never loads, reps or RIR */
 const profile = $derived.by((): SharedProfile => {
@@ -68,6 +75,7 @@ export function keepPublished(next: SharedProfile) {
 
 /** Turns sharing on or off; off takes the profile down at once. False when it could not change. */
 export async function setSharing(on: boolean): Promise<boolean> {
+  if (offline()) return false;
   const was = store.cfg.share;
   try {
     if (on) {
@@ -135,6 +143,7 @@ export async function loadFriends() {
 export const weekXpOf = (p: SharedProfile | null) => (p && p.week.monday === monday(today()) ? p.weekXp : 0);
 
 export async function removeFriend(uid: string) {
+  if (offline()) return false;
   try {
     await social.removeFriend(uid);
     friends.list = friends.list.filter((f) => f.uid !== uid);
@@ -149,6 +158,7 @@ export async function removeFriend(uid: string) {
 export const inviteLink = (code: string) => `${location.origin}/#add=${code}`;
 /** Makes an invite and hands it to the share sheet (or copies it). */
 export async function shareInvite(): Promise<string | null> {
+  if (offline()) return null;
   let code: string;
   try {
     code = await social.createInvite(shareName());
@@ -156,7 +166,8 @@ export async function shareInvite(): Promise<string | null> {
     toast('Couldn’t make an invite. Try again.');
     return null;
   }
-  const text = `Train with me on Forma. Add me with code ${code}`,
+  // a link opens Safari, not the Home Screen app: the code works in either
+  const text = `Train with me on Forma. In Forma, open Progress, then Friends, and add code ${code}`,
     url = inviteLink(code);
   try {
     if (navigator.share) await navigator.share({title: 'Forma', text, url});
@@ -194,6 +205,7 @@ export type InviteLookup = {ok: true; invite: Invite} | {ok: false; message: str
 export async function lookUpInvite(typed: string): Promise<InviteLookup> {
   const code = social.normalizeCode(typed);
   if (code.length !== social.CODE_LENGTH) return {ok: false, message: `Codes have ${social.CODE_LENGTH} characters`};
+  if (!navigator.onLine) return {ok: false, message: 'You’re offline. Try again with a connection.'};
   const invite = await social.readInvite(code);
   if (!invite) return {ok: false, message: 'That code didn’t work. It may have expired.'};
   if (invite.from === account.uid) return {ok: false, message: 'That’s your own code'};
@@ -218,18 +230,26 @@ export async function acceptInvite(typed: string, invite: Invite): Promise<boole
 /* ---------- cheers ---------- */
 export const cheered = (friendUid: string, session: string) => !!store.cfg.cheered?.includes(friendUid + '_' + session);
 export async function cheer(friendUid: string, session: string, label: string): Promise<boolean> {
+  if (offline()) return false;
   try {
     await social.sendCheer(friendUid, session, label, shareName());
-  } catch {
-    toast('Couldn’t cheer. Try again.');
-    return false;
+  } catch (e) {
+    // refused because this cheer is already there (sent from another device): it counts
+    if ((e as {code?: string})?.code !== 'permission-denied') {
+      toast('Couldn’t cheer. Try again.');
+      return false;
+    }
   }
-  store.cfg.cheered = [...(store.cfg.cheered ?? []), friendUid + '_' + session].slice(-50);
+  store.cfg.cheered = [...(store.cfg.cheered ?? []), friendUid + '_' + session].slice(-200);
   saveCfg();
   return true;
 }
 export const cheers = $state({list: [] as Cheer[]});
-/** Loads cheers received; says so once for new ones. */
+/** cheers not looked at yet (Friends marks them seen): a dot on the level ring and a line on the Friends row */
+export const unseenCheers = () => cheers.list.filter((c) => c.at > (store.cfg.cheersSeen ?? 0)).length;
+// each cheer is announced once per visit; it stays new until Friends is opened
+let announcedUpTo = 0;
+/** Loads cheers received and announces new ones. */
 export async function checkCheers() {
   if (!sharing()) return;
   forThisAccount();
@@ -238,13 +258,18 @@ export async function checkCheers() {
   } catch {
     return;
   }
-  const seen = store.cfg.cheersSeen ?? 0,
-    fresh = cheers.list.filter((c) => c.at > seen);
+  const fresh = cheers.list.filter((c) => c.at > Math.max(store.cfg.cheersSeen ?? 0, announcedUpTo));
   if (!fresh.length) return;
+  announcedUpTo = fresh[0].at;
   toast(
     fresh.length === 1 ? `${fresh[0].name} cheered your ${fresh[0].label}` : `${fresh.length} new cheers from friends`,
   );
+}
+/** Friends is open: every cheer has been seen. */
+export function markCheersSeen() {
+  const newest = cheers.list[0]?.at;
   // a cheer stamped ahead of this clock must not hide the ones after it
-  store.cfg.cheersSeen = Math.min(fresh[0].at, Date.now());
+  if (!newest || newest <= (store.cfg.cheersSeen ?? 0)) return;
+  store.cfg.cheersSeen = Math.min(newest, Date.now());
   saveCfg();
 }

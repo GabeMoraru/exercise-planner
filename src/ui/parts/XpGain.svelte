@@ -66,6 +66,15 @@
 </script>
 
 <div class="xpGain" style="--i:4">
+  {#if leveled}
+    <!-- the level-up headline lands over the card as the bar crosses into the new level, then clears -->
+    <p class="levelBanner" style="--at:{burstAt}ms" aria-hidden="true">
+      <i class="burst big">
+        {#each {length: 18}, k (k)}<i style="--a:{k * 20}deg"></i>{/each}
+      </i>
+      <span>Level up</span><b>{levelAfter}</b>
+    </p>
+  {/if}
   <p class="xpHead">
     <b>+<span use:tally={earned.lines.map((line) => line.xp)}>{earned.total}</span> XP</b>
     <span class={['lvlChip', leveled && 'levelUp']} style="--at:{burstAt}ms">
@@ -74,7 +83,7 @@
           {#each {length: 12}, k (k)}<i style="--a:{k * 30}deg"></i>{/each}
         </i>
       {/if}
-      Level {shownLevel}
+      {leveled && crossed ? 'Level up · ' + shownLevel : 'Level ' + shownLevel}
     </span>
   </p>
   <XpBar

@@ -28,7 +28,10 @@ export async function startSync() {
       if (sameAccount) known = loadLocal();
       ui.booting = !known;
     });
-    if (!docs) return ready();
+    if (!docs) {
+      ui.serverData = true;
+      return ready();
+    }
     account = docs;
     setRemoteWriter(docs.write);
     const timer = setTimeout(() => {
@@ -52,6 +55,7 @@ export async function startSync() {
         // a setup made on this device before the first sync
         if (!hasCfg && !fromCache && store.cfg.gyms) saveCfg();
         saveLocal();
+        if (!fromCache) ui.serverData = true;
         ready();
       },
       () => {
@@ -62,6 +66,7 @@ export async function startSync() {
     );
   } catch {
     if (web && !known) loadLocal();
+    if (!web) ui.serverData = true;
     ready();
   }
 }

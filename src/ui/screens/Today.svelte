@@ -20,6 +20,8 @@
   import {openGymSheet} from '../sheets/gym.ts';
   import {chooseGym} from '../sheets/gymChoice.ts';
   import UpcomingSheet from '../sheets/UpcomingSheet.svelte';
+  import {openProgress} from '../sheets/index.ts';
+  import {points} from '../../model/points.svelte.ts';
 
   const live = $derived(liveSession());
   const planned = $derived(plan(4));
@@ -57,6 +59,7 @@
     const x = preview(upcoming[n] as PlannedSession, n + 1);
     openSheet(templatesOf(x)[x.tpl].name, UpcomingSheet, {session: x});
   }
+  const progress = $derived(points());
 </script>
 
 {#snippet title()}
@@ -64,6 +67,20 @@
     <h1>Today</h1>
     <button class="text" id="date" onclick={() => goTo('week')}><Icon name="week" size={17} />{nice(today())}</button>
   </div>
+  {#if progress.week.target}
+    <!-- this week against its target at a glance; opens Progress -->
+    <button class="weekChip" id="weekChip" onclick={() => openProgress()}>
+      <span class="weekPips" aria-hidden="true">
+        {#each {length: progress.week.target}, k (k)}<i class={[k < progress.week.done && 'on']}></i>{/each}
+      </span>
+      <span use:pulse={progress.week.done}>
+        {progress.week.done >= progress.week.target
+          ? 'Week on target'
+          : `${progress.week.done} of ${progress.week.target} this week`}
+      </span>
+      {#if progress.streak}<span class="chipStreak"><Icon name="flame" size={14} />{progress.streak}</span>{/if}
+    </button>
+  {/if}
 {/snippet}
 
 {#if !next || !session || !block}

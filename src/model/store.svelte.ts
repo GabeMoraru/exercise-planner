@@ -137,7 +137,10 @@ const SEED: Session[] = [
 const finished = $derived(
   [...(store.cfg.legacy ? SEED : []), ...Object.values(store.sess)]
     .filter((s) => s.done)
-    .sort((a, b) => (a.date < b.date ? -1 : 1)),
+    // same-day workouts in the order they finished, so every device agrees
+    .sort((a, b) =>
+      a.date !== b.date ? (a.date < b.date ? -1 : 1) : (a.finished ?? 0) - (b.finished ?? 0) || (a.id < b.id ? -1 : 1),
+    ),
 );
 /** finished sessions, oldest first */
 export const doneList = (): Session[] => finished;

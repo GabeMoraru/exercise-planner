@@ -1,12 +1,16 @@
 <!-- Friends: the share switch, your name, this week's board (you and your friends by XP this week), invites, cheers. -->
 <script lang="ts">
   import {onMount} from 'svelte';
+  import {cubicOut} from 'svelte/easing';
+  import {fade, slide} from 'svelte/transition';
+  import {weekdayAndDayOfMonth, dateKey} from '../../lib/dates.ts';
   import {
     cheers,
     checkCheers,
     friends,
     loadFriends,
     lookUpInvite,
+    markCheersSeen,
     setShareName,
     setSharing,
     shareInvite,
@@ -16,7 +20,7 @@
     weekXpOf,
   } from '../../app/friends.svelte.ts';
   import {buzz, toast} from '../../lib/feedback.svelte.ts';
-  import {animate, EASE} from '../../lib/motion.ts';
+  import {animate, EASE, REDUCED_FADE_MS, reducedMotion} from '../../lib/motion.ts';
   import Icon from '../Icon.svelte';
   import {pulse, reveal} from '../motion.ts';
   import Switch from '../parts/Switch.svelte';
@@ -30,9 +34,12 @@
   onMount(() => {
     if (sharing()) {
       loadFriends();
-      checkCheers();
+      checkCheers().then(markCheersSeen);
     }
   });
+  // sharing on: the rest of the sheet grows open; off: it folds away (fades with reduced motion)
+  const grow = (node: Element) =>
+    reducedMotion.matches ? fade(node, {duration: REDUCED_FADE_MS}) : slide(node, {duration: 340, easing: cubicOut});
   async function toggle() {
     busy = true;
     const on = !sharing();
@@ -95,7 +102,7 @@
   onchange={toggle}
 />
 {#if sharing()}
-  <div class="friendsBody">
+  <div class="friendsBody" transition:grow>
     <label class="shareName">
       Your name
       <input
@@ -114,10 +121,12 @@
           <span class="rank">{i + 1}</span>
           <span class="avatar" aria-hidden="true">{initial(entry.name)}</span>
           <span class="name">
-            {entry.name}{#if entry.me}<em> (you)</em>{/if}
+            {entry.name}{#if entry.me}<em>&nbsp;(you)</em>{/if}
             <small>
-              {#if entry.profile}Level {entry.profile.level}{#if entry.profile.streak}
-                  · {entry.profile.streak}-week streak{/if}{:else}Not sharing right now{/if}
+              {entry.profile
+                ? `Level ${entry.profile.level}` +
+                  (entry.profile.streak ? ` · ${entry.profile.streak}-week streak` : '')
+                : 'Not sharing right now'}
             </small>
           </span>
           <b class="weekXp" use:pulse={entry.xp}>{entry.xp.toLocaleString()}<small>XP</small></b>
@@ -162,7 +171,11 @@
       <h3 class="cueHead">Cheers</h3>
       <ul class="cheerList" use:reveal>
         {#each cheers.list.slice(0, 6) as c (c.from + c.session)}
-          <li><Icon name="heart" size={16} /><span><b>{c.name}</b> cheered your {c.label}</span></li>
+          <li>
+            <Icon name="heart" size={16} /><span><b>{c.name}</b> cheered your {c.label}</span><small>
+              {weekdayAndDayOfMonth(dateKey(new Date(c.at)))}
+            </small>
+          </li>
         {/each}
       </ul>
     {/if}

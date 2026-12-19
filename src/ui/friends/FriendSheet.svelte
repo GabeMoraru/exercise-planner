@@ -64,7 +64,9 @@
       <dd>{p.best}<small>wk</small></dd>
     </div>
   </dl>
-  {#if p.recent.length}
+  {#if !p.recent.length}
+    <p class="note">No workouts yet.</p>
+  {:else}
     <h3 class="cueHead">Recent workouts</h3>
     <ul class="recentList" use:reveal>
       {#each p.recent as w (w.id)}
@@ -72,10 +74,7 @@
         <li class="row">
           <span class="name">
             {w.label}
-            <small>
-              {weekdayAndDayOfMonth(w.date)} · {w.sets} sets{#if w.minutes}
-                · {w.minutes} min{/if}
-            </small>
+            <small>{weekdayAndDayOfMonth(w.date)} · {w.sets} sets{w.minutes ? ` · ${w.minutes} min` : ''}</small>
           </span>
           <button
             class={['round', 'cheerBtn', done && 'on']}

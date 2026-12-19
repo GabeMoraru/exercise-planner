@@ -5,6 +5,7 @@
   import type {SessionPoints} from '../../model/points.svelte.ts';
   import Icon from '../Icon.svelte';
   import XpGain from '../parts/XpGain.svelte';
+  import {openFriends} from './index.ts';
 
   let {
     sets,
@@ -19,6 +20,7 @@
     xpBefore,
     streak,
     newBadges,
+    offerSharing = false,
   }: {
     sets: number;
     gym: string;
@@ -32,6 +34,7 @@
     xpBefore: number;
     streak: number;
     newBadges: string[];
+    offerSharing?: boolean;
   } = $props();
   const compared = $derived(up + same + down);
   const plural = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's');
@@ -85,5 +88,12 @@
 {#if earned}<XpGain {earned} {xpBefore} {streak} {newBadges} />{/if}
 {#if next}
   <p class="nextUp" style="--i:5"><span>Next</span><b>{next.name} · {next.day}</b><Icon name="week" size={18} /></p>
+{/if}
+{#if offerSharing}
+  <button class="row shareOffer" id="shareOffer" style="--i:6" onclick={() => openFriends()}>
+    <span class="guideNum" aria-hidden="true"><Icon name="friends" size={17} /></span>
+    <span class="name">Train with friends<small>Share your level and streak. Never weights.</small></span>
+    <Icon name="right" size={17} />
+  </button>
 {/if}
 <button class="primary" id="done" onclick={closeSheet}>Done</button>

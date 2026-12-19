@@ -13,6 +13,7 @@ Commands and layout: README. Gate: `npm run check` and `npm test` (CI runs both)
 - Unsaved UI state: `ui` (`app/ui.svelte.ts`). Date: `lib/clock.svelte.ts` (reactive).
 - Today↔Session is a View Transition (`goTo`): `ui.view` changes a frame later.
 - Sheets: `openSheet(title, Component, props, {arrival, onClose})`. Rest timer: `startRest`/`endRest` (`app/session.ts`); its bar shows the logged set (no Undo; updating a set keeps the rest running). While it runs the next set's fields are inert and Log set is disabled (Skip ends it early; no added time). iOS pauses a hidden app: timing reads `Date.now()` against `ends_at` and is measured again on `visibilitychange`; `ui.rest` is plain data so `app/resume.svelte.ts` can save the open workout (screen, drafts, rest) when hidden and reopen it after iOS closes the app. No vibration (iOS has none).
+- Screen-tall sizes use `var(--screen)`, never `svh`/`dvh`: on the Home Screen iOS can report a viewport short by the top inset (`app.css`, WebKit bug 301108).
 - Class names, ids, `data-*` are the contract: tests read them; keep when editing markup. No hover styles: use `:active`.
 - Motion: every tap that changes the UI animates. Reduced motion: no movement, opacity fades ≤150ms. Use `animate()`/`arrive()` (`lib/motion.ts`) or `use:pill` (choice group), `use:pulse={value}` (changing value), `use:reveal` (lists) from `ui/motion.ts`.
 
@@ -26,7 +27,7 @@ Every `EX` key needs `HOW` (muscles, setup, cues; own words, repo is public) and
 
 ## Tests
 
-`test/*.js`, one suite per file, no shared state. Launch Chromium with `launch()` and open the app with `open()` from `test/support/app.js` (animations play 10× fast so taps don't wait on them; `setAnimationSpeed(p, 1)` where motion is measured; prefer `p.clock` over long real waits): a test build (`--mode test`, built once per `npm test` by `test/support/setup.js`) on 127.0.0.1, stays on device. No GPU (CI has none): demos take the 2D renderer; only `form.js` asks for WebGL. Dev and test builds expose every module's exports as `window.T` (`T.store`, `T.plan(4)`): export a name to reach it. `build.js` boots the production bundle. Legacy gyms: `test/support/gyms.js`. Also `motion.js`, `session.js`, `web.js`.
+`test/*.js`, one suite per file, no shared state. Launch Chromium with `launch()` and open the app with `open()` from `test/support/app.js` (animations play 10× fast so taps don't wait on them; `setAnimationSpeed(p, 1)` where motion is measured; prefer `p.clock` over long real waits): a test build (`--mode test`, built once per `npm test` by `test/support/setup.js`) on 127.0.0.1, stays on device. No GPU (CI has none): demos take the 2D renderer; only `form.js` asks for WebGL. Dev and test builds expose every module's exports as `window.T` (`T.store`, `T.plan(4)`): export a name to reach it. `build.js` boots the production bundle. Legacy gyms: `test/support/gyms.js`. Also `motion.js`, `session.js`, `web.js`, `taps.js` (crawls every screen and sheet: a tap that changes the screen must start an animation).
 
 ## Deploy and accounts
 

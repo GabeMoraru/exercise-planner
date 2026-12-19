@@ -7,7 +7,7 @@
   import Cues from '../demo/Cues.svelte';
   import DemoPlayer from '../demo/DemoPlayer.svelte';
   import Icon from '../Icon.svelte';
-  import {pill} from '../motion.ts';
+  import {pill, rise} from '../motion.ts';
   import HistTable from '../parts/HistTable.svelte';
   import SetupRow from '../parts/SetupRow.svelte';
   import Trend from '../parts/Trend.svelte';
@@ -39,6 +39,11 @@
 {:else}
   <p class="note">{gymName(cur?.g)}</p>
 {/if}
-<SetupRow {station} onclick={setup} />
-<Trend history={exHistory(station)} />
-<HistTable history={exHistory(station).slice().reverse()} />
+<!-- another gym's chip: its setup and history rise in -->
+{#key station}
+  <div in:rise>
+    <SetupRow {station} onclick={setup} />
+    <Trend history={exHistory(station)} />
+    <HistTable history={exHistory(station).slice().reverse()} />
+  </div>
+{/key}

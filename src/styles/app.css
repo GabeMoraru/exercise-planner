@@ -13,6 +13,8 @@
 }
 :root {
   color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   /* color */
   --bg: #0d0d15;
   --surface: #191922;
@@ -49,6 +51,8 @@
   /* layout */
   --pad: clamp(16px, 4vw, 42px);
   --bottom: env(safe-area-inset-bottom, 0px);
+  /* the screen's height: svh in Safari (its toolbars come and go); lvh on the Home Screen, see below */
+  --screen: 100svh;
   caret-color: var(--violet);
   accent-color: var(--violet);
   scrollbar-color: #535166 var(--bg);
@@ -68,6 +72,18 @@
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
 }
+/* iOS 26+ Home Screen app (viewport-fit=cover, black-translucent): after a launch or reload WebKit can make the
+   layout viewport env(safe-area-inset-top) shorter than the screen, leaving a blank strip under fixed bars at the
+   foot (WebKit bug 301108). A root at least that much taller gets the whole screen back, capped at 100lvh so it
+   never scrolls. svh and dvh keep the short height there, so screen-tall boxes use --screen. */
+@media (display-mode: standalone) {
+  html {
+    min-height: min(100lvh, calc(100% + env(safe-area-inset-top)));
+  }
+  :root {
+    --screen: 100lvh;
+  }
+}
 body,
 h1,
 h2,
@@ -80,15 +96,35 @@ ol {
    (a workout) can dock its controls at the bottom instead of leaving blank space below them */
 body {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
-  min-height: 100svh;
+  min-height: var(--screen);
   display: flex;
   flex-direction: column;
+}
+/* the status bar sits over the page (black-translucent): content scrolling up fades out under it */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top);
+  background: linear-gradient(var(--bg) 55%, #0d0d1500);
+  z-index: 6;
+  pointer-events: none;
 }
 button,
 input,
 summary {
   font: inherit;
   color: inherit;
+}
+/* a long press on a control or picture opens no callout or text selection (iOS) */
+button,
+summary,
+label,
+img,
+canvas {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 button,
 summary {
@@ -224,12 +260,15 @@ main {
   color: var(--violet);
   isolation: isolate;
 }
-#tabs [aria-current='true'] .tabFill {
+/* out of the flow on every tab, so the current tab's icon and label line up with the others */
+#tabs .tabFill {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: linear-gradient(130deg, #44346c, #30274a);
   z-index: -1;
+}
+#tabs [aria-current='true'] .tabFill {
+  background: linear-gradient(130deg, #44346c, #30274a);
 }
 #tabs [aria-current='true'] svg,
 .setTabs [aria-pressed='true'] svg {
@@ -493,7 +532,7 @@ canvas {
   opacity: 0.6;
 }
 .timeline .dead .dot {
-  background: none;
+  background: var(--surface);
   border: 2px dashed var(--line);
 }
 /* Training plan: a rail of blocks and off weeks; the current block shows how far through it is */
@@ -502,21 +541,35 @@ canvas {
 }
 .timeline .tl {
   position: relative;
+  overflow: clip;
+  padding-inline: 16px;
+  gap: 12px;
 }
 .timeline .tl .dot {
   position: relative;
   z-index: 1;
 }
+/* the rail runs from dot to dot through rows of any height; each row clips its own two pieces */
+.timeline .tl:not(:first-child) .dot::before,
 .timeline .tl:not(:last-child) .dot::after {
   content: '';
   position: absolute;
   left: 50%;
-  top: 100%;
   width: 2px;
-  height: 64px;
+  height: 200px;
   margin-left: -1px;
   background: var(--line);
-  z-index: -1;
+}
+.timeline .tl .dot::before {
+  bottom: calc(100% + 4px);
+}
+.timeline .tl .dot::after {
+  top: calc(100% + 4px);
+}
+/* dividers start where the text does, past the rail (padding, dot, gap) */
+.timeline .row + .row:before {
+  left: 38px;
+  right: 16px;
 }
 .timeline .dead.tl {
   min-height: 52px;
@@ -921,7 +974,7 @@ dialog {
   color: inherit;
   max-width: min(510px, 100%);
   width: 100%;
-  max-height: 89dvh;
+  max-height: calc(var(--screen) * 0.89);
   overscroll-behavior: contain;
   box-shadow:
     var(--elev-1),
@@ -1111,7 +1164,7 @@ details[open] ol {
   max-width: 600px;
   padding-top: 14px;
   perspective: 900px;
-  padding-bottom: calc(20px + var(--bottom));
+  padding-bottom: max(16px, calc(4px + var(--bottom)));
   overflow-x: clip;
   display: flex;
   flex-direction: column;
@@ -1133,7 +1186,10 @@ details[open] ol {
   background: var(--raised);
   height: 5px;
   border-radius: 6px;
-  transform-origin: left;
+  transform-origin: left; /* the glow moves with the screen: the old pill fades back as the new one lights */
+  transition:
+    background-color var(--dur-base),
+    box-shadow var(--dur-base);
 }
 /* the open screen's pill glows; a done one is mint (its span fills in when the last set is logged) */
 .track .on {
@@ -1393,10 +1449,6 @@ h2.fieldLabel {
 /* an empty weight asks for a value */
 .step:has(input:placeholder-shown):not(:has(input:focus)) {
   box-shadow: 0 0 0 1.5px #beaaff66;
-}
-.step button {
-  -webkit-touch-callout: none;
-  user-select: none;
 }
 .fieldRow {
   display: flex;
@@ -1897,7 +1949,7 @@ h2.fieldLabel {
     bottom: 0;
     left: 0;
     right: 0;
-    padding: 6px max(8px, env(safe-area-inset-left)) calc(8px + var(--bottom));
+    padding: 6px max(8px, env(safe-area-inset-left)) max(8px, var(--bottom));
     background: #16161ed9;
     -webkit-backdrop-filter: blur(18px) saturate(1.4);
     backdrop-filter: blur(18px) saturate(1.4);
@@ -1918,9 +1970,36 @@ h2.fieldLabel {
     min-height: 54px;
     padding: 0;
   }
+  /* clear of the tab bar (60px over the home indicator), with room to breathe */
   main {
     padding-top: 5px;
-    padding-bottom: calc(96px + var(--bottom));
+    padding-bottom: calc(84px + var(--bottom));
+  }
+  /* first run: no tab bar; the step's next button docks at the foot of the screen, in thumb reach, and the page
+     scrolls under it */
+  #header:has(#tabs[hidden]) + main {
+    padding-bottom: max(14px, var(--bottom));
+  }
+  main:has(> .obSteps) {
+    display: flex;
+    flex-direction: column;
+  }
+  main:has(> .obSteps) > .primary {
+    order: 1;
+    position: sticky;
+    bottom: max(14px, var(--bottom));
+    z-index: 3;
+    margin-top: auto;
+    /* the page behind it: hidden below the button, fading out above it */
+    box-shadow:
+      0 36px 0 36px var(--bg),
+      0 -14px 26px 8px #0d0d15e6;
+  }
+  main:has(> .obSteps) > .account {
+    order: 2;
+  }
+  main:has(> .obSteps) > section:last-of-type {
+    margin-bottom: 24px;
   }
   .today,
   .weeks {
@@ -2351,6 +2430,18 @@ dialog:has(.studio) {
 }
 .clean .dmKey span:not(.dmTarget) {
   display: none;
+}
+/* Guides back on: their key entries pop back in (display none to shown restarts the animation) */
+@media (prefers-reduced-motion: no-preference) {
+  .dmKey span:not(.dmTarget) {
+    animation: keyIn var(--dur-base) var(--ease-spring) backwards;
+  }
+}
+@keyframes keyIn {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
 }
 .sheetBody:has(.studio) > .note:first-of-type {
   margin-bottom: 8px;
@@ -2837,7 +2928,7 @@ main.welcome {
   .welcomeBody {
     grid-template-columns: 100%;
     grid-template-rows: auto;
-    gap: clamp(15px, 2.8svh, 26px);
+    gap: clamp(15px, calc(var(--screen) * 0.028), 26px);
   }
   .welcomeMark svg {
     width: 31px;
@@ -2859,7 +2950,7 @@ main.welcome {
   }
   /* the demo gives up the room the notch and home indicator take, so the welcome fits one iPhone screen */
   #sample {
-    height: clamp(190px, calc(36svh - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 350px);
+    height: clamp(190px, calc(var(--screen) * 0.36 - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 350px);
   }
   .sampleTools {
     padding: 9px 12px;
@@ -3378,7 +3469,7 @@ main.setup section {
     padding-inline: 8px;
   }
   main.session {
-    max-height: calc(100dvh - env(safe-area-inset-top));
+    max-height: calc(var(--screen) - env(safe-area-inset-top));
     overflow-y: auto;
     scroll-padding-block: 12px;
   }
@@ -3636,7 +3727,7 @@ main.setup section {
   margin: 14px 0 4px;
 }
 /* in a session, History starts a new section below the logger card */
-.logger + .histBox {
+.logger + .exRef > .histBox {
   margin-top: 22px;
 }
 .histEmpty {
@@ -5174,6 +5265,7 @@ dialog .ssPick {
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
+  align-content: center;
   column-gap: 10px;
   padding: 10px 12px;
   border-radius: 16px;
@@ -5189,6 +5281,10 @@ dialog .ssPick {
   height: 30px;
   border-radius: 50%;
   background: var(--raised);
+}
+/* a badge without a hint centres its name on the icon */
+.badges li:not(:has(small)) i {
+  grid-row: auto;
 }
 .badges b {
   font-weight: 700;

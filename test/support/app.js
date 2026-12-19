@@ -48,11 +48,12 @@ export const launch = ({gpu = false} = {}) => chromium.launch({args: gpu ? [] : 
 // sliding sheet to settle (Playwright taps only still elements). Timers are untouched. motion.js measures at real speed (setAnimationSpeed).
 const ANIMATION_SPEED = 10;
 
+// the rate holds only while its devtools session stays attached (detaching puts it back to 1×): one per page, kept
+const sessions = new WeakMap();
 /** Sets how many times faster than real time the page's animations play, from now on and after reloads. */
 export async function setAnimationSpeed(p, playbackRate) {
-  const devtools = await p.context().newCDPSession(p);
-  await devtools.send('Animation.setPlaybackRate', {playbackRate});
-  await devtools.detach();
+  if (!sessions.has(p)) sessions.set(p, p.context().newCDPSession(p));
+  await (await sessions.get(p)).send('Animation.setPlaybackRate', {playbackRate});
 }
 
 /** Opens the app and waits `settleMs` once its modules are up. */

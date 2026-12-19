@@ -4039,7 +4039,7 @@ dialog .ssPick {
 }
 @media (max-height: 640px) {
   .a2hsPhone {
-    --k: 0.6;
+    --k: 0.55;
   }
 }
 .a2hsScreen {

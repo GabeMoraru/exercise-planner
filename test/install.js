@@ -76,22 +76,9 @@ async function finishOnboarding(p) {
         // measured while paused: a scene's text pulse can briefly overflow
         const dialog = await p.evaluate(() => {
           const d = document.querySelector('dialog');
-          const say = document.querySelector('.a2hsSay'),
-            kids = [...d.querySelectorAll('*')]
-              .map((e) => [e.className.baseVal ?? e.className, Math.round(e.getBoundingClientRect().bottom)])
-              .sort((a, b) => b[1] - a[1])
-              .slice(0, 3);
-          const dbg = JSON.stringify([
-            d.scrollHeight,
-            d.clientHeight,
-            say.offsetHeight,
-            document.querySelector('.a2hsScreen').dataset.step,
-            kids,
-            getComputedStyle(say).fontFamily,
-          ]);
-          return {scroll: d.scrollHeight - d.clientHeight, dbg};
+          return {scroll: d.scrollHeight - d.clientHeight};
         });
-        assert.equal(dialog.scroll, 0, `the guide fits without scrolling (${width}×${height}) ${dialog.dbg}`);
+        assert.equal(dialog.scroll, 0, `the guide fits without scrolling (${width}×${height})`);
         await p.locator('#a2hsPlay').tap();
         await p.waitForFunction((was) => document.querySelector('.a2hsScreen').dataset.step !== was, held);
         await p.locator('#a2hsDone').tap();

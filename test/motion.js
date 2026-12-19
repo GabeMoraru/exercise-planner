@@ -203,7 +203,7 @@ const shots = process.env.SHOTS;
               );
             };
             const openJump = async () => {
-              await tap('#jump');
+              await tap('#list');
               await settle(true).catch(() => {});
               const state = await sheetState();
               assert(

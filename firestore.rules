@@ -31,9 +31,11 @@ service cloud.firestore {
         && request.resource.data.j is string
         && request.resource.data.j.size() < 20000;
 
-      // Who may read share/<uid>. The owner adds anyone back; a friend adds themself only with the owner's live invite.
+      // Who may read share/<uid>. The owner adds anyone back; a friend adds themself only with the owner's live invite,
+      // and only while the owner shares. Removing a friend also deletes the invite they came in with.
       match /friends/{friend} {
-        allow read: if isUser(uid);
+        allow get: if isUser(uid) || isUser(friend);
+        allow list: if isUser(uid);
         allow delete: if isUser(uid) || isUser(friend);
         allow create: if signedIn() && friend != uid
           && request.resource.data.keys().hasOnly(['name', 'code', 'since'])
@@ -41,6 +43,7 @@ service cloud.firestore {
           && request.resource.data.since is int
           && (isUser(uid)
             || (isUser(friend)
+              && exists(/databases/$(database)/documents/share/$(uid))
               && get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.from == uid
               && get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.exp > request.time.toMillis()));
       }
@@ -56,7 +59,8 @@ service cloud.firestore {
           && shortText(request.resource.data.name, 40)
           && shortText(request.resource.data.session, 80)
           && shortText(request.resource.data.label, 40)
-          && request.resource.data.at is int;
+          && request.resource.data.at is int
+          && request.resource.data.at <= request.time.toMillis() + 60000;
       }
     }
 

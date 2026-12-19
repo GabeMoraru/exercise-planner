@@ -103,8 +103,18 @@ export interface FriendView {
   profile: SharedProfile | null;
 }
 export const friends = $state({list: [] as FriendView[], loaded: false, loading: false});
+// the lists belong to one account
+let listsOf: string | null = null;
+function forThisAccount() {
+  if (listsOf === account.uid) return;
+  listsOf = account.uid;
+  friends.list = [];
+  friends.loaded = false;
+  cheers.list = [];
+}
 export async function loadFriends() {
   if (!sharing() || friends.loading) return;
+  forThisAccount();
   friends.loading = true;
   try {
     const list = await social.listFriends();
@@ -191,12 +201,15 @@ export async function lookUpInvite(typed: string): Promise<InviteLookup> {
 }
 /** Adds the inviter as a friend (turning sharing on: friends see each other). */
 export async function acceptInvite(typed: string, invite: Invite): Promise<boolean> {
+  const wasSharing = sharing();
+  if (!wasSharing && !(await setSharing(true))) return false;
   try {
-    if (!sharing() && !(await setSharing(true))) return false;
     await social.acceptInvite(social.normalizeCode(typed), invite, shareName());
     friends.loaded = false;
     return true;
   } catch {
+    // sharing goes back off if it was only turned on for this
+    if (!wasSharing) await setSharing(false);
     toast('Couldn’t add. Try again.');
     return false;
   }
@@ -219,6 +232,7 @@ export const cheers = $state({list: [] as Cheer[]});
 /** Loads cheers received; says so once for new ones. */
 export async function checkCheers() {
   if (!sharing()) return;
+  forThisAccount();
   try {
     cheers.list = await social.listCheers();
   } catch {
@@ -230,6 +244,7 @@ export async function checkCheers() {
   toast(
     fresh.length === 1 ? `${fresh[0].name} cheered your ${fresh[0].label}` : `${fresh.length} new cheers from friends`,
   );
-  store.cfg.cheersSeen = fresh[0].at;
+  // a cheer stamped ahead of this clock must not hide the ones after it
+  store.cfg.cheersSeen = Math.min(fresh[0].at, Date.now());
   saveCfg();
 }

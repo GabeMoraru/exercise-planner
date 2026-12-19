@@ -85,13 +85,16 @@ export async function readInvite(code: string): Promise<Invite | null> {
   const invite = (await backend.getDocument('invites/' + code).catch(() => null)) as Invite | null;
   return invite && invite.exp > Date.now() ? invite : null;
 }
-/** Each side may then read the other: the inviter's list (the rules check the code) and your own. */
+/** Each side may then read the other: the inviter's list (the rules check the code) and your own.
+    A side already there (friends before, or a retry after one write failed) is left as it is. */
 export async function acceptInvite(code: string, invite: Invite, myName: string) {
   const {backend, uid} = signedIn(),
     since = Date.now();
   if (invite.from === uid) throw new Error('That’s your own code');
-  await backend.setDocument(`share/${invite.from}/friends/${uid}`, {name: myName, code, since});
-  await backend.setDocument(`share/${uid}/friends/${invite.from}`, {name: invite.name, code, since});
+  const theirs = `share/${invite.from}/friends/${uid}`,
+    mine = `share/${uid}/friends/${invite.from}`;
+  if (!(await backend.getDocument(theirs))) await backend.setDocument(theirs, {name: myName, code, since});
+  if (!(await backend.getDocument(mine))) await backend.setDocument(mine, {name: invite.name, code, since});
 }
 export async function listFriends(): Promise<Friend[]> {
   const {backend, uid} = signedIn();
@@ -100,11 +103,17 @@ export async function listFriends(): Promise<Friend[]> {
     name: String((d.data() as {name?: unknown}).name ?? ''),
   }));
 }
+/** Both sides go; the invite they came in with goes too, so its code can't bring them back. */
 export async function removeFriend(friendUid: string) {
-  const {backend, uid} = signedIn();
+  const {backend, uid} = signedIn(),
+    entry = (await backend.getDocument(`share/${uid}/friends/${friendUid}`)) as {code?: string} | null,
+    invite = entry?.code
+      ? ((await backend.getDocument('invites/' + entry.code).catch(() => null)) as Invite | null)
+      : null;
   await Promise.all([
     backend.deleteDocument(`share/${uid}/friends/${friendUid}`),
     backend.deleteDocument(`share/${friendUid}/friends/${uid}`),
+    invite?.from === uid ? backend.deleteDocument('invites/' + entry?.code) : null,
   ]);
 }
 
@@ -114,7 +123,8 @@ export async function sendCheer(friendUid: string, session: string, label: strin
     from: uid,
     name: myName,
     session,
-    label,
+    // the rules' limit; workout names are far shorter
+    label: label.slice(0, 40),
     at: Date.now(),
   });
 }

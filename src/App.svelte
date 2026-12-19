@@ -39,6 +39,17 @@
   $effect(() => {
     if (!ui.booting && store.cfg.gyms && sharing()) keepPublished(sharedProfile());
   });
+  // a Home Screen app stays open for days: look for new cheers again when it comes back to the front
+  let cheersCheckedAt = 0;
+  $effect(() => {
+    const look = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - cheersCheckedAt < 120_000) return;
+      cheersCheckedAt = Date.now();
+      checkCheers();
+    };
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  });
   // once signed in and set up: new cheers from friends, and an invite link this visit opened with
   let greeted = false;
   $effect(() => {

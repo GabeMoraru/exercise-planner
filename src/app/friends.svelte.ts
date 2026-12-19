@@ -166,7 +166,8 @@ export async function shareInvite(): Promise<string | null> {
     toast('Couldn’t make an invite. Try again.');
     return null;
   }
-  const text = `Train with me on Forma. Add me with code ${code}`,
+  // a link opens Safari, not the Home Screen app: the code works in either
+  const text = `Train with me on Forma. In Forma, open Progress, then Friends, and add code ${code}`,
     url = inviteLink(code);
   try {
     if (navigator.share) await navigator.share({title: 'Forma', text, url});
@@ -244,7 +245,11 @@ export async function cheer(friendUid: string, session: string, label: string): 
   return true;
 }
 export const cheers = $state({list: [] as Cheer[]});
-/** Loads cheers received; says so once for new ones. */
+/** cheers not looked at yet (Friends marks them seen): a dot on the level ring and a line on the Friends row */
+export const unseenCheers = () => cheers.list.filter((c) => c.at > (store.cfg.cheersSeen ?? 0)).length;
+// each cheer is announced once per visit; it stays new until Friends is opened
+let announcedUpTo = 0;
+/** Loads cheers received and announces new ones. */
 export async function checkCheers() {
   if (!sharing()) return;
   forThisAccount();
@@ -253,13 +258,18 @@ export async function checkCheers() {
   } catch {
     return;
   }
-  const seen = store.cfg.cheersSeen ?? 0,
-    fresh = cheers.list.filter((c) => c.at > seen);
+  const fresh = cheers.list.filter((c) => c.at > Math.max(store.cfg.cheersSeen ?? 0, announcedUpTo));
   if (!fresh.length) return;
+  announcedUpTo = fresh[0].at;
   toast(
     fresh.length === 1 ? `${fresh[0].name} cheered your ${fresh[0].label}` : `${fresh.length} new cheers from friends`,
   );
+}
+/** Friends is open: every cheer has been seen. */
+export function markCheersSeen() {
+  const newest = cheers.list[0]?.at;
   // a cheer stamped ahead of this clock must not hide the ones after it
-  store.cfg.cheersSeen = Math.min(fresh[0].at, Date.now());
+  if (!newest || newest <= (store.cfg.cheersSeen ?? 0)) return;
+  store.cfg.cheersSeen = Math.min(newest, Date.now());
   saveCfg();
 }

@@ -149,12 +149,14 @@ const docs = {
     // Ana hears about it once, and sees Bea on the board
     await become('u1');
     await p.waitForFunction(() => /cheered your Upper A/.test(document.getElementById('toast').textContent));
+    assert.equal(await p.locator('#levelBtn .ringDot').count(), 1, 'a dot on the ring until the cheer is seen');
     await tap('#levelBtn');
     await sheet('Progress');
     await tap('#friendsLink');
     await sheet('Friends');
     await p.waitForSelector('[data-friend=u2]');
     assert.match(await p.locator('.cheerList').innerText(), /cheered your Upper A/);
+    await p.waitForFunction(() => !document.querySelector('#levelBtn .ringDot'));
 
     // removing takes both sides away; sharing off takes the profile down
     await tap('[data-friend=u2]');

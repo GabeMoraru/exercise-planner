@@ -1625,7 +1625,9 @@ h2.fieldLabel {
 }
 .finishStats div,
 .summary,
-.nextUp {
+.nextUp,
+.xpGain,
+.shareOffer {
   animation: enter 0.42s calc(0.55s + var(--i) * 70ms) var(--ease-out) both;
 }
 .summary {
@@ -4550,6 +4552,34 @@ dialog .ssPick {
     filter: drop-shadow(0 0 6px var(--violet));
   }
 }
+#levelBtn b small {
+  display: block;
+  margin-bottom: 1px;
+  color: var(--muted);
+  font:
+    700 0.5rem/1 Manrope,
+    sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ringDot,
+.newDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--danger);
+  box-shadow: 0 0 0 2px var(--bg);
+  animation: pop 0.4s var(--ease-spring) both;
+}
+.ringDot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+.newDot {
+  flex: none;
+  box-shadow: none;
+}
 #levelBtn b {
   font:
     650 0.8125rem/1 Unbounded,
@@ -4600,22 +4630,94 @@ dialog .ssPick {
   font-weight: 650;
 }
 .lvlChip.levelUp {
-  animation: levelUp 0.9s var(--at) var(--ease-spring) both;
+  background: var(--violet);
+  color: var(--on-violet);
+  animation: levelUp 0.9s var(--at) var(--ease-spring) backwards;
 }
+/* before it lands (the delay) the chip looks like any other; reduced motion shows the highlight at once */
 @keyframes levelUp {
   0% {
     transform: none;
+    background: transparent;
+    color: var(--muted);
+    box-shadow: 0 0 0 0 #beaaff88;
   }
   40% {
     transform: scale(1.18);
-    background: var(--violet);
-    color: var(--on-violet);
-    box-shadow: 0 0 0 0 #beaaff88;
   }
   100% {
-    background: var(--violet);
-    color: var(--on-violet);
     box-shadow: 0 0 0 14px #beaaff00;
+  }
+}
+.xpGain {
+  position: relative;
+}
+.levelBanner {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 45%, #3a2a6ef2, #15131ff2 70%);
+  pointer-events: none;
+  opacity: 0;
+  animation: banner 2.2s var(--at) var(--ease-out) both;
+}
+.levelBanner span {
+  color: var(--violet);
+  font-size: var(--t-label);
+  font-weight: 750;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.levelBanner b {
+  font:
+    600 3rem/1 Unbounded,
+    sans-serif;
+  letter-spacing: -0.04em;
+  text-shadow: 0 0 24px #beaaff88;
+}
+@keyframes banner {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  14% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  24% {
+    transform: none;
+  }
+  78% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+.burst.big i {
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  animation-name: burstBig;
+  animation-duration: 0.9s;
+}
+@keyframes burstBig {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-10px) scale(1.3);
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-78px) scale(0.3);
   }
 }
 .burst {
@@ -4726,6 +4828,7 @@ dialog .ssPick {
 }
 @media (prefers-reduced-motion: reduce) {
   .burst,
+  .levelBanner,
   .xpChips .reward:after {
     display: none;
   }
@@ -4917,9 +5020,6 @@ dialog .ssPick {
 /* Friends: the share switch, the weekly board, invites, a friend's workouts to cheer */
 .switchRow {
   min-height: 64px;
-}
-.friendsBody {
-  animation: enter 0.36s var(--ease-out) both;
 }
 .shareName {
   display: block;
@@ -5116,4 +5216,73 @@ dialog .ssPick {
 }
 .friendsLink {
   margin: 0 0 4px;
+}
+/* Today: this week against its target */
+.weekChip {
+  width: fit-content;
+  min-height: 36px;
+  margin: -6px 0 14px;
+  padding: 0 12px;
+  gap: 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 650;
+}
+.weekPips {
+  display: flex;
+  gap: 4px;
+}
+.weekPips i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--raised);
+  transition: background-color var(--dur-base);
+}
+.weekPips i.on {
+  background: var(--mint);
+}
+.chipStreak {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--text);
+}
+.chipStreak svg {
+  color: var(--warn);
+}
+.shareOffer {
+  min-height: 64px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--violet-soft);
+}
+.recentList {
+  overflow-x: clip;
+}
+.cheerList small {
+  margin-left: auto;
+  flex: none;
+  font-size: 0.75rem;
+}
+/* the finish sheet keeps Done on screen on short phones */
+@media (max-height: 640px) {
+  .celebrate {
+    width: 64px;
+    margin: 4px auto 12px;
+  }
+  .finishStats div {
+    padding: 8px 6px;
+  }
+  .xpGain {
+    margin-top: 10px;
+    padding: 12px;
+  }
+  /* Today shows what's next anyway; the XP earned takes its place */
+  .xpGain ~ .nextUp {
+    display: none;
+  }
 }

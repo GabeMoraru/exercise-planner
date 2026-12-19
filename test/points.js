@@ -165,7 +165,8 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
       await tap(`[data-wd="${day}"][data-mode=pref]`);
     await tap('#viewPlan');
     await tap('[data-view=today]');
-    assert.equal(await fresh.locator('#levelBtn b').innerText(), '1', 'a new user is level 1');
+    assert.match(await fresh.locator('#levelBtn b').innerText(), /^LV\s*1$/i, 'a new user is level 1');
+    assert.match(await fresh.locator('#weekChip').innerText(), /0 of \d this week/, 'Today shows the week’s target');
     await tap('#start');
     await fresh.fill('#L', '20');
     await fresh.fill('#R', '5');
@@ -208,6 +209,7 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
         return [...dialog.querySelectorAll('*')].every((x) => x.getBoundingClientRect().right <= innerWidth + 0.5);
       });
     assert(await fits(), 'the XP card fits 320 px');
+    assert.equal(await fresh.locator('#shareOffer').count(), 0, 'no sharing offer without an account');
     await tap('#done');
     await fresh.waitForTimeout(400);
 
@@ -217,6 +219,11 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     assert.equal(await fresh.locator('#sheetTitle').textContent(), 'Progress');
     assert.equal(await fresh.locator('.weekDays li').count(), 7);
     assert.equal(await fresh.locator('.weekDays li[data-state=done]').count(), 1, 'today is trained');
+    assert.match(
+      await fresh.locator('#weekChip').innerText(),
+      /1 of \d this week|Week on target/,
+      'the chip counts it',
+    );
     assert.equal(await fresh.locator('[data-badge=first].earned').count(), 1, 'first workout badge');
     assert(await fits(), 'Progress fits 320 px');
     await tap('#pointsHow');

@@ -76,7 +76,7 @@ const check = (ok, name, info = '') => {
   // generated blocks: 1-2 sets an exercise, accessories 1, every other exercise reaches 2 by the last week,
   // nothing prescribed past failure, free-weight compounds never below 0-1
   r = await p.evaluate(() => {
-    const out = {over: [], acc: [], short: [], fail: [], free: [], focus: [], rest: [], longRest: 0};
+    const out = {over: [], acc: [], short: [], fail: [], free: [], focus: [], rest: [], uni: [], longRest: 0};
     for (const b of T.blocks().filter((x) => x.gen)) {
       const lower = ['quads', 'hams', 'calves'];
       if (!b.f1.some((g) => lower.includes(g)) || b.f1.every((g) => lower.includes(g))) out.focus.push(b.id);
@@ -100,6 +100,7 @@ const check = (ok, name, info = '') => {
               const long = ['legpress', 'legpressM', 'plateLP', 'hack'].includes(ex);
               if (long) out.longRest++;
               if (sl.rest !== (long ? 300 : sl.sides || e.uni ? 60 : 150)) out.rest.push(`${tag} ${sl.rest}s`);
+              if (!!e.uni !== !!sl.sides || sl.sets !== sl.rir.length) out.uni.push(tag);
             });
           }
     }
@@ -115,6 +116,22 @@ const check = (ok, name, info = '') => {
     r.longRest && !r.rest.length,
     'rest: leg presses and hack squat 5 min, unilateral 1 min, the rest 2:30',
     r.rest.slice(0, 5).join('; '),
+  );
+  check(!r.uni.length, 'unilateral exercises: each set once per side', r.uni.slice(0, 5).join('; '));
+  // per side in the program too (UA's pushdown: 1 set, Left and Right); a workout started before keeps its one set
+  r = await p.evaluate(() => {
+    const at = (extra) => {
+      const s = {id: 'u', tpl: 'UA', date: '2026-12-19', gym: 'home', log: {}, blk: 'm4', micro: 9, ...extra},
+        i = T.slotsOf(s).find((x) => x.ex === 'pushdown').i,
+        sl = T.slotAt(s, i);
+      return [sl.sets, !!sl.sides];
+    };
+    return [at({}), at({started: 1, unilateralSetsPerSide: 1}), at({done: true})];
+  });
+  check(
+    JSON.stringify(r) === '[[2,true],[2,true],[1,false]]',
+    'program unilateral sets go per side; older workouts keep theirs',
+    JSON.stringify(r),
   );
   // a station whose only history is its BASE seed keeps that seed as "last time" once today's session logs there
   r = await p.evaluate(() => {

@@ -121,20 +121,27 @@ export function slotAt(s: Session | PlannedSession, i: number): PrescribedSlot {
     r = REPS(ex);
   return {...sl, rest: restAfter(ex, sl.sides), ...(r && {range: r})};
 }
+/** A planned workout, or one started since unilateral sets count per side. Older workouts keep the one set a side
+    they were logged with. */
+const unilateralSetsPerSide = (s: Session | PlannedSession) => {
+  const stored = s as Partial<Session>;
+  return !(stored.started || stored.done) || !!stored.unilateralSetsPerSide;
+};
 function baseSlot(s: Session | PlannedSession, i: number): Slot {
   const b = blockOf(s),
     sl = b.tpl[s.tpl].slots[i];
-  if (!b.gen || !sl) return sl;
-  const slots = b.tpl[s.tpl].slots,
-    // no adductor machine: the leg press takes its set instead
-    noAdductor = sl.role === 'quadC' && slots.some((x, j) => x.role === 'add' && !exAt(s, j));
-  const {n, rir} = setsAndRir(
-    b,
-    s.micro || microOf(b, doneList().length),
-    exAt(s, i) || primaryExercise(sl),
-    +noAdductor,
-  );
-  return sl.sides ? {...sl, sets: n * 2, rir: rir.flatMap((v) => [v, v])} : {...sl, sets: n, rir};
+  if (!sl) return sl;
+  const ex = exAt(s, i) || primaryExercise(sl),
+    // each set is done once per side: Left, Right. A program slot marked sides already lists both.
+    perSide = sl.sides ? !!b.gen : !!EX[ex]?.uni && unilateralSetsPerSide(s);
+  let {sets, rir} = sl;
+  if (b.gen) {
+    const slots = b.tpl[s.tpl].slots,
+      // no adductor machine: the leg press takes its set instead
+      noAdductor = sl.role === 'quadC' && slots.some((x, j) => x.role === 'add' && !exAt(s, j));
+    ({n: sets, rir} = setsAndRir(b, s.micro || microOf(b, doneList().length), ex, +noAdductor));
+  }
+  return perSide ? {...sl, sides: 1, sets: sets * 2, rir: rir.flatMap((v) => [v, v])} : b.gen ? {...sl, sets, rir} : sl;
 }
 
 export interface TimelineEntry {

@@ -35,7 +35,7 @@
   import SetupRow from '../parts/SetupRow.svelte';
   import SsFlow from '../parts/SsFlow.svelte';
   import SsPicker from '../parts/SsPicker.svelte';
-  import {setName} from '../setName.ts';
+  import {pairSetName, setName, setsLabel} from '../setName.ts';
   import {demoSheet, openMachineSetup} from '../sheets/index.ts';
   import FinishSheet from '../sheets/FinishSheet.svelte';
   import JumpSheet from '../sheets/JumpSheet.svelte';
@@ -190,7 +190,8 @@
   {@const all = count === total}
   {@const pageLeft = (q: SlotView[]) => q.some((x) => loggedSets(s, x.i) < x.sl.sets)}
   {@const pageLogged = (q: SlotView[]) => q.reduce((t, x) => t + loggedSets(s, x.i), 0)}
-  {@const tabName = ({e: x, k: j}: {e: number; k: number}) => (pair ? 'AB'[x] + (j + 1) : setName(sl, j))}
+  {@const tabName = ({e: x, k: j}: {e: number; k: number}) =>
+    pair ? pairSetName('AB'[x], pg[x].sl, j) : setName(sl, j)}
   {@const move = (n: number, j?: number, fromExercise = ei) => {
     if (n < 0 || n >= pages.length) return;
     const dir = n - pageIndex,
@@ -247,6 +248,8 @@
       name: tabName(seq[pos]),
       partnerName: pair ? EX[pg[1 - ei].ex].n : '',
       restSeconds: Math.max(...pg.map((x) => x.sl.rest)),
+      sides: !!sl.sides,
+      sideRestSeconds: sl.rest,
       loggedOnPage: pageLogged(pg),
     };
     const load = Number(field('L').value.replace(',', '.')),
@@ -293,7 +296,8 @@
       move(here ? at.page : following < 0 ? remaining : following, here ? at.seq.indexOf(here) : undefined, at.ei);
       // a superset's A goes straight to B; everything else rests
       const straightToPartner = at.pair && here && here.e !== at.ei && at.ei === 0;
-      rest_seconds = straightToPartner ? null : at.restSeconds;
+      // between the two sides of a set: that exercise's own rest, even inside a superset
+      rest_seconds = straightToPartner ? null : here?.e === at.ei && at.sides ? at.sideRestSeconds : at.restSeconds;
       headline = straightToPartner ? 'Go: ' + at.partnerName : 'Next set';
     }
     // the bar under Log set shows what was logged and holds Undo (a toast there would cover the controls)
@@ -461,7 +465,7 @@
           <div class="meta">
             <span>
               <span class="nw">
-                <SetPips total={sl.sets} logged={loggedSets(s, i)} />{sl.sets + (sl.sets === 1 ? ' set' : ' sets')}
+                <SetPips total={sl.sets} logged={loggedSets(s, i)} />{setsLabel(sl)}
               </span>{[e.m, timeLabel(sl.rest) + ' rest', warmupLabel(warmupSets(s, i))]
                 .filter(Boolean)
                 .map((part) => ' · ' + part)

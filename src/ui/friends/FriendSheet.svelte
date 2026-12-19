@@ -2,7 +2,7 @@
 <script lang="ts">
   import {cheer, cheered, friends, removeFriend, sharedThisWeek, streakOf} from '../../app/friends.svelte.ts';
   import {weekdayAndDayOfMonth} from '../../lib/dates.ts';
-  import {buzz, toast} from '../../lib/feedback.svelte.ts';
+  import {toast} from '../../lib/feedback.svelte.ts';
   import {animate, EASE} from '../../lib/motion.ts';
   import {badges, levelStart} from '../../model/points.svelte.ts';
   import Icon from '../Icon.svelte';
@@ -26,7 +26,6 @@
     if (!ok) return;
     burst = session;
     setTimeout(() => burst === session && (burst = ''), 900);
-    buzz([15, 30, 25]);
     animate(button, [{transform: 'scale(1)'}, {transform: 'scale(1.35)'}, {transform: 'none'}], {
       duration: 480,
       easing: EASE.spring,

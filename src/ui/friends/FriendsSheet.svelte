@@ -21,7 +21,7 @@
     streakOf,
     weekXpOf,
   } from '../../app/friends.svelte.ts';
-  import {buzz, toast} from '../../lib/feedback.svelte.ts';
+  import {toast} from '../../lib/feedback.svelte.ts';
   import {animate, EASE, REDUCED_FADE_MS, reducedMotion} from '../../lib/motion.ts';
   import Icon from '../Icon.svelte';
   import {pulse, reveal} from '../motion.ts';
@@ -51,7 +51,6 @@
     busy = true;
     const on = !sharing();
     if ((await setSharing(on)) && on) {
-      buzz(15);
       loadFriends();
     }
     busy = false;

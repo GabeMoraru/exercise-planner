@@ -84,6 +84,8 @@ export function saveLocal(): boolean {
 export function clearLocal() {
   try {
     localStorage.removeItem(LOCAL_KEY);
+    // the workout that was open (app/resume.svelte.ts) belongs to the same account
+    localStorage.removeItem('wp1r');
   } catch {
     // nothing to clear
   }

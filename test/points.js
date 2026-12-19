@@ -4,6 +4,7 @@
 // Skip on the rest bar, the header's level ring and the Progress sheet at 320 px.
 import assert from 'node:assert/strict';
 import open, {launch} from './support/app.js';
+import fakeFirebase from './support/firebase.js';
 import GYMS from './support/gyms.js';
 
 const days = (lift) => [0, 1, 2, 3, 4, 5, 6].map((d) => ({g: 'home', s: lift.includes(d) ? 'pref' : 'rest'}));
@@ -28,7 +29,7 @@ const sessions = (dates) =>
         id = 's_' + date + '_' + tpl,
         set = {load: 50, reps: 5, rir: 1, ts: n * 1000};
       const log = {[tpl + ':0']: [n ? set : {...set, restSkipped: 1}, set]};
-      return [id, {id, tpl, date, gym: 'home', log, done: true, started: 1, finished: 2, blk: 'a1', micro: 1}];
+      return [id, {id, tpl, date, gym: 'home', log, done: true, started: 1, finished: 2 + n, blk: 'a1', micro: 1}];
     }),
   );
 const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-01-11', '2027-01-12', '2027-01-14'];
@@ -92,10 +93,63 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     // finished weeks freeze (the app settles them as soon as it sees them): a later change to the usual week leaves them alone
     await seed(cfg(), [...TRAINED, '2027-01-18']);
     await p.waitForTimeout(50);
-    assert.deepEqual(await p.evaluate(() => T.store.cfg.weekTargets), {'2027-01-04': [4, 4], '2027-01-11': [4, 4]});
-    assert.equal(await p.evaluate(() => T.settleWeeks()), false, 'nothing left to settle');
-    await p.evaluate(() => (T.store.cfg.days = T.store.cfg.days.map((d, i) => ({...d, s: i === 1 ? 'pref' : 'rest'}))));
-    assert.equal((await weeks())[0][4], 'hit', 'a frozen week keeps its result');
+    assert.deepEqual(await p.evaluate(() => T.store.cfg.weekTargets), {
+      '2027-01-04': [4, 4],
+      '2027-01-11': [4, 4],
+      '2027-01-18': [4, 4],
+    });
+    assert.equal(await p.evaluate(() => T.settleWeeks()), null, 'nothing left to settle');
+    await p.evaluate(() => (T.store.cfg.days = T.store.cfg.days.map((d) => ({...d, s: 'pref'}))));
+    assert.equal((await weeks())[0][1], 4, 'more lift days later never raise a frozen target');
+
+    // a reached target stays reached: forcing an extra day afterwards raises neither the target nor costs XP
+    await seed(cfg({days: days([1, 2])}), ['2027-01-11', '2027-01-12', '2027-01-18', '2027-01-19']);
+    await p.waitForTimeout(50);
+    assert.equal((await weeks()).at(-1)[4], 'hit');
+    const reached = await xp();
+    await p.evaluate(() => (T.store.cfg.on['2027-01-23'] = 1));
+    assert.deepEqual((await weeks()).at(-1).slice(1, 5), [2, 2, 2, 'hit'], 'still hit after forcing Saturday');
+    assert.equal(await xp(), reached, 'XP never goes down');
+
+    // the target follows the planner: a forced Monday next week takes Sunday (it would be 3 in a row)
+    await seed(cfg({days: days([4, 6, 0]), on: {'2027-01-11': 1}}), ['2027-01-07']);
+    assert.equal((await weeks())[0][1], 2, 'Thu, Sat; not Sun before a forced Mon');
+
+    // training days count, not workouts: two on one day are one day, and only the first pays for finishing
+    await seed(cfg(), ['2027-01-04', '2027-01-04']);
+    assert.equal((await weeks())[0][3], 1, 'one training day');
+    assert(!(await lines('s_2027-01-04_LA')).includes('Finished 50'), 'a second workout that day earns its sets only');
+
+    // one announced skip a week is forgiven, not two
+    // (a workout the Friday before, so the whole week counts)
+    await seed(cfg({skip: {'2027-01-04': 1, '2027-01-05': 1}}), ['2027-01-01', '2027-01-07', '2027-01-08']);
+    assert.deepEqual((await weeks())[1].slice(1, 5), [4, 3, 2, 'missed'], 'two skips and two workouts: missed');
+
+    // signed in: weeks freeze only once the server's copy is in, never from the cache alone (it may be stale)
+    const synced = await browser.newPage();
+    synced.on('pageerror', (e) => errors.push(e.message));
+    await synced.clock.setFixedTime(new Date('2027-01-20T12:00:00'));
+    await synced.addInitScript(fakeFirebase, {
+      uid: 'u1',
+      serverAfter: 5000,
+      docs: {
+        'data/users/u1/cfg': {j: JSON.stringify(cfg())},
+        ...Object.fromEntries(
+          Object.entries(sessions(TRAINED)).map(([id, x]) => ['data/users/u1/' + id, {j: JSON.stringify(x)}]),
+        ),
+      },
+    });
+    await open(synced, 200);
+    assert(!(await synced.evaluate(() => T.ui.serverData)), 'the cached copy shows first');
+    const savedTargets = () =>
+      synced.evaluate(
+        () => JSON.parse(JSON.parse(sessionStorage.getItem('fbDocs'))['data/users/u1/cfg'].j).weekTargets,
+      );
+    assert.equal(await savedTargets(), undefined, 'nothing frozen from the cache');
+    await synced.waitForFunction(() => T.ui.serverData);
+    await synced.waitForTimeout(300);
+    assert.deepEqual(Object.keys((await savedTargets()) ?? {}).length, 3, 'frozen once the server answered');
+    await synced.close();
 
     // a new user: Skip on the rest bar marks the set, finishing shows the XP earned
     const fresh = await browser.newPage({viewport: {width: 320, height: 568}, hasTouch: true});
@@ -124,6 +178,21 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
       ),
       1,
       'Skip marks the set',
+    );
+    // updating that set keeps its mark (re-logging can't win the full XP back)
+    await fresh.evaluate(() => {
+      T.endRest();
+      T.ui.session.page = 0;
+      T.ui.session.set = 0;
+    });
+    await fresh.waitForTimeout(300);
+    await tap('#log');
+    assert.equal(
+      await fresh.evaluate(
+        () => Object.values(T.store.sess)[0].log[Object.keys(Object.values(T.store.sess)[0].log)[0]][0].restSkipped,
+      ),
+      1,
+      'an updated set keeps its skipped rest',
     );
     await tap('#finish');
     await tap('#confirmFinish');

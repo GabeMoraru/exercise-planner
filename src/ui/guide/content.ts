@@ -1,7 +1,7 @@
 /* The Guide: how Forma trains you, in short bullets. Numbers come from the model so the text follows the rules. */
 import {timeLabel} from '../../lib/dates.ts';
 import {LEN, LONG_REST_SECONDS, REST_SECONDS, UNILATERAL_REST_SECONDS} from '../../model/plan.svelte.ts';
-import {POINTS, STREAK_MAX_WEEKS, STREAK_STEP, WEEK_TARGET} from '../../model/points.svelte.ts';
+import {POINTS, SKIPS_EXCUSED, STREAK_MAX_WEEKS, STREAK_STEP, WEEK_TARGET} from '../../model/points.svelte.ts';
 
 export interface GuidePart {
   heading: string;
@@ -364,7 +364,8 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Weekly target',
         points: [
-          `${WEEK_TARGET} workouts a week, or fewer when your lift days and the 2-in-a-row limit leave fewer.`,
+          `${WEEK_TARGET} training days a week, or fewer when your lift days and the 2-in-a-row limit leave fewer.`,
+          'Two workouts on one day count as one day.',
           'Off weeks have no target.',
         ],
       },
@@ -373,7 +374,7 @@ export const GUIDE: GuideSection[] = [
         points: [
           'Each week on target adds 1 to your streak.',
           `Each streak week adds ${Math.round(STREAK_STEP * 100)}% to your XP, up to +${Math.round(STREAK_STEP * STREAK_MAX_WEEKS * 100)}%.`,
-          'Can’t train? Tap “Can’t train today?”. A week short only by those skips keeps your streak.',
+          `Can’t train? Tap “Can’t train today?”. ${SKIPS_EXCUSED === 1 ? 'One skip' : SKIPS_EXCUSED + ' skips'} a week keeps your streak.`,
           'A workout missed without telling Forma resets it.',
         ],
       },

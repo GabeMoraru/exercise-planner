@@ -2,6 +2,7 @@
 // Accounts and documents live in sessionStorage so they survive reloads. Reads and writes follow firestore.rules
 // (the account's own data/users/<uid>/, share/, invites/); seed.readOnly refuses every write.
 // seed (applied on the first load only): uid = already signed in, docs = {path: {j: JSON}}.
+// seed.serverAfter = ms: the first snapshot comes from the cache (fromCache) and the server's only that much later.
 // Google sign-in signs in window.googleAs (an email, new ones get an account); window.popupError makes the popup fail with that code.
 export default function fakeFirebase(seed = {}) {
   if (!sessionStorage.getItem('fbSeeded')) {
@@ -35,8 +36,10 @@ export default function fakeFirebase(seed = {}) {
     }
     return Promise.resolve(become({uid, email}));
   };
-  const snapshot = (path) => ({
-    metadata: {fromCache: false},
+  // while the server has not answered (seed.serverAfter), every snapshot, echoes of local writes too, is the cache's
+  let offline = false;
+  const snapshot = (path, fromCache = offline) => ({
+    metadata: {fromCache},
     docs: Object.entries(docs)
       .filter(([k]) => k.slice(0, k.lastIndexOf('/')) === path)
       .map(([k, v]) => ({id: k.split('/').pop(), data: () => v})),
@@ -61,7 +64,14 @@ export default function fakeFirebase(seed = {}) {
     watchCollection(path, next) {
       if (!path.startsWith('data/users/' + current?.uid)) throw new Error('permission-denied');
       subs.push([path, next]);
-      setTimeout(() => next(snapshot(path)), 10);
+      if (seed.serverAfter) {
+        offline = true;
+        setTimeout(() => next(snapshot(path, true)), 10);
+        setTimeout(() => {
+          offline = false;
+          next(snapshot(path));
+        }, seed.serverAfter);
+      } else setTimeout(() => next(snapshot(path)), 10);
       return () => {};
     },
     setDocument(path, v) {

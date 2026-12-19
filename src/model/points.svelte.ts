@@ -69,36 +69,57 @@ const deadDays = $derived.by(() => {
 /** a day of a deload week (no target, no workouts) */
 export const isDeadDay = (d: DateKey) => deadDays.has(d);
 const liftDay = (d: DateKey) => dayMode(d) === 'pref' || !!store.cfg.on[d];
-/* The most workouts the week could hold: lift days from the first workout on, outside deload, never 3 in a row
-   (counting the end of the week before). Taking every open day unless it makes 3 in a row is the most there is. */
-function capacity(week: DateKey, first: DateKey, trained: Set<DateKey>, withSkipped: boolean) {
+const forcedDay = (d: DateKey) => !!store.cfg.on[d] && !store.cfg.skip[d] && !deadDays.has(d);
+/** announced skips ("Can't train today?") a week forgives: more than this and the week is judged as missed */
+export const SKIPS_EXCUSED = 1;
+/* The workouts the planner (computePlan) could fit in the week, at most WEEK_TARGET: lift days from the first workout
+   on, outside deload, never 3 in a row counting the days trained before and the forced days just after (into next
+   week too). `excused` skipped days count as closed (the target after announced skips); other skips stay open. */
+function capacity(week: DateKey, first: DateKey, trained: Set<DateKey>, excused: number) {
   let run = trained.has(add(week, -1)) ? (trained.has(add(week, -2)) ? 2 : 1) : 0,
     n = 0;
   for (let i = 0; i < 7; i++) {
-    const d = add(week, i),
-      open = d >= first && !deadDays.has(d) && liftDay(d) && (withSkipped || !store.cfg.skip[d]);
-    if (open && run < 2) {
+    const d = add(week, i);
+    let open = d >= first && !deadDays.has(d) && liftDay(d);
+    if (open && store.cfg.skip[d] && excused > 0) {
+      open = false;
+      excused--;
+    }
+    let ahead = 0;
+    while (ahead < 2 && forcedDay(add(d, ahead + 1))) ahead++;
+    if (open && run + ahead < 2) {
       n++;
       run++;
     } else run = 0;
   }
   return Math.min(WEEK_TARGET, n);
 }
+/** distinct training days, by week: two workouts on one day count once */
+const daysIn = (done: Session[]) => {
+  const out = new Map<DateKey, Set<DateKey>>();
+  done.forEach((s) => {
+    const m = monday(s.date);
+    if (!out.has(m)) out.set(m, new Set());
+    out.get(m)?.add(s.date);
+  });
+  return out;
+};
 const allWeeks = $derived.by(() => {
   const done = doneList(),
     first = done[0]?.date ?? today(),
     now = monday(today()),
     trained = new Set(done.map((s) => s.date)),
-    doneIn = new Map<DateKey, number>();
-  done.forEach((s) => doneIn.set(monday(s.date), (doneIn.get(monday(s.date)) ?? 0) + 1));
+    days = daysIn(done);
   const out: Week[] = [];
   let streak = 0;
   for (let m = monday(first); m <= now; m = add(m, 7)) {
-    const [target, excused] = store.cfg.weekTargets?.[m] ?? [
-        capacity(m, first, trained, true),
-        capacity(m, first, trained, false),
-      ],
-      count = doneIn.get(m) ?? 0,
+    // a week's target is the lower of what it was when first seen (frozen) and what it is now: adding training
+    // later never raises it (a reached target stays reached), and facts that arrive late (a synced workout that
+    // starts a deload) can still lower it
+    const frozen = store.cfg.weekTargets?.[m],
+      target = Math.min(frozen?.[0] ?? WEEK_TARGET, capacity(m, first, trained, 0)),
+      excused = Math.min(target, frozen?.[1] ?? WEEK_TARGET, capacity(m, first, trained, SKIPS_EXCUSED)),
+      count = days.get(m)?.size ?? 0,
       multiplier = multiplierFor(streak);
     const result: WeekResult =
       target === 0
@@ -119,14 +140,22 @@ const allWeeks = $derived.by(() => {
 /** every week from the first workout's to this one, oldest first */
 export const weeks = (): Week[] => allWeeks;
 
-/** Freezes the targets of finished weeks; true if any changed (then save cfg). */
-export function settleWeeks(): boolean {
+/** one line on how a finished week went, for the toast when it ends */
+export function weekSummary(w: Week): string {
+  if (w.result === 'hit') return `Week on target: ${w.streak}-week streak`;
+  if (w.result === 'held') return 'Streak kept: you told Forma about the skip';
+  if (w.result === 'missed') return 'Last week came up short. Streak reset.';
+  return 'Rest week done';
+}
+/** Freezes each week's target as first seen (this week's too); call only once the account's data is in.
+    Returns the weeks that finished since the last call (to say how they went), or null when nothing changed. */
+export function settleWeeks(): Week[] | null {
   const now = monday(today()),
-    open = weeks().filter((w) => w.monday < now && !store.cfg.weekTargets?.[w.monday]);
-  if (!open.length) return false;
+    fresh = weeks().filter((w) => !store.cfg.weekTargets?.[w.monday]);
+  if (!fresh.length) return null;
   store.cfg.weekTargets ??= {};
-  for (const w of open) store.cfg.weekTargets[w.monday] = [w.target, w.excused];
-  return true;
+  for (const w of fresh) store.cfg.weekTargets[w.monday] = [w.target, w.excused];
+  return fresh.filter((w) => w.monday < now);
 }
 
 /* ---------- XP ---------- */
@@ -142,27 +171,47 @@ export interface SessionPoints {
 const loggedEntries = (s: Session): SetEntry[] => Object.values(s.log).flat().filter(Boolean) as SetEntry[];
 const plural = (n: number, word: string) => n + ' ' + word + (n === 1 ? '' : 's');
 
-const ledger = $derived.by(() => {
-  const byWeek = new Map(weeks().map((w) => [w.monday, w])),
-    lastOfBlock = new Set(blocks().map(blockEnd)),
-    doneIn = new Map<DateKey, number>(),
-    out = new Map<string, SessionPoints>();
-  doneList().forEach((s, index) => {
-    const m = monday(s.date),
-      week = byWeek.get(m),
-      count = (doneIn.get(m) ?? 0) + 1;
-    doneIn.set(m, count);
+// what each finished workout earns on its own (sets, finishing, every set): week inputs (usual week, skips, the date)
+// don't touch it, so changing them only re-runs the cheap part below
+const ownLines = $derived.by(() => {
+  const out = new Map<string, PointsLine[]>(),
+    firstOfDay = new Set<DateKey>();
+  doneList().forEach((s) => {
     const sets = loggedEntries(s);
     // sessions from before the app (no sets) only count toward their week
-    if (!sets.length || !week) return;
+    if (!sets.length) return;
     const skipped = sets.filter((x) => x.restSkipped).length,
       full = sets.length - skipped,
       lines: PointsLine[] = [];
     if (full) lines.push({label: plural(full, 'set'), xp: full * POINTS.set});
     if (skipped) lines.push({label: plural(skipped, 'set') + ', rest skipped', xp: skipped * POINTS.setRestSkipped});
-    lines.push({label: 'Finished', xp: POINTS.finish});
-    if (sets.length >= countSets(s)) lines.push({label: 'Every set', xp: POINTS.allSets});
-    if (week.result === 'hit' && count === week.target) lines.push({label: 'Week target', xp: POINTS.week});
+    // finishing pays once a day: a second workout the same day earns its sets
+    if (!firstOfDay.has(s.date)) {
+      firstOfDay.add(s.date);
+      lines.push({label: 'Finished', xp: POINTS.finish});
+      if (sets.length >= (s.planned ?? countSets(s))) lines.push({label: 'Every set', xp: POINTS.allSets});
+    }
+    out.set(s.id, lines);
+  });
+  return out;
+});
+const ledger = $derived.by(() => {
+  const byWeek = new Map(weeks().map((w) => [w.monday, w])),
+    lastOfBlock = new Set(blocks().map(blockEnd)),
+    daysSoFar = new Map<DateKey, Set<DateKey>>(),
+    out = new Map<string, SessionPoints>();
+  doneList().forEach((s, index) => {
+    const m = monday(s.date),
+      week = byWeek.get(m),
+      seen = daysSoFar.get(m) ?? new Set<DateKey>(),
+      newDay = !seen.has(s.date);
+    seen.add(s.date);
+    daysSoFar.set(m, seen);
+    const own = ownLines.get(s.id);
+    if (!own || !week) return;
+    const lines = [...own];
+    if (week.result === 'hit' && newDay && seen.size === week.target)
+      lines.push({label: 'Week target', xp: POINTS.week});
     if (lastOfBlock.has(index)) lines.push({label: 'Block done', xp: POINTS.block});
     const base = lines.reduce((sum, x) => sum + x.xp, 0),
       bonus = Math.round(base * (week.multiplier - 1));

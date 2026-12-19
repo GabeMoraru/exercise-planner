@@ -5,7 +5,7 @@ import {buzz, toast} from '../lib/feedback.svelte.ts';
 import {curBlock, microNo, preview, templatesOf} from '../model/plan.svelte.ts';
 import {badges, points, sessionPoints} from '../model/points.svelte.ts';
 import {plan} from '../model/schedule.svelte.ts';
-import {exAt, freezeVer, pagesOf, prevEntry, slotsOf, verdict} from '../model/select.svelte.ts';
+import {countSets, exAt, freezeVer, pagesOf, prevEntry, slotsOf, verdict} from '../model/select.svelte.ts';
 import {gymFor, gymName, loggedSets, saveCfg, saveSess, store, totalLogged} from '../model/store.svelte.ts';
 import type {PlannedSession, Session} from '../model/types.ts';
 import CompleteSheet from '../ui/sheets/CompleteSheet.svelte';
@@ -131,6 +131,7 @@ export function finish(s: Session) {
         .filter((b) => b.earned)
         .map((b) => b.id),
     );
+  s.planned = countSets(s);
   s.done = true;
   s.finished = Date.now();
   saveSess(s.id);

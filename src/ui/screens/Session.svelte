@@ -69,7 +69,7 @@
         ? `+${current.reps - previous.reps} rep${current.reps - previous.reps > 1 ? 's' : ''} vs last`
         : 'Beat last time';
 
-  // the rest countdown redraws four times a second while it runs
+  // the rest digits update four times a second while it runs; the ring drains as one CSS animation (app.css)
   const rest = $derived(ui.rest && s && ui.rest.session_id === s.id ? ui.rest : null);
   let now = $state(Date.now());
   $effect(() => {
@@ -514,7 +514,8 @@
                   cy="22"
                   r="19"
                   pathLength="1"
-                  style:stroke-dashoffset={1 - left / rest.total_ms}
+                  style:animation-duration="{rest.total_ms}ms"
+                  style:animation-delay="{rest.ends_at - rest.total_ms - Date.now()}ms"
                 />
               </svg>
             {:else}

@@ -128,7 +128,8 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
     // signed in: weeks freeze only once the server's copy is in, never from the cache alone (it may be stale)
     const synced = await browser.newPage();
     synced.on('pageerror', (e) => errors.push(e.message));
-    await synced.clock.setFixedTime(new Date('2027-01-20T12:00:00'));
+    // the page's clock brings the server's answer in at once instead of after serverAfter
+    await synced.clock.install({time: new Date('2027-01-20T12:00:00')});
     await synced.addInitScript(fakeFirebase, {
       uid: 'u1',
       serverAfter: 5000,
@@ -139,13 +140,14 @@ const TRAINED = ['2027-01-04', '2027-01-05', '2027-01-07', '2027-01-08', '2027-0
         ),
       },
     });
-    await open(synced, 200);
+    await open(synced, {settleMs: 200});
     assert(!(await synced.evaluate(() => T.ui.serverData)), 'the cached copy shows first');
     const savedTargets = () =>
       synced.evaluate(
         () => JSON.parse(JSON.parse(sessionStorage.getItem('fbDocs'))['data/users/u1/cfg'].j).weekTargets,
       );
     assert.equal(await savedTargets(), undefined, 'nothing frozen from the cache');
+    await synced.clock.fastForward(5000);
     await synced.waitForFunction(() => T.ui.serverData);
     await synced.waitForTimeout(300);
     assert.deepEqual(Object.keys((await savedTargets()) ?? {}).length, 3, 'frozen once the server answered');

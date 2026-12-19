@@ -44,8 +44,21 @@ const appUrl = async () => {
 // Only test/form.js asks for the GPU, to check the WebGL renderer.
 export const launch = ({gpu = false} = {}) => chromium.launch({args: gpu ? [] : ['--disable-gpu', '--disable-webgl']});
 
-export default async (p, wait = 300) => {
+// Every CSS, WAAPI and View Transition animation plays this many times faster, so a tap does not wait ~0.4-0.9 s for a
+// sliding sheet to settle (Playwright taps only still elements). Timers are untouched. motion.js measures at real speed (setAnimationSpeed).
+const ANIMATION_SPEED = 10;
+
+/** Sets how many times faster than real time the page's animations play, from now on and after reloads. */
+export async function setAnimationSpeed(p, playbackRate) {
+  const devtools = await p.context().newCDPSession(p);
+  await devtools.send('Animation.setPlaybackRate', {playbackRate});
+  await devtools.detach();
+}
+
+/** Opens the app and waits `settleMs` once its modules are up. */
+export default async (p, {settleMs = 300, animationSpeed = ANIMATION_SPEED} = {}) => {
+  if (animationSpeed !== 1) await setAnimationSpeed(p, animationSpeed);
   await p.goto(await appUrl());
   await p.waitForFunction(() => window.T);
-  await p.waitForTimeout(wait);
+  await p.waitForTimeout(settleMs);
 };

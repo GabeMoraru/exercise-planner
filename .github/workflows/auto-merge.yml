@@ -3,7 +3,8 @@
 # Runs on workflow_run, in this repo's context: it never checks out or runs PR code, it only calls the API,
 # and it merges exactly the commit CI tested.
 # A merge made with GITHUB_TOKEN starts no push workflows, so it deploys itself: deploy.yml runs as a job of this run,
-# which skips the queue a separately started run waits in. This run's ref is main, which the github-pages environment allows.
+# which skips the queue a separately started run waits in, and publishes the build CI made when main's tree is the one CI built.
+# This run's ref is main, which the github-pages environment allows.
 name: Auto-merge
 on:
   workflow_run:
@@ -14,6 +15,8 @@ permissions:
   pull-requests: write
   pages: write
   id-token: write
+  # reads CI's build (an artifact of the CI run)
+  actions: read
 jobs:
   merge:
     if: >-
@@ -23,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       merged: ${{ steps.merge.outputs.merged }}
+      merge_sha: ${{ steps.merge.outputs.merge_sha }}
     steps:
       - name: Merge
         id: merge
@@ -39,8 +43,9 @@ jobs:
           if [ -z "$PR" ]; then echo "No open, ready PR by GabeMoraru at $SHA; nothing to merge."; exit 0; fi
           # GitHub needs a moment to work out mergeability; retry a few times.
           for i in 1 2 3 4 5 6 7 8; do
-            if gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$SHA"; then
+            if MERGE_SHA=$(gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$SHA" --jq .sha); then
               echo "merged=true" >> "$GITHUB_OUTPUT"
+              echo "merge_sha=$MERGE_SHA" >> "$GITHUB_OUTPUT"
               gh api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH" || true
               exit 0
             fi
@@ -52,3 +57,6 @@ jobs:
     needs: merge
     if: needs.merge.outputs.merged == 'true'
     uses: ./.github/workflows/deploy.yml
+    with:
+      ci_run_id: ${{ github.event.workflow_run.id }}
+      merge_sha: ${{ needs.merge.outputs.merge_sha }}

@@ -603,8 +603,29 @@ td small {
   margin-top: 4px;
   letter-spacing: 0;
 }
-.name small span {
+.name small span:where(:not(.nw)) {
   margin: 0 2px;
+}
+/* one pip per set, mint once logged: the count reads at a glance */
+.setPips,
+.name small .setPips {
+  display: inline-flex;
+  gap: 3px;
+  margin: 0 7px 0 0;
+  vertical-align: 1px;
+}
+.setPips i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px #beaaff8c;
+  transition:
+    background-color var(--dur-base),
+    box-shadow var(--dur-base);
+}
+.setPips i.on {
+  background: var(--mint);
+  box-shadow: none;
 }
 .load {
   font-size: 0.9375rem;
@@ -942,7 +963,7 @@ html[data-nav] #v {
   view-transition-name: screen;
 }
 html[data-nav] #heroName,
-html[data-nav] #jump {
+html[data-nav] #dayName {
   view-transition-name: workout-title;
 }
 ::view-transition-group(*) {
@@ -1095,7 +1116,7 @@ details[open] ol {
   display: flex;
   flex-direction: column;
 }
-.sbar #jump {
+.sbar #dayName {
   font-size: 1rem;
   font-weight: 550;
   letter-spacing: -0.025em;
@@ -1235,6 +1256,11 @@ details[open] ol {
 .nextBar {
   margin-top: auto;
 }
+/* a session's prev / list / next: navigation, set apart from the exercise's content above */
+.exBody + .nextBar {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
 .nextBar button:last-child {
   padding: 0 14px;
 }
@@ -1333,15 +1359,43 @@ h2.fieldLabel {
   background: var(--danger);
   color: #3a0d06;
 }
-/* a running rest gates the next set: its prescribed numbers and RIR target stay crisp (to set up the machine);
-   only the controls fade until rest ends */
-.setFields .step button,
+/* a running rest gates the next set: its prescribed numbers and RIR target stay crisp (to set up the machine).
+   The - and + leave (their row keeps its height) so nothing looks broken, and pop back in once rest ends */
 .setFields #rir button {
   transition: opacity 0.15s;
 }
-.setFields.gated .step button,
 .setFields.gated #rir button:not(.goal) {
   opacity: 0.3;
+}
+.setFields .step button {
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    transform var(--dur-base) var(--ease-spring),
+    visibility 0s;
+}
+.setFields:not(.gated) .step button + label + button {
+  transition-delay: 0.05s;
+}
+.setFields.gated .step button {
+  opacity: 0;
+  transform: scale(0.6);
+  visibility: hidden;
+  transition:
+    opacity var(--dur-fast) var(--ease-in),
+    transform var(--dur-fast) var(--ease-in),
+    visibility 0s var(--dur-fast);
+}
+@media (prefers-reduced-motion: reduce) {
+  .setFields .step button,
+  .setFields.gated .step button {
+    transform: none;
+    transition:
+      opacity 0.15s,
+      visibility 0s;
+  }
+  .setFields.gated .step button {
+    transition-delay: 0s, 0.15s;
+  }
 }
 /* rest after a logged set: a mint ring drains over the rest, then glows */
 .restBar {
@@ -3094,6 +3148,45 @@ main.setup section {
 .setupRow:before {
   display: none;
 }
+/* in a session: Machine setup and Exercise form share one card, a hairline between them (inset past the icons) */
+.exTools {
+  margin: 18px 0 0;
+  border-radius: 18px;
+  background: var(--raised);
+  overflow: hidden;
+}
+.exTools .setupRow {
+  margin: 0;
+  border-radius: 0 !important;
+  background: none;
+}
+.exTools .setupRow > svg:first-child {
+  flex: none;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  padding: 10px;
+  border-radius: 50%;
+  background: #ffffff0d;
+}
+.exTools .cueLine {
+  position: relative;
+  align-items: center;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 0;
+}
+.exTools .cueLine:before {
+  position: absolute;
+  content: '';
+  inset: 0 0 auto 65px;
+  height: 1px;
+  background: var(--line);
+}
+.exTools .cueLine:active,
+.exTools .setupRow:active {
+  background: #ffffff0a;
+}
 
 /* Planner and in-session controls */
 .setup {
@@ -3252,7 +3345,7 @@ main.setup section {
 .heading h2,
 .sheetHead h2,
 #sampleName,
-.sbar #jump,
+.sbar #dayName,
 .datebox b {
   font-family: Unbounded, sans-serif;
 }
@@ -3362,7 +3455,11 @@ main.setup section {
   color: inherit;
 }
 #rir .goal:not([aria-pressed='true']) {
-  box-shadow: inset 0 0 0 1px #a18bdc;
+  color: var(--mint);
+  box-shadow: inset 0 0 0 1px var(--mint);
+}
+#rir .over:not([aria-pressed='true']) {
+  box-shadow: inset 0 0 0 1px var(--danger);
 }
 #rir .goal:not([aria-pressed='true']):after {
   content: '';
@@ -3370,7 +3467,7 @@ main.setup section {
   bottom: 5px;
   width: 4px;
   height: 4px;
-  background: var(--violet);
+  background: var(--mint);
   border-radius: 50%;
 }
 #rir button {
@@ -3479,6 +3576,10 @@ main.setup section {
 
 .histBox {
   margin: 14px 0 4px;
+}
+/* in a session, History starts a new section below the logger card */
+.logger + .histBox {
+  margin-top: 22px;
 }
 .histEmpty {
   margin: 0;

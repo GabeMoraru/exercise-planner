@@ -328,7 +328,7 @@ Object.entries<Requirement[]>({
   pushEZs: [CBL, 'bench'],
   pushEZ: [CBL],
 }).forEach(([k, q]) => (EX[k].q = q));
-// slot: ex (string or {home,work}), sets, rir targets per set, range, sides (sets are L/R), ask (keep/drop pending), sup (superset with the slot before)
+// slot: ex (string or {home,work}), sets, rir targets per set, range, sides (sets listed L/R; unilateral exercises get it from slotAt()), ask (keep/drop pending), sup (superset with the slot before)
 // sup: superset, done straight after the slot before it with no rest between (slotAt() sets each slot's rest)
 const S = (
   ex: Slot['ex'],

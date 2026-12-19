@@ -1394,14 +1394,10 @@ h2.fieldLabel {
   gap: 12px;
   margin: 16px 2px 8px;
 }
-.rirTarget {
-  font-size: var(--t-label);
-  font-weight: 650;
-  color: var(--violet);
-}
+/* the chosen RIR's meaning, beside the RIR label */
 .rirCaption {
-  margin: 8px 2px 0;
   font-size: var(--t-label);
+  text-align: right;
   color: var(--muted);
   min-height: 1.4em;
 }

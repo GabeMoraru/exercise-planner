@@ -56,7 +56,7 @@
 
   // what each reps-in-reserve pick means, said plainly under the choices
   const RIR_MEANING: Record<number, string> = {
-    [PAST_FAILURE]: 'a rep past failure. Stop 1 rep sooner',
+    [PAST_FAILURE]: 'past failure. Stop 1 rep sooner',
     0: 'nothing left',
     0.5: 'maybe one left',
     1: 'one rep left',
@@ -499,10 +499,12 @@
               {@render stepper('L', 'Weight (lb)', L, p.load)}{@render stepper('R', 'Reps', R, p.reps)}
             </div>
             <div class="fieldRow">
-              <span class="fieldLabel" id="rirLabel">Reps in reserve</span>
-              <span class="rirTarget">Target {rirLabel(p.rir)}</span>
+              <span class="fieldLabel" id="rirLabel">RIR</span>
+              <span class={['rirCaption', rv === PAST_FAILURE && 'over']} use:pulse={rv}>
+                {rv == null ? '' : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
+              </span>
             </div>
-            <div class="choices" id="rir" role="group" aria-labelledby="rirLabel" use:pill>
+            <div class="choices" id="rir" role="group" aria-label="Reps in reserve" use:pill>
               {#each RIRS as r (r.v)}
                 <button
                   data-rir={r.v}
@@ -517,9 +519,6 @@
                 </button>
               {/each}
             </div>
-            <p class={['rirCaption', rv === PAST_FAILURE && 'over']} use:pulse={rv}>
-              {rv == null ? '' : rirLabel(rv as number) + ' · ' + RIR_MEANING[rv as number]}
-            </p>
           </div>
           {#if rest}
             {@const left = rest.finished || !rest.ends_at ? 0 : Math.max(0, rest.ends_at - now)}

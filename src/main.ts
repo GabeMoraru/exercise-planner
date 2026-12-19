@@ -5,6 +5,13 @@ import {takeLinkedCode} from './app/friends.svelte.ts';
 import {startSync} from './app/sync.svelte.ts';
 import {installPressFeedback} from './ui/motion.ts';
 
+// dev server only: ?fresh forgets everything this address saved (data, sign-in, Firestore cache), for a first run
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('fresh')) {
+  localStorage.clear();
+  await Promise.all((await indexedDB.databases()).map(({name}) => name && indexedDB.deleteDatabase(name)));
+  history.replaceState(null, '', location.pathname);
+}
+
 installPressFeedback();
 takeLinkedCode();
 mount(App, {target: document.body});

@@ -3,6 +3,7 @@
 import {initializeApp, type FirebaseOptions} from 'firebase/app';
 import {
   GoogleAuthProvider,
+  connectAuthEmulator,
   getAuth,
   getRedirectResult,
   onAuthStateChanged,
@@ -12,6 +13,7 @@ import {
 } from 'firebase/auth';
 import {
   collection,
+  connectFirestoreEmulator,
   deleteDoc,
   doc,
   getDoc,
@@ -24,7 +26,8 @@ import {
 } from 'firebase/firestore';
 import type {SyncBackend} from './backend.ts';
 
-export function createFirebaseBackend(config: FirebaseOptions): SyncBackend {
+/** emulatorHost: the Mac running the Firebase emulators (ports in firebase.json); null for production */
+export function createFirebaseBackend(config: FirebaseOptions, emulatorHost: string | null): SyncBackend {
   const app = initializeApp(config),
     auth = getAuth(app),
     google = new GoogleAuthProvider();
@@ -32,6 +35,10 @@ export function createFirebaseBackend(config: FirebaseOptions): SyncBackend {
   const firestore = initializeFirestore(app, {
     localCache: persistentLocalCache({tabManager: persistentMultipleTabManager()}),
   });
+  if (emulatorHost) {
+    connectAuthEmulator(auth, `http://${emulatorHost}:9099`, {disableWarnings: true});
+    connectFirestoreEmulator(firestore, emulatorHost, 8080);
+  }
   return {
     get currentUser() {
       return auth.currentUser;

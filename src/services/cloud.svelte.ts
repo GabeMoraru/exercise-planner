@@ -12,6 +12,9 @@ const FIREBASE = {
   projectId: 'forma-44da8',
   appId: '1:1085582015154:web:e41f6ff849fd44f55de7ab',
 };
+// The dev server opened over the Wi-Fi (http://<mac>.local:5173, the live preview): the Firebase emulators on that Mac,
+// under a demo- project, so it can never reach production.
+const EMULATOR_HOST = import.meta.env.DEV && location.hostname.endsWith('.local') ? location.hostname : null;
 /** signedOut: show the sign-in screen */
 export const account = $state({
   signedOut: false,
@@ -27,7 +30,8 @@ let backend: SyncBackend | null = null;
 export const onWeb = () =>
   !!(
     window.firebaseStandIn ||
-    (FIREBASE.apiKey && /(^|\.)(liftforma\.com|github\.io|localhost)$/.test(location.hostname))
+    (FIREBASE.apiKey && /(^|\.)(liftforma\.com|github\.io|localhost)$/.test(location.hostname)) ||
+    EMULATOR_HOST
   );
 
 /** the backend once signed in, for documents outside the account's own (services/social.ts) */
@@ -43,7 +47,12 @@ const ACCOUNT_KEY = 'wp1u';
 /** Signs in (waiting on the sign-in screen if needed); null when this device has no sync. */
 export async function cloudConnect(onSignedIn: (sameAccount: boolean) => void): Promise<AccountDocs | null> {
   if (!onWeb()) return null;
-  const sync = (backend = window.firebaseStandIn || (await import('./firebase.ts')).createFirebaseBackend(FIREBASE));
+  const sync = (backend =
+    window.firebaseStandIn ||
+    (await import('./firebase.ts')).createFirebaseBackend(
+      EMULATOR_HOST ? {...FIREBASE, projectId: 'demo-forma'} : FIREBASE,
+      EMULATOR_HOST,
+    ));
   // a failed redirect sign-in (the popup fallback) only reports back here
   sync.getRedirectResult().catch((e) => {
     const m = authError(e);

@@ -7,6 +7,7 @@
   import Icon from '../Icon.svelte';
   import {shortName} from '../names.ts';
   import ShortName from '../ShortName.svelte';
+  import SetPips from './SetPips.svelte';
   import {openSlotSheet} from '../sheets/index.ts';
 
   // a session's exercises; a superset is one card: both exercises, done back to back, one tap
@@ -41,8 +42,12 @@
           </span>{@render load(x)}{/each}
         <small>
           <em>Superset</em><span class="nw">
-            {a.sl.sets === b.sl.sets ? sets(a.sl.sets) : a.sl.sets + ' + ' + b.sl.sets + ' sets'}{a.sl.range.join() ===
-            b.sl.range.join()
+            {#if a.sl.sets === b.sl.sets}<SetPips
+                total={a.sl.sets}
+                logged={Math.min(loggedSets(session, a.i), loggedSets(session, b.i))}
+              />{/if}{a.sl.sets === b.sl.sets
+              ? sets(a.sl.sets)
+              : a.sl.sets + ' + ' + b.sl.sets + ' sets'}{a.sl.range.join() === b.sl.range.join()
               ? ' · ' + a.sl.range.join('–') + ' reps'
               : ''}
           </span>
@@ -55,7 +60,10 @@
     <button class="row" data-ex={x.i} onclick={() => openSlotSheet(session, x.i)}>
       <RepPreview key={x.ex} />
       <span class="name">
-        <ShortName ex={x.ex} /><small>{sets(x.sl.sets)} <span>·</span> {x.sl.range.join('–')} reps</small>
+        <ShortName ex={x.ex} /><small>
+          <SetPips total={x.sl.sets} logged={loggedSets(session, x.i)} />{sets(x.sl.sets)} <span>·</span>
+          {x.sl.range.join('–')} reps
+        </small>
       </span>
       {@render load(x)}
       <Icon name="right" size={17} />

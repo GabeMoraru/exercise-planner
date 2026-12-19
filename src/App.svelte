@@ -4,7 +4,14 @@
   import {sheet} from './app/sheet.svelte.ts';
   import {ui, type View} from './app/ui.svelte.ts';
   import {animate, arrive, viewTransitionRunning} from './lib/motion.ts';
-  import {checkCheers, checkRequests, keepPublished, sharedProfile, sharing} from './app/friends.svelte.ts';
+  import {
+    checkCheers,
+    checkRequests,
+    keepPublished,
+    linkedHandleWaiting,
+    sharedProfile,
+    sharing,
+  } from './app/friends.svelte.ts';
   import {planSettings, settleWeeks, stampPlanned, weekSummary} from './model/points.svelte.ts';
   import {toast} from './lib/feedback.svelte.ts';
   import {saveCfg, saveSess, store} from './model/store.svelte.ts';
@@ -22,7 +29,7 @@
   import SignIn from './ui/screens/SignIn.svelte';
   import Today from './ui/screens/Today.svelte';
   import Welcome from './ui/screens/Welcome.svelte';
-  import {openGuide} from './ui/sheets/index.ts';
+  import {openFriends, openGuide} from './ui/sheets/index.ts';
 
   // each week's target freezes once the account's data is in from the server (a cached copy may be stale);
   // a week that just ended says how it went
@@ -57,7 +64,7 @@
     document.addEventListener('visibilitychange', look);
     return () => document.removeEventListener('visibilitychange', look);
   });
-  // once signed in and set up: new cheers and friend requests
+  // once signed in and set up: new cheers and friend requests, and a username link this visit opened with
   let greeted = false;
   $effect(() => {
     if (greeted || ui.booting || !store.cfg.gyms || !account.signedIn) return;
@@ -68,6 +75,7 @@
         checkCheers();
         checkRequests();
       }, 3500);
+      if (linkedHandleWaiting()) openFriends();
     });
   });
 

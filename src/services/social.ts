@@ -3,7 +3,9 @@
    share/<uid>/friends/<friendUid> {name, since}: who may read; added on accepting a request, either side removes
    share/<uid>/requests/<from>     {name, handle, at}: a friend request to <uid>; the two of them read and remove it
    share/<uid>/cheers/<from>_<id>  {from, name, session, label, at}: a friend's cheer on a workout; only the owner reads
-   handles/<handle>                {uid, name}: a username, read one at a time by its exact name, never listed */
+   share/<uid>/blocked/<who>       {at}: accounts the owner declined; their requests are refused
+   handles/<handle>                {uid, name}: a username, read one at a time by its exact name, never listed
+   handleOf/<uid>                  {handle}: the one username an account holds, only it reads it */
 import {signedInBackend} from './cloud.svelte.ts';
 import type {SyncBackend} from './backend.ts';
 
@@ -56,7 +58,7 @@ export const normalizeHandle = (typed: string) =>
     .replace(/[^a-z0-9_]/g, '')
     .slice(0, HANDLE_MAX);
 
-type Documents = Pick<SyncBackend, 'setDocument' | 'getDocument' | 'listDocuments' | 'deleteDocument'>;
+type Documents = Pick<SyncBackend, 'setDocument' | 'getDocument' | 'listDocuments' | 'deleteDocument' | 'writeBatch'>;
 const WAIT_MS = 15000;
 // with no connection a write waits for the server forever: give up instead, so the screen never hangs
 const within = <T>(work: Promise<T>): Promise<T> =>
@@ -72,6 +74,7 @@ function signedIn(): {backend: Documents; uid: string} {
       getDocument: (path) => within(sync.getDocument(path)),
       listDocuments: (path) => within(sync.listDocuments(path)),
       deleteDocument: (path) => within(sync.deleteDocument(path)),
+      writeBatch: (writes) => within(sync.writeBatch(writes)),
     },
   };
 }
@@ -83,12 +86,45 @@ export async function unpublishProfile() {
   const {backend, uid} = signedIn();
   await backend.deleteDocument('share/' + uid);
 }
-/** a friend's profile; null while they don't share (or the rules refuse it) */
+const isNumber = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+const isText = (x: unknown): x is string => typeof x === 'string';
+/** a shared profile as another account wrote it: null unless every field has the shape the screens read */
+export function parseProfile(json: string): SharedProfile | null {
+  let p: Partial<SharedProfile>;
+  try {
+    p = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  const fine =
+    !!p &&
+    isText(p.name) &&
+    [p.level, p.xp, p.streak, p.best, p.weekXp].every(isNumber) &&
+    !!p.week &&
+    isText(p.week.monday) &&
+    isNumber(p.week.done) &&
+    isNumber(p.week.target) &&
+    Array.isArray(p.recent) &&
+    p.recent.every(
+      (w) =>
+        !!w &&
+        isText(w.id) &&
+        isText(w.date) &&
+        isText(w.label) &&
+        isNumber(w.sets) &&
+        (w.minutes === null || isNumber(w.minutes)),
+    ) &&
+    Array.isArray(p.badges) &&
+    p.badges.every(isText) &&
+    (p.handle === undefined || isText(p.handle));
+  return fine ? (p as SharedProfile) : null;
+}
+/** a friend's profile; null while they don't share (or the rules refuse it, or it is malformed) */
 export async function readProfile(friendUid: string): Promise<SharedProfile | null> {
   const {backend} = signedIn();
   try {
-    const raw = (await backend.getDocument('share/' + friendUid)) as {j?: string} | null;
-    return raw?.j ? (JSON.parse(raw.j) as SharedProfile) : null;
+    const raw = (await backend.getDocument('share/' + friendUid)) as {j?: unknown} | null;
+    return isText(raw?.j) ? parseProfile(raw.j) : null;
   } catch {
     return null;
   }
@@ -101,31 +137,60 @@ export async function lookUpHandle(handle: string): Promise<Person | null> {
   return found?.uid ? {uid: found.uid, name: String(found.name ?? ''), handle} : null;
 }
 export class HandleTaken extends Error {}
-/** Takes a username (or updates the name on your own), then lets the old one go. HandleTaken when someone has it. */
+/** the username this account holds, as the server has it (another device may have changed it) */
+export async function heldHandle(): Promise<string> {
+  const {backend, uid} = signedIn();
+  const held = (await backend.getDocument('handleOf/' + uid)) as {handle?: unknown} | null;
+  return isText(held?.handle) ? held.handle : '';
+}
+/** Takes a username (or updates the name on your own) and lets the old one go, in one batch: an account holds one.
+    HandleTaken when someone else has it. */
 export async function claimHandle(handle: string, name: string, previous?: string) {
   const {backend, uid} = signedIn();
   if (!validHandle(handle)) throw new Error('Not a username: ' + handle);
   const holder = await lookUpHandle(handle);
   if (holder && holder.uid !== uid) throw new HandleTaken(handle);
+  // whatever this account holds now goes, even one another device took
+  const old = [...new Set([previous, await heldHandle()])].filter((h): h is string => !!h && h !== handle),
+    stillMine = await Promise.all(old.map(async (h) => (await lookUpHandle(h))?.uid === uid));
   try {
-    await backend.setDocument('handles/' + handle, {uid, name});
+    await backend.writeBatch([
+      {path: 'handles/' + handle, set: {uid, name}},
+      {path: 'handleOf/' + uid, set: {handle}},
+      ...old.filter((_, i) => stillMine[i]).map((h) => ({path: 'handles/' + h, delete: true as const})),
+    ]);
   } catch (e) {
     // taken a moment ago by someone else: the rules refuse writing over another account's username
-    if ((e as {code?: string})?.code === 'permission-denied') throw new HandleTaken(handle);
+    if ((e as {code?: string})?.code === 'permission-denied' && (await lookUpHandle(handle))?.uid !== uid)
+      throw new HandleTaken(handle);
     throw e;
   }
-  if (previous && previous !== handle) await backend.deleteDocument('handles/' + previous).catch(() => {});
 }
 
 /** a request is good for this long; an older one can no longer make you friends (firestore.rules) */
 export const REQUEST_DAYS = 30;
-/** Asks someone to be friends under your username, with the name it shows (the rules check both match). */
+/** Asks someone to be friends (or asks again) under your username, with the name it shows (the rules check both
+    match). Refused (permission-denied) while they don't share or have declined you. Asking someone you declined
+    lets their requests through again. */
 export async function sendRequest(to: string, handle: string) {
   const {backend, uid} = signedIn();
   if (to === uid) throw new Error('That’s you');
   const mine = await lookUpHandle(handle);
   if (mine?.uid !== uid) throw new Error('Not your username: ' + handle);
+  await backend.deleteDocument(`share/${uid}/blocked/${to}`);
   await backend.setDocument(`share/${to}/requests/${uid}`, {name: mine.name, handle, at: Date.now()});
+}
+/** their request to you, if one waits */
+export async function requestFrom(them: string): Promise<FriendRequest | null> {
+  const {backend, uid} = signedIn();
+  const r = (await backend.getDocument(`share/${uid}/requests/${them}`)) as {
+    name?: unknown;
+    handle?: unknown;
+    at?: unknown;
+  } | null;
+  return r && Number(r.at) >= Date.now() - REQUEST_DAYS * 864e5
+    ? {uid: them, name: String(r.name ?? ''), handle: String(r.handle ?? ''), at: Number(r.at)}
+    : null;
 }
 /** whether a request you sent is still waiting */
 export async function requestWaiting(to: string): Promise<boolean> {
@@ -149,24 +214,30 @@ export async function listRequests(): Promise<FriendRequest[]> {
     .forEach((r) => backend.deleteDocument(`share/${uid}/requests/${r.uid}`).catch(() => {}));
   return all.filter((r) => r.at >= oldest).sort((a, b) => a.at - b.at);
 }
-/** Each side may then read the other: their list (the rules check their request to you) and your own; the request goes.
-    A side already there (friends before, or a retry after one write failed) is left as it is. */
+/** Each side may then read the other: their list (the rules check their request to you) and your own, and the
+    requests between you go, all in one batch (a cancel in between can't leave one side half added). A side already
+    there (friends before) is left as it is. */
 export async function acceptRequest(from: Person, myName: string) {
   const {backend, uid} = signedIn(),
     since = Date.now(),
     theirs = `share/${from.uid}/friends/${uid}`,
-    mine = `share/${uid}/friends/${from.uid}`;
-  if (!(await backend.getDocument(theirs))) await backend.setDocument(theirs, {name: myName, since});
-  if (!(await backend.getDocument(mine))) await backend.setDocument(mine, {name: from.name, since});
-  // theirs to you, and yours to them if you both asked: neither may bring a removed friend back later
-  await Promise.all([
-    backend.deleteDocument(`share/${uid}/requests/${from.uid}`),
-    backend.deleteDocument(`share/${from.uid}/requests/${uid}`),
+    mine = `share/${uid}/friends/${from.uid}`,
+    [hasTheirs, hasMine] = await Promise.all([backend.getDocument(theirs), backend.getDocument(mine)]);
+  await backend.writeBatch([
+    ...(hasTheirs ? [] : [{path: theirs, set: {name: myName, since}}]),
+    ...(hasMine ? [] : [{path: mine, set: {name: from.name, since}}]),
+    // theirs to you, and yours to them if you both asked: neither may bring a removed friend back later
+    {path: `share/${uid}/requests/${from.uid}`, delete: true},
+    {path: `share/${from.uid}/requests/${uid}`, delete: true},
   ]);
 }
+/** Their request goes, and they can't send another until you ask them. They aren't told. */
 export async function declineRequest(from: string) {
   const {backend, uid} = signedIn();
-  await backend.deleteDocument(`share/${uid}/requests/${from}`);
+  await backend.writeBatch([
+    {path: `share/${uid}/requests/${from}`, delete: true},
+    {path: `share/${uid}/blocked/${from}`, set: {at: Date.now()}},
+  ]);
 }
 export async function listFriends(): Promise<Friend[]> {
   const {backend, uid} = signedIn();

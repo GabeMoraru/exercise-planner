@@ -1,8 +1,9 @@
 // Friends. Run: node test/friends.js (needs Playwright + Chromium).
 // Two accounts on one stand-in Firestore (test/support/firebase.js, which follows firestore.rules): Ana turns sharing on
 // and picks a username, Bea finds her by it and asks, Ana accepts, the board ranks them, Bea cheers Ana's workout and
-// Ana hears about it, then removing and turning sharing off take everything down; a request can be cancelled and
-// declined, and a username changed. Shared data never holds loads, reps or RIR.
+// Ana hears about it, then removing and turning sharing off take everything down. Requests are refused while the
+// other doesn't share; a request can be cancelled and declined (which holds the sender back), a username changed,
+// and a username link opens it in Friends. Shared data never holds loads, reps or RIR.
 import assert from 'node:assert/strict';
 import open, {launch} from './support/app.js';
 import fakeFirebase from './support/firebase.js';
@@ -131,6 +132,7 @@ const docs = {
     await p.waitForSelector('#myHandle');
     assert.equal(await p.locator('#myHandle').innerText(), '@ana');
     assert.deepEqual((await stored())['handles/ana'], {uid: 'u1', name: 'Ana'});
+    assert.deepEqual((await stored())['handleOf/u1'], {handle: 'ana'}, 'one username per account, named beside it');
     await p.waitForTimeout(900);
     assert.equal(JSON.parse((await stored())['share/u1'].j).handle, 'ana', 'friends see the username');
     assert(await fits(), 'Friends with a username fits 320 px');
@@ -214,7 +216,12 @@ const docs = {
     assert((await stored())[`share/u1/cheers/u2_${workout.id}`], 'the cheer reaches Ana');
     assert(await fits(), 'a friend fits 320 px');
 
-    // Ana hears about it once, and sees Bea on the board
+    // Ana hears about it once, and sees Bea on the board; a malformed profile from Bea reads as not sharing
+    await p.evaluate(() => {
+      const all = JSON.parse(sessionStorage.getItem('fbDocs'));
+      all['share/u2'] = {j: JSON.stringify({name: 1, week: null})};
+      sessionStorage.setItem('fbDocs', JSON.stringify(all));
+    });
     await become('u1');
     await p.waitForFunction(() => /cheered your Upper A/.test(document.getElementById('toast').textContent));
     assert.equal(await p.locator('#levelBtn .ringDot').count(), 1, 'a dot on the ring until the cheer is seen');
@@ -224,6 +231,7 @@ const docs = {
     await sheet('Friends');
     await p.waitForSelector('[data-friend=u2]');
     assert.match(await p.locator('.cheerList').innerText(), /cheered your Upper A/);
+    assert.match(await p.locator('[data-friend=u2]').innerText(), /Not sharing right now/);
     await p.waitForFunction(() => !document.querySelector('#levelBtn .ringDot'));
 
     // removing takes both sides away; sharing off takes the profile down
@@ -244,35 +252,49 @@ const docs = {
     await p.waitForTimeout(400);
     assert.equal(await p.locator('#shareOffer').count(), 0, 'having opened Friends, Today stops inviting');
 
-    // removed, Bea asks again; Ana (sharing again) declines, and Bea isn't added
+    // removed, Bea asks again: refused while Ana doesn't share
+    const openFriends = async () => {
+      await tap('#levelBtn');
+      await sheet('Progress');
+      await tap('#friendsLink');
+      await sheet('Friends');
+    };
+    const askAna = async () => {
+      await p.fill('#findFriend', '');
+      await p.fill('#findFriend', 'ana');
+      await p.waitForSelector('#personCard #sendRequest');
+      await tap('#sendRequest');
+    };
     await become('u2');
-    await tap('#levelBtn');
-    await sheet('Progress');
-    await tap('#friendsLink');
-    await sheet('Friends');
-    await p.fill('#findFriend', 'ana');
-    await p.waitForSelector('#personCard #sendRequest');
-    await tap('#sendRequest');
+    await openFriends();
+    await askAna();
+    await p.waitForFunction(() => /isn’t taking requests/.test(document.getElementById('toast').textContent));
+    assert(!(await stored())['share/u1/requests/u2'], 'no request to someone not sharing');
+    // Ana shares again; Bea asks, takes it back, asks once more
+    await become('u1');
+    await openFriends();
+    await tap('#shareToggle');
+    await p.waitForSelector('#shareToggle[aria-checked=true]');
+    await p.waitForTimeout(300);
+    await become('u2');
+    await openFriends();
+    await askAna();
     await p.waitForSelector('#sentList [data-sent=u1]');
-    // and can take it back, then ask once more
     await tap('[data-cancel=u1]');
     await p.waitForFunction(() => !document.querySelector('[data-sent=u1]'));
     assert(!(await stored())['share/u1/requests/u2'], 'cancelling deletes the request');
-    await p.fill('#findFriend', 'ana');
-    await tap('#sendRequest');
+    await askAna();
     await p.waitForSelector('#sentList [data-sent=u1]');
+    // Ana declines: no friend, and Bea can't ask again
     await become('u1');
-    await tap('#levelBtn');
-    await sheet('Progress');
-    await tap('#friendsLink');
-    await sheet('Friends');
-    await tap('#shareToggle');
+    await openFriends();
     await p.waitForSelector('[data-decline=u2]');
     await tap('[data-decline=u2]');
     await p.waitForFunction(() => !document.getElementById('requests'));
     all = await stored();
     assert(!all['share/u1/requests/u2'] && !all['share/u1/friends/u2'], 'declined: no request, no friend');
-    // a username can change: the old one is let go
+    assert(all['share/u1/blocked/u2'], 'declined accounts are held back');
+    // a username can change from its card: the old one is let go
     await tap('#changeHandle');
     await p.fill('#editHandle', 'ana_lifts');
     await p.waitForFunction(() => document.getElementById('editHandleStatus').textContent === 'Available');
@@ -280,10 +302,24 @@ const docs = {
     await p.waitForFunction(() => document.getElementById('myHandle')?.textContent === '@ana_lifts');
     all = await stored();
     assert(all['handles/ana_lifts'] && !all['handles/ana'], 'the new username, and the old one freed');
-    // Bea's waiting request settles once Ana declined it
+    assert.deepEqual(all['handleOf/u1'], {handle: 'ana_lifts'});
+    // Bea's waiting request settles once Ana declined it, and asking again is refused
     await become('u2');
     await p.waitForTimeout(3700);
     assert.equal(await p.evaluate(() => T.store.cfg.share.sent), undefined, 'a declined request stops waiting');
+    await openFriends();
+    await p.fill('#findFriend', 'ana_lifts');
+    await p.waitForSelector('#personCard #sendRequest');
+    await tap('#sendRequest');
+    await p.waitForFunction(() => /isn’t taking requests/.test(document.getElementById('toast').textContent));
+    assert(!(await stored())['share/u1/requests/u2'], 'a declined account cannot ask again');
+
+    // a username link (#u=) opens Friends with that username looked up
+    await p.goto(new URL(p.url()).origin + '/?link#u=ana_lifts');
+    await p.waitForFunction(() => window.T && !T.ui.booting);
+    await sheet('Friends');
+    await p.waitForSelector('#personCard[data-person=u1]');
+    assert.equal(await p.locator('#findFriend').inputValue(), 'ana_lifts');
     assert.deepEqual(errors, []);
     console.log('ok   friends');
   } finally {

@@ -51,20 +51,30 @@ service cloud.firestore {
           && ((isUser(uid) && liveRequest(uid, friend)) || (isUser(friend) && liveRequest(friend, uid)));
       }
 
-      // A friend request to the owner from {from}, under the sender's own username and the name it shows. Only the two
-      // of them read or remove it; it is never changed (a new one comes after the old one goes).
+      // A friend request to the owner from {from}, under the sender's own username and the name it shows, only while
+      // the owner shares and hasn't declined them. Only the two of them read or remove it; the sender may send it again
+      // (after a rename it carries the new username).
       match /requests/{from} {
         allow get, delete: if isUser(uid) || isUser(from);
         allow list: if isUser(uid);
-        allow create: if isUser(from) && from != uid
+        allow create, update: if isUser(from) && from != uid
+          && exists(/databases/$(database)/documents/share/$(uid))
+          && !exists(/databases/$(database)/documents/share/$(uid)/blocked/$(from))
           && request.resource.data.keys().hasOnly(['name', 'handle', 'at'])
           && shortText(request.resource.data.name, 40)
           && request.resource.data.handle is string
           && get(/databases/$(database)/documents/handles/$(request.resource.data.handle)).data.uid == from
-          && get(/databases/$(database)/documents/handles/$(request.resource.data.handle)).data.name
-            == request.resource.data.name
+          && get(/databases/$(database)/documents/handles/$(request.resource.data.handle)).data.name == request.resource.data.name
           && request.resource.data.at is int
           && request.resource.data.at <= request.time.toMillis() + 86400000;
+      }
+
+      // Accounts the owner declined: their requests are refused until the owner asks them instead.
+      match /blocked/{who} {
+        allow get, list, delete: if isUser(uid);
+        allow create, update: if isUser(uid) && who != uid
+          && request.resource.data.keys().hasOnly(['at'])
+          && request.resource.data.at is int;
       }
 
       // A friend's cheer on one of the owner's workouts, one per friend and workout.
@@ -83,16 +93,30 @@ service cloud.firestore {
       }
     }
 
-    // A username: looked up by its exact name (never listed), held by one account, which renames or frees it.
+    // A username: looked up by its exact name (never listed), held by one account. handleOf/<uid> names the one an
+    // account holds, written in the same batch: a new username needs it to point there, and it only moves on once the
+    // old username is let go (src/services/social.ts claimHandle).
     match /handles/{handle} {
       allow get: if signedIn();
-      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid
+        && (!existsAfter(/databases/$(database)/documents/handleOf/$(request.auth.uid))
+          || getAfter(/databases/$(database)/documents/handleOf/$(request.auth.uid)).data.handle != handle);
       allow create, update: if signedIn()
         && handle.matches('[a-z][a-z0-9_]{2,19}')
         && (resource == null || resource.data.uid == request.auth.uid)
         && request.resource.data.keys().hasOnly(['uid', 'name'])
         && request.resource.data.uid == request.auth.uid
-        && shortText(request.resource.data.name, 40);
+        && shortText(request.resource.data.name, 40)
+        && getAfter(/databases/$(database)/documents/handleOf/$(request.auth.uid)).data.handle == handle;
+    }
+    match /handleOf/{uid} {
+      allow get: if isUser(uid);
+      allow create, update: if isUser(uid)
+        && request.resource.data.keys().hasOnly(['handle'])
+        && getAfter(/databases/$(database)/documents/handles/$(request.resource.data.handle)).data.uid == uid
+        && (resource == null
+          || resource.data.handle == request.resource.data.handle
+          || !existsAfter(/databases/$(database)/documents/handles/$(resource.data.handle)));
     }
   }
 }

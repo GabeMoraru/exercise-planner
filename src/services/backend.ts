@@ -13,6 +13,8 @@ export interface CollectionSnapshot {
   metadata: {fromCache: boolean};
   docs: SnapshotDoc[];
 }
+/** one write of a batch: a document set or deleted */
+export type BatchWrite = {path: string; set: Record<string, unknown>} | {path: string; delete: true};
 export interface SyncBackend {
   readonly currentUser: AuthUser | null;
   onAuthStateChanged(callback: (user: AuthUser | null) => void): () => void;
@@ -31,6 +33,8 @@ export interface SyncBackend {
   getDocument(path: string): Promise<unknown>;
   listDocuments(path: string): Promise<SnapshotDoc[]>;
   deleteDocument(path: string): Promise<void>;
+  /** all of them or none; the rules judge each one seeing the others done (getAfter) */
+  writeBatch(writes: BatchWrite[]): Promise<void>;
 }
 declare global {
   interface Window {

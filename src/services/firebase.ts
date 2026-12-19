@@ -23,6 +23,7 @@ import {
   persistentLocalCache,
   persistentMultipleTabManager,
   setDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import type {SyncBackend} from './backend.ts';
 
@@ -59,5 +60,12 @@ export function createFirebaseBackend(config: FirebaseOptions, emulatorHost: str
     },
     listDocuments: async (path) => (await getDocs(collection(firestore, path))).docs,
     deleteDocument: (path) => deleteDoc(doc(firestore, path)),
+    writeBatch: (writes) => {
+      const batch = writeBatch(firestore);
+      writes.forEach((w) =>
+        'set' in w ? batch.set(doc(firestore, w.path), w.set) : batch.delete(doc(firestore, w.path)),
+      );
+      return batch.commit();
+    },
   };
 }

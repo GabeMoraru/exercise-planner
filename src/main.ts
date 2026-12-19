@@ -1,7 +1,6 @@
 import './styles/app.css';
 import {mount} from 'svelte';
 import App from './App.svelte';
-import {takeLinkedCode} from './app/friends.svelte.ts';
 import {startSync} from './app/sync.svelte.ts';
 import {installPressFeedback} from './ui/motion.ts';
 
@@ -13,7 +12,6 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).has('fresh')) {
 }
 
 installPressFeedback();
-takeLinkedCode();
 mount(App, {target: document.body});
 startSync();
 

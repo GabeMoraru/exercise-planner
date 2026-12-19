@@ -5138,7 +5138,7 @@ dialog .ssPick {
   transform: translateX(-100%);
   animation: sweep 0.8s 0.6s var(--ease-in) both;
 }
-/* Friends: the share switch, the weekly board, invites, a friend's workouts to cheer */
+/* Friends: the share switch, requests, the weekly board, usernames, a friend's workouts to cheer */
 .switchRow {
   min-height: 64px;
 }
@@ -5189,13 +5189,6 @@ dialog .ssPick {
     650 0.9375rem/1 Unbounded,
     sans-serif;
 }
-.avatar.big {
-  width: 64px;
-  height: 64px;
-  margin: 8px auto 14px;
-  font-size: 1.5rem;
-  animation: pop 0.5s 0.1s var(--ease-spring) both;
-}
 .friendRow.me .avatar {
   background: var(--violet);
   color: var(--on-violet);
@@ -5219,44 +5212,271 @@ dialog .ssPick {
     650 0.6875rem Manrope,
     sans-serif;
 }
-#invite {
-  width: 100%;
-  margin-top: 16px;
+
+/* usernames: an @ field with a mark that shows the lookup (spinner, available, taken) */
+.handleField {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  min-height: 50px;
+  margin: 0;
+  color: var(--text);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+  transition:
+    border-color var(--dur-fast),
+    box-shadow var(--dur-fast);
 }
-.inviteCode {
+.handleField:focus-within {
+  border-color: var(--violet);
+  box-shadow: 0 0 0 1px var(--violet);
+}
+.handleField .at {
+  color: var(--muted);
+  font-weight: 700;
+}
+.handleField input {
+  flex: 1;
+  margin: 0;
+  padding: 12px 4px 12px 2px;
+  border: none;
+  border-radius: 0;
+  background: none;
+}
+.handleField input:focus-visible {
+  outline: none;
+}
+.fieldMark {
   display: grid;
-  justify-items: center;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: var(--muted);
+}
+.fieldMark .good {
+  display: grid;
+  color: var(--mint);
+}
+.fieldMark .bad {
+  display: grid;
+  color: var(--danger);
+}
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--raised);
+  border-top-color: var(--violet);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.handleRow {
+  display: flex;
+  gap: 8px;
+}
+.saveHandle {
+  flex: none;
+  align-self: center;
+  min-height: 50px;
+  min-width: 72px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--violet);
+  color: var(--on-violet);
+  font-weight: 750;
+}
+.saveHandle:disabled {
+  background: var(--raised);
+  color: var(--muted);
+}
+.handleStatus {
+  min-height: 1.4em;
+  margin: 6px 2px 0;
+  color: var(--muted);
+  font-size: var(--t-label);
+  transition: color var(--dur-fast);
+}
+.handleStatus.good {
+  color: var(--mint);
+}
+.handleStatus.bad {
+  color: var(--danger);
+}
+.handleSetup {
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--violet-soft);
+}
+.setupLead {
+  display: grid;
   gap: 2px;
-  margin-top: 12px;
-  padding: 12px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.setupLead b {
+  color: var(--text);
+  font-size: 1rem;
+}
+.handleSetup .handleField {
+  background: var(--surface-deep);
+}
+.myHandle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 10px 8px 10px 14px;
   border-radius: 16px;
   background: var(--violet-soft);
+}
+.myHandle .name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
   color: var(--muted);
   font-size: var(--t-label);
 }
-.inviteCode b {
+.myHandle b {
+  overflow: hidden;
   color: var(--text);
   font:
-    600 1.5rem/1.2 Unbounded,
+    600 1.0625rem/1.35 Unbounded,
     sans-serif;
-  letter-spacing: 0.08em;
-  user-select: all;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.addCode {
+.myHandle .round {
+  color: var(--violet);
+}
+.findResult .note {
+  margin: 8px 2px 0;
+}
+.personCard {
   display: flex;
-  gap: 8px;
-  margin-top: 12px;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--surface-deep);
 }
-.addCode input {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+.personCard .name,
+.personRow .name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
 }
-.addCode input::placeholder {
-  text-transform: none;
-  letter-spacing: 0;
+.personCard .name,
+.personCard small,
+.personRow .name,
+.personRow small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.addCode .round {
+.personCard small,
+.personRow small {
+  color: var(--muted);
+  font-size: var(--t-label);
+  font-weight: 550;
+}
+.addPerson {
+  flex: none;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--violet);
+  color: var(--on-violet);
+  font-weight: 750;
+}
+.personState {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--mint);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.peopleList {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.personRow {
+  min-height: 64px;
+  gap: 10px;
+}
+.avatar.quiet {
   background: var(--raised);
+  color: var(--muted);
+}
+.personRow .text {
+  flex: none;
+  color: var(--muted);
+}
+.acceptBtn {
+  background: var(--violet);
+  color: var(--on-violet);
+}
+/* a row's last icon is a muted chevron; these are buttons */
+.personRow button svg:last-child {
+  color: inherit;
+}
+.declineBtn {
+  color: var(--muted);
+}
+.requests {
+  margin-bottom: 4px;
+}
+.countChip {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: var(--on-violet);
+  font-size: 0.75rem;
+  vertical-align: 2px;
+}
+.fieldLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin: 8px 0 0;
+  color: #cbcbd8;
+  font-size: 0.875rem;
+}
+.editHandleRow {
+  min-height: 56px;
+  margin-top: 6px;
+}
+.editHandleRow .name {
+  flex: 1;
+  color: #cbcbd8;
+  font-size: 0.875rem;
+}
+.editHandleRow small {
+  display: block;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
 }
 .cheerList {
   display: grid;
@@ -5319,6 +5539,12 @@ dialog .ssPick {
 .badgeChips svg {
   color: var(--violet);
 }
+.friendHandle {
+  margin: -4px 0 10px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
 .removeFriend {
   display: flex;
   margin: 18px auto 4px;
@@ -5327,13 +5553,6 @@ dialog .ssPick {
 .removeFriend.armed {
   color: var(--danger);
   animation: pop 0.35s var(--ease-spring);
-}
-.addFriend {
-  text-align: center;
-}
-#acceptInvite {
-  width: 100%;
-  margin-top: 16px;
 }
 .friendsLink {
   margin: 0 0 4px;

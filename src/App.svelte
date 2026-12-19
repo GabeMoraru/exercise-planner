@@ -4,7 +4,7 @@
   import {sheet} from './app/sheet.svelte.ts';
   import {ui, type View} from './app/ui.svelte.ts';
   import {animate, arrive, viewTransitionRunning} from './lib/motion.ts';
-  import {checkCheers, keepPublished, pendingCode, sharedProfile, sharing} from './app/friends.svelte.ts';
+  import {checkCheers, checkRequests, keepPublished, sharedProfile, sharing} from './app/friends.svelte.ts';
   import {planSettings, settleWeeks, stampPlanned, weekSummary} from './model/points.svelte.ts';
   import {toast} from './lib/feedback.svelte.ts';
   import {saveCfg, saveSess, store} from './model/store.svelte.ts';
@@ -22,7 +22,7 @@
   import SignIn from './ui/screens/SignIn.svelte';
   import Today from './ui/screens/Today.svelte';
   import Welcome from './ui/screens/Welcome.svelte';
-  import {openAddFriend, openGuide} from './ui/sheets/index.ts';
+  import {openGuide} from './ui/sheets/index.ts';
 
   // each week's target freezes once the account's data is in from the server (a cached copy may be stale);
   // a week that just ended says how it went
@@ -45,27 +45,29 @@
   $effect(() => {
     if (!ui.booting && store.cfg.gyms && sharing()) keepPublished(sharedProfile());
   });
-  // a Home Screen app stays open for days: look for new cheers again when it comes back to the front
+  // a Home Screen app stays open for days: look for new cheers and requests again when it comes back to the front
   let cheersCheckedAt = 0;
   $effect(() => {
     const look = () => {
       if (document.visibilityState !== 'visible' || Date.now() - cheersCheckedAt < 120_000) return;
       cheersCheckedAt = Date.now();
       checkCheers();
+      checkRequests();
     };
     document.addEventListener('visibilitychange', look);
     return () => document.removeEventListener('visibilitychange', look);
   });
-  // once signed in and set up: new cheers from friends, and an invite link this visit opened with
+  // once signed in and set up: new cheers and friend requests
   let greeted = false;
   $effect(() => {
     if (greeted || ui.booting || !store.cfg.gyms || !account.signedIn) return;
     greeted = true;
     untrack(() => {
       // after a moment, so a toast about the week that just ended isn't replaced at once
-      setTimeout(checkCheers, 3500);
-      const code = pendingCode();
-      if (code) openAddFriend(code);
+      setTimeout(() => {
+        checkCheers();
+        checkRequests();
+      }, 3500);
     });
   });
 

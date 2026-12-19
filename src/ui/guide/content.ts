@@ -375,7 +375,7 @@ export const GUIDE: GuideSection[] = [
       {
         heading: 'Friends',
         points: [
-          'Sign in, then share from Progress → Friends. Invite with a code.',
+          'Sign in, then share from Progress → Friends. Add friends by username.',
           'They see level, streak and workouts. Never weights, reps or RIR.',
           'The board ranks the week’s XP. Tap the heart to cheer a workout.',
         ],

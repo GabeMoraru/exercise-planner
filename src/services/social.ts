@@ -1,8 +1,9 @@
 /* Friends and sharing in Firestore, beside the account's own documents. firestore.rules decides who reads what:
    share/<uid>                     {j: JSON of the shared profile}: the owner and their friends read it
-   share/<uid>/friends/<friendUid> {name, code, since}: who may read; added on accepting an invite, either side removes
+   share/<uid>/friends/<friendUid> {name, since}: who may read; added on accepting a request, either side removes
+   share/<uid>/requests/<from>     {name, handle, at}: a friend request to <uid>; the two of them read and remove it
    share/<uid>/cheers/<from>_<id>  {from, name, session, label, at}: a friend's cheer on a workout; only the owner reads
-   invites/<code>                  {from, name, exp}: read by its code when signed in, never listed */
+   handles/<handle>                {uid, name}: a username, read one at a time by its exact name, never listed */
 import {signedInBackend} from './cloud.svelte.ts';
 import type {SyncBackend} from './backend.ts';
 
@@ -18,15 +19,22 @@ export interface SharedProfile {
   weekXp: number;
   recent: {id: string; date: string; label: string; sets: number; minutes: number | null}[];
   badges: string[];
+  /** the username (profiles shared before usernames have none) */
+  handle?: string;
 }
 export interface Friend {
   uid: string;
   name: string;
 }
-export interface Invite {
-  from: string;
+/** someone behind a username */
+export interface Person {
+  uid: string;
   name: string;
-  exp: number;
+  handle: string;
+}
+/** a friend request received */
+export interface FriendRequest extends Person {
+  at: number;
 }
 export interface Cheer {
   from: string;
@@ -36,10 +44,17 @@ export interface Cheer {
   at: number;
 }
 
-const INVITE_DAYS = 7;
-// no 0/O or 1/I/L, so a code read aloud or typed is never ambiguous
-const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export const CODE_LENGTH = 8;
+// firestore.rules checks the same pattern
+export const HANDLE_MIN = 3;
+export const HANDLE_MAX = 20;
+const HANDLE_PATTERN = /^[a-z][a-z0-9_]{2,19}$/;
+export const validHandle = (handle: string) => HANDLE_PATTERN.test(handle);
+/** what was typed as a username: lower case, no @, only letters, digits and _ */
+export const normalizeHandle = (typed: string) =>
+  typed
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, '')
+    .slice(0, HANDLE_MAX);
 
 type Documents = Pick<SyncBackend, 'setDocument' | 'getDocument' | 'listDocuments' | 'deleteDocument'>;
 const WAIT_MS = 15000;
@@ -79,34 +94,79 @@ export async function readProfile(friendUid: string): Promise<SharedProfile | nu
   }
 }
 
-export async function createInvite(name: string): Promise<string> {
-  const {backend, uid} = signedIn(),
-    random = crypto.getRandomValues(new Uint32Array(CODE_LENGTH)),
-    code = [...random].map((n) => CODE_LETTERS[n % CODE_LETTERS.length]).join('');
-  await backend.setDocument('invites/' + code, {from: uid, name, exp: Date.now() + INVITE_DAYS * 864e5});
-  return code;
-}
-export const normalizeCode = (typed: string) =>
-  typed
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '')
-    .slice(0, CODE_LENGTH);
-/** the invite behind a code; null when there is none or it expired */
-export async function readInvite(code: string): Promise<Invite | null> {
+/** who has this username; null when nobody does */
+export async function lookUpHandle(handle: string): Promise<Person | null> {
   const {backend} = signedIn();
-  const invite = (await backend.getDocument('invites/' + code).catch(() => null)) as Invite | null;
-  return invite && invite.exp > Date.now() ? invite : null;
+  const found = (await backend.getDocument('handles/' + handle)) as {uid?: string; name?: string} | null;
+  return found?.uid ? {uid: found.uid, name: String(found.name ?? ''), handle} : null;
 }
-/** Each side may then read the other: the inviter's list (the rules check the code) and your own.
-    A side already there (friends before, or a retry after one write failed) is left as it is. */
-export async function acceptInvite(code: string, invite: Invite, myName: string) {
+export class HandleTaken extends Error {}
+/** Takes a username (or updates the name on your own), then lets the old one go. HandleTaken when someone has it. */
+export async function claimHandle(handle: string, name: string, previous?: string) {
+  const {backend, uid} = signedIn();
+  if (!validHandle(handle)) throw new Error('Not a username: ' + handle);
+  const holder = await lookUpHandle(handle);
+  if (holder && holder.uid !== uid) throw new HandleTaken(handle);
+  try {
+    await backend.setDocument('handles/' + handle, {uid, name});
+  } catch (e) {
+    // taken a moment ago by someone else: the rules refuse writing over another account's username
+    if ((e as {code?: string})?.code === 'permission-denied') throw new HandleTaken(handle);
+    throw e;
+  }
+  if (previous && previous !== handle) await backend.deleteDocument('handles/' + previous).catch(() => {});
+}
+
+/** a request is good for this long; an older one can no longer make you friends (firestore.rules) */
+export const REQUEST_DAYS = 30;
+/** Asks someone to be friends under your username, with the name it shows (the rules check both match). */
+export async function sendRequest(to: string, handle: string) {
+  const {backend, uid} = signedIn();
+  if (to === uid) throw new Error('That’s you');
+  const mine = await lookUpHandle(handle);
+  if (mine?.uid !== uid) throw new Error('Not your username: ' + handle);
+  await backend.setDocument(`share/${to}/requests/${uid}`, {name: mine.name, handle, at: Date.now()});
+}
+/** whether a request you sent is still waiting */
+export async function requestWaiting(to: string): Promise<boolean> {
+  const {backend, uid} = signedIn();
+  return !!(await backend.getDocument(`share/${to}/requests/${uid}`));
+}
+export async function cancelRequest(to: string) {
+  const {backend, uid} = signedIn();
+  await backend.deleteDocument(`share/${to}/requests/${uid}`);
+}
+/** requests received, oldest first; expired ones are cleared */
+export async function listRequests(): Promise<FriendRequest[]> {
   const {backend, uid} = signedIn(),
-    since = Date.now();
-  if (invite.from === uid) throw new Error('That’s your own code');
-  const theirs = `share/${invite.from}/friends/${uid}`,
-    mine = `share/${uid}/friends/${invite.from}`;
-  if (!(await backend.getDocument(theirs))) await backend.setDocument(theirs, {name: myName, code, since});
-  if (!(await backend.getDocument(mine))) await backend.setDocument(mine, {name: invite.name, code, since});
+    oldest = Date.now() - REQUEST_DAYS * 864e5;
+  const all = (await backend.listDocuments(`share/${uid}/requests`)).map((d) => {
+    const r = d.data() as {name?: unknown; handle?: unknown; at?: unknown};
+    return {uid: d.id, name: String(r.name ?? ''), handle: String(r.handle ?? ''), at: Number(r.at) || 0};
+  });
+  all
+    .filter((r) => r.at < oldest)
+    .forEach((r) => backend.deleteDocument(`share/${uid}/requests/${r.uid}`).catch(() => {}));
+  return all.filter((r) => r.at >= oldest).sort((a, b) => a.at - b.at);
+}
+/** Each side may then read the other: their list (the rules check their request to you) and your own; the request goes.
+    A side already there (friends before, or a retry after one write failed) is left as it is. */
+export async function acceptRequest(from: Person, myName: string) {
+  const {backend, uid} = signedIn(),
+    since = Date.now(),
+    theirs = `share/${from.uid}/friends/${uid}`,
+    mine = `share/${uid}/friends/${from.uid}`;
+  if (!(await backend.getDocument(theirs))) await backend.setDocument(theirs, {name: myName, since});
+  if (!(await backend.getDocument(mine))) await backend.setDocument(mine, {name: from.name, since});
+  // theirs to you, and yours to them if you both asked: neither may bring a removed friend back later
+  await Promise.all([
+    backend.deleteDocument(`share/${uid}/requests/${from.uid}`),
+    backend.deleteDocument(`share/${from.uid}/requests/${uid}`),
+  ]);
+}
+export async function declineRequest(from: string) {
+  const {backend, uid} = signedIn();
+  await backend.deleteDocument(`share/${uid}/requests/${from}`);
 }
 export async function listFriends(): Promise<Friend[]> {
   const {backend, uid} = signedIn();
@@ -115,17 +175,14 @@ export async function listFriends(): Promise<Friend[]> {
     name: String((d.data() as {name?: unknown}).name ?? ''),
   }));
 }
-/** Both sides go; the invite they came in with goes too, so its code can't bring them back. */
+/** Both sides go, and any request between you: coming back takes a new request. */
 export async function removeFriend(friendUid: string) {
-  const {backend, uid} = signedIn(),
-    entry = (await backend.getDocument(`share/${uid}/friends/${friendUid}`)) as {code?: string} | null,
-    invite = entry?.code
-      ? ((await backend.getDocument('invites/' + entry.code).catch(() => null)) as Invite | null)
-      : null;
+  const {backend, uid} = signedIn();
   await Promise.all([
     backend.deleteDocument(`share/${uid}/friends/${friendUid}`),
     backend.deleteDocument(`share/${friendUid}/friends/${uid}`),
-    invite?.from === uid ? backend.deleteDocument('invites/' + entry?.code) : null,
+    backend.deleteDocument(`share/${uid}/requests/${friendUid}`),
+    backend.deleteDocument(`share/${friendUid}/requests/${uid}`),
   ]);
 }
 

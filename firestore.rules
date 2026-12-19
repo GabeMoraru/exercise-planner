@@ -1,14 +1,75 @@
 rules_version = '2';
-// Forma web app (src/services/cloud.js). Each account reads and writes only its own documents,
-// at data/users/<uid>/<doc>, stored as {j: "<JSON>"}. Everything else is closed.
+// Forma web app (src/services/cloud.svelte.ts, src/services/social.ts). Everything not matched here is closed.
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isUser(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+    function shortText(value, max) {
+      return value is string && value.size() > 0 && value.size() <= max;
+    }
+
+    // Each account reads and writes only its own documents, at data/users/<uid>/<doc>, stored as {j: "<JSON>"}.
     match /data/users/{uid}/{doc} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
+      allow read, delete: if isUser(uid);
+      allow create, update: if isUser(uid)
         && request.resource.data.keys().hasOnly(['j'])
         && request.resource.data.j is string
         && request.resource.data.j.size() < 900000;
+    }
+
+    // Shared progress (activity only): the owner writes it; the owner and their friends read it.
+    match /share/{uid} {
+      allow read: if isUser(uid)
+        || (signedIn() && exists(/databases/$(database)/documents/share/$(uid)/friends/$(request.auth.uid)));
+      allow delete: if isUser(uid);
+      allow create, update: if isUser(uid)
+        && request.resource.data.keys().hasOnly(['j'])
+        && request.resource.data.j is string
+        && request.resource.data.j.size() < 20000;
+
+      // Who may read share/<uid>. The owner adds anyone back; a friend adds themself only with the owner's live invite.
+      match /friends/{friend} {
+        allow read: if isUser(uid);
+        allow delete: if isUser(uid) || isUser(friend);
+        allow create: if signedIn() && friend != uid
+          && request.resource.data.keys().hasOnly(['name', 'code', 'since'])
+          && shortText(request.resource.data.name, 40)
+          && request.resource.data.since is int
+          && (isUser(uid)
+            || (isUser(friend)
+              && get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.from == uid
+              && get(/databases/$(database)/documents/invites/$(request.resource.data.code)).data.exp > request.time.toMillis()));
+      }
+
+      // A friend's cheer on one of the owner's workouts, one per friend and workout.
+      match /cheers/{cheer} {
+        allow read, delete: if isUser(uid);
+        allow create: if signedIn()
+          && request.resource.data.from == request.auth.uid
+          && cheer == request.auth.uid + '_' + request.resource.data.session
+          && exists(/databases/$(database)/documents/share/$(uid)/friends/$(request.auth.uid))
+          && request.resource.data.keys().hasOnly(['from', 'name', 'session', 'label', 'at'])
+          && shortText(request.resource.data.name, 40)
+          && shortText(request.resource.data.session, 80)
+          && shortText(request.resource.data.label, 40)
+          && request.resource.data.at is int;
+      }
+    }
+
+    // An invite: read by its code (never listed), made and removed by its owner, live for a week.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow delete: if signedIn() && resource.data.from == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'name', 'exp'])
+        && request.resource.data.from == request.auth.uid
+        && shortText(request.resource.data.name, 40)
+        && request.resource.data.exp is int
+        && request.resource.data.exp <= request.time.toMillis() + 8 * 86400000;
     }
   }
 }

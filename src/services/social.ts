@@ -1,0 +1,124 @@
+/* Friends and sharing in Firestore, beside the account's own documents. firestore.rules decides who reads what:
+   share/<uid>                     {j: JSON of the shared profile}: the owner and their friends read it
+   share/<uid>/friends/<friendUid> {name, code, since}: who may read; added on accepting an invite, either side removes
+   share/<uid>/cheers/<from>_<id>  {from, name, session, label, at}: a friend's cheer on a workout; only the owner reads
+   invites/<code>                  {from, name, exp}: read by its code when signed in, never listed */
+import {signedInBackend} from './cloud.svelte.ts';
+import type {SyncBackend} from './backend.ts';
+
+/** what friends see: activity only, never loads, reps or RIR */
+export interface SharedProfile {
+  name: string;
+  level: number;
+  xp: number;
+  streak: number;
+  best: number;
+  week: {monday: string; done: number; target: number};
+  /** XP earned in `week`, for the weekly board */
+  weekXp: number;
+  recent: {id: string; date: string; label: string; sets: number; minutes: number | null}[];
+  badges: string[];
+}
+export interface Friend {
+  uid: string;
+  name: string;
+}
+export interface Invite {
+  from: string;
+  name: string;
+  exp: number;
+}
+export interface Cheer {
+  from: string;
+  name: string;
+  session: string;
+  label: string;
+  at: number;
+}
+
+const INVITE_DAYS = 7;
+// no 0/O or 1/I/L, so a code read aloud or typed is never ambiguous
+const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const CODE_LENGTH = 8;
+
+function signedIn(): {backend: SyncBackend; uid: string} {
+  const backend = signedInBackend(),
+    uid = backend?.currentUser?.uid;
+  if (!backend || !uid) throw new Error('Sign in to use friends');
+  return {backend, uid};
+}
+
+export async function publishProfile(profile: SharedProfile) {
+  const {backend, uid} = signedIn();
+  await backend.setDocument('share/' + uid, {j: JSON.stringify(profile)});
+}
+export async function unpublishProfile() {
+  const {backend, uid} = signedIn();
+  await backend.deleteDocument('share/' + uid);
+}
+/** a friend's profile; null while they don't share (or the rules refuse it) */
+export async function readProfile(friendUid: string): Promise<SharedProfile | null> {
+  const {backend} = signedIn();
+  try {
+    const raw = (await backend.getDocument('share/' + friendUid)) as {j?: string} | null;
+    return raw?.j ? (JSON.parse(raw.j) as SharedProfile) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function createInvite(name: string): Promise<string> {
+  const {backend, uid} = signedIn(),
+    random = crypto.getRandomValues(new Uint32Array(CODE_LENGTH)),
+    code = [...random].map((n) => CODE_LETTERS[n % CODE_LETTERS.length]).join('');
+  await backend.setDocument('invites/' + code, {from: uid, name, exp: Date.now() + INVITE_DAYS * 864e5});
+  return code;
+}
+export const normalizeCode = (typed: string) =>
+  typed
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, CODE_LENGTH);
+/** the invite behind a code; null when there is none or it expired */
+export async function readInvite(code: string): Promise<Invite | null> {
+  const {backend} = signedIn();
+  const invite = (await backend.getDocument('invites/' + code).catch(() => null)) as Invite | null;
+  return invite && invite.exp > Date.now() ? invite : null;
+}
+/** Each side may then read the other: the inviter's list (the rules check the code) and your own. */
+export async function acceptInvite(code: string, invite: Invite, myName: string) {
+  const {backend, uid} = signedIn(),
+    since = Date.now();
+  if (invite.from === uid) throw new Error('That’s your own code');
+  await backend.setDocument(`share/${invite.from}/friends/${uid}`, {name: myName, code, since});
+  await backend.setDocument(`share/${uid}/friends/${invite.from}`, {name: invite.name, code, since});
+}
+export async function listFriends(): Promise<Friend[]> {
+  const {backend, uid} = signedIn();
+  return (await backend.listDocuments(`share/${uid}/friends`)).map((d) => ({
+    uid: d.id,
+    name: String((d.data() as {name?: unknown}).name ?? ''),
+  }));
+}
+export async function removeFriend(friendUid: string) {
+  const {backend, uid} = signedIn();
+  await Promise.all([
+    backend.deleteDocument(`share/${uid}/friends/${friendUid}`),
+    backend.deleteDocument(`share/${friendUid}/friends/${uid}`),
+  ]);
+}
+
+export async function sendCheer(friendUid: string, session: string, label: string, myName: string) {
+  const {backend, uid} = signedIn();
+  await backend.setDocument(`share/${friendUid}/cheers/${uid}_${session}`, {
+    from: uid,
+    name: myName,
+    session,
+    label,
+    at: Date.now(),
+  });
+}
+export async function listCheers(): Promise<Cheer[]> {
+  const {backend, uid} = signedIn();
+  return (await backend.listDocuments(`share/${uid}/cheers`)).map((d) => d.data() as Cheer).sort((a, b) => b.at - a.at);
+}

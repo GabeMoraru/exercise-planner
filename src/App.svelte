@@ -4,6 +4,7 @@
   import {sheet} from './app/sheet.svelte.ts';
   import {ui, type View} from './app/ui.svelte.ts';
   import {animate, arrive, viewTransitionRunning} from './lib/motion.ts';
+  import {checkCheers, keepPublished, pendingCode, sharedProfile, sharing} from './app/friends.svelte.ts';
   import {settleWeeks} from './model/points.svelte.ts';
   import {saveCfg, store} from './model/store.svelte.ts';
   import {account} from './services/cloud.svelte.ts';
@@ -20,11 +21,27 @@
   import SignIn from './ui/screens/SignIn.svelte';
   import Today from './ui/screens/Today.svelte';
   import Welcome from './ui/screens/Welcome.svelte';
-  import {openGuide} from './ui/sheets/index.ts';
+  import {openAddFriend, openGuide} from './ui/sheets/index.ts';
 
   // a finished week's target freezes once the account's data is in
   $effect(() => {
     if (!ui.booting && store.cfg.gyms && settleWeeks()) saveCfg();
+  });
+
+  // while sharing, friends see the latest progress
+  $effect(() => {
+    if (!ui.booting && store.cfg.gyms && sharing()) keepPublished(sharedProfile());
+  });
+  // once signed in and set up: new cheers from friends, and an invite link this visit opened with
+  let greeted = false;
+  $effect(() => {
+    if (greeted || ui.booting || !store.cfg.gyms || !account.signedIn) return;
+    greeted = true;
+    untrack(() => {
+      checkCheers();
+      const code = pendingCode();
+      if (code) openAddFriend(code);
+    });
   });
 
   let main: HTMLElement;

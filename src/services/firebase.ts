@@ -12,7 +12,10 @@ import {
 } from 'firebase/auth';
 import {
   collection,
+  deleteDoc,
   doc,
+  getDoc,
+  getDocs,
   initializeFirestore,
   onSnapshot,
   persistentLocalCache,
@@ -40,5 +43,11 @@ export function createFirebaseBackend(config: FirebaseOptions): SyncBackend {
     signOut: () => signOut(auth),
     watchCollection: (path, next, fail) => onSnapshot(collection(firestore, path), next, fail),
     setDocument: (path, value) => setDoc(doc(firestore, path), value),
+    getDocument: async (path) => {
+      const snapshot = await getDoc(doc(firestore, path));
+      return snapshot.exists() ? snapshot.data() : null;
+    },
+    listDocuments: async (path) => (await getDocs(collection(firestore, path))).docs,
+    deleteDocument: (path) => deleteDoc(doc(firestore, path)),
   };
 }

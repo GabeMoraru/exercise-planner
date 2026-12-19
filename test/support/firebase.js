@@ -2,6 +2,7 @@
 // Accounts and documents live in sessionStorage so they survive reloads. Reads and writes follow firestore.rules
 // (the account's own data/users/<uid>/, share/, invites/); seed.readOnly refuses every write.
 // seed (applied on the first load only): uid = already signed in, docs = {path: {j: JSON}}.
+// seed.authAfter = ms: sign-in state arrives that much later (Firebase still loading).
 // seed.serverAfter = ms: the first snapshot comes from the cache (fromCache) and the server's only that much later.
 // Google sign-in signs in window.googleAs (an email, new ones get an account); window.popupError makes the popup fail with that code.
 export default function fakeFirebase(seed = {}) {
@@ -50,7 +51,7 @@ export default function fakeFirebase(seed = {}) {
     },
     onAuthStateChanged(cb) {
       listeners.push(cb);
-      setTimeout(() => cb(current), 10);
+      setTimeout(() => cb(current), seed.authAfter ?? 10);
       return () => {};
     },
     signInWithPopup: () => (window.popupError ? fail(window.popupError) : google()),

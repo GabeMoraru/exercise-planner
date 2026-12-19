@@ -81,6 +81,11 @@ export function saveLocal(): boolean {
     return false;
   }
 }
+/** Forgets the data in memory (another account signed in). */
+export function resetStore() {
+  store.cfg = emptyConfig();
+  store.sess = {};
+}
 export function clearLocal() {
   try {
     localStorage.removeItem(LOCAL_KEY);
@@ -92,11 +97,22 @@ export function clearLocal() {
 /** Writes one document ('cfg' or a session id) to the account; set by the sync service once signed in. */
 export type RemoteWriter = (docId: string, value: unknown) => Promise<void>;
 let remote: RemoteWriter | null = null;
-export const setRemoteWriter = (writer: RemoteWriter | null) => (remote = writer);
+// documents saved before the account connected (the device copy shows first): sent once it does
+const unsent = new Set<string>();
+export function setRemoteWriter(writer: RemoteWriter | null) {
+  remote = writer;
+  if (!writer) return;
+  const ids = [...unsent];
+  unsent.clear();
+  for (const id of ids) if (id === 'cfg' || store.sess[id]) void save(id);
+}
+/** Drops saves waiting for an account (the device copy was another account's). */
+export const forgetUnsent = () => unsent.clear();
 let warnedDeviceOnly = false;
 async function save(docId: string) {
   const cached = saveLocal();
   if (!remote) {
+    unsent.add(docId);
     if (!cached) toast('Storage unavailable. Keep this screen open.');
     return;
   }

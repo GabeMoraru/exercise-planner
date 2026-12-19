@@ -1,8 +1,17 @@
 /* Boot and sync: the device copy first, then the account's documents as they change. */
 import {toast} from '../lib/feedback.svelte.ts';
-import {loadLocal, norm, saveCfg, saveLocal, setRemoteWriter, store} from '../model/store.svelte.ts';
+import {
+  forgetUnsent,
+  loadLocal,
+  norm,
+  resetStore,
+  saveCfg,
+  saveLocal,
+  setRemoteWriter,
+  store,
+} from '../model/store.svelte.ts';
 import type {Config, Session} from '../model/types.ts';
-import {cloudConnect, onWeb, type AccountDocs} from '../services/cloud.svelte.ts';
+import {cloudConnect, deviceAccount, onWeb, type AccountDocs} from '../services/cloud.svelte.ts';
 import {ui} from './ui.svelte.ts';
 
 /** the signed-in account's documents, once connected */
@@ -19,13 +28,20 @@ function canon(x: unknown) {
 const ready = () => (ui.booting = false);
 
 export async function startSync() {
-  // on the web the device copy waits for sign-in: it belongs to one account
+  // on the web the device copy belongs to one account: it shows at once if one signed in here before (no wait for
+  // Firebase to load), and goes if sign-in turns out to be another account
   const web = onWeb();
-  let known = web ? false : loadLocal();
+  let known = web && !deviceAccount() ? false : loadLocal();
   ui.booting = !known;
   try {
     const docs = await cloudConnect((sameAccount) => {
-      if (sameAccount) known = loadLocal();
+      // already showing: in memory it is newer than or equal to the device copy
+      if (sameAccount) known ||= loadLocal();
+      else if (known) {
+        forgetUnsent();
+        resetStore();
+        known = false;
+      }
       ui.booting = !known;
     });
     if (!docs) {

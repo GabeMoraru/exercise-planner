@@ -44,6 +44,14 @@ export interface AccountDocs {
   write(docId: string, value: unknown): Promise<void>;
 }
 const ACCOUNT_KEY = 'wp1u';
+/** the account the device copy belongs to (the last one signed in here), if any */
+export function deviceAccount(): string | null {
+  try {
+    return localStorage.getItem(ACCOUNT_KEY);
+  } catch {
+    return null;
+  }
+}
 /** Signs in (waiting on the sign-in screen if needed); null when this device has no sync. */
 export async function cloudConnect(onSignedIn: (sameAccount: boolean) => void): Promise<AccountDocs | null> {
   if (!onWeb()) return null;

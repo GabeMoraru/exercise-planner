@@ -60,8 +60,8 @@ import open, {launch} from './support/app.js';
         await tap('[data-rir]');
         await tap('#log');
         await fits();
-        // the rest gates Log set; Undo, Next and setup stay reachable
-        for (const id of ['#restUndo', '#next', '#exSetup']) {
+        // the rest gates Log set; Skip, Next and setup stay reachable
+        for (const id of ['#restSkip', '#next', '#exSetup']) {
           await p.locator(id).tap({trial: true, timeout: 5000});
         }
         await tap('#back');

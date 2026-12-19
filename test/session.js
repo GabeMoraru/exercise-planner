@@ -1,4 +1,4 @@
-// Run with Playwright. The workout loop: rest timer after a logged set gates the next one, undo of a logged set, undo of skipping today,
+// Run with Playwright. The workout loop: rest timer after a logged set gates the next one, updating a set, undo of skipping today,
 // controls clear of overlays on small phones, a rest that runs out while iOS pauses or closes the app, one navigation per finish.
 import assert from 'node:assert/strict';
 import open, {launch} from './support/app.js';
@@ -80,19 +80,20 @@ import open, {launch} from './support/app.js';
       return m * 60 + s;
     };
 
-    // log a set: a rest countdown with the receipt and Undo; the toast only says so (no button over the controls)
+    // log a set: a rest countdown with the receipt; the toast only says so (no button over the controls)
     // on a small phone, logging moves to the next screen and brings the rest bar into view, not the top of the page
     await p.setViewportSize({width: 320, height: 568});
     await logSet();
     await p.waitForTimeout(700);
     assert(
-      await p.evaluate(() => document.getElementById('restUndo').getBoundingClientRect().bottom <= innerHeight),
-      'the rest bar and its Undo are in view after moving on',
+      await p.evaluate(() => document.getElementById('restSkip').getBoundingClientRect().bottom <= innerHeight),
+      'the rest bar and its Skip are in view after moving on',
     );
     assert.equal(await logged(), 1);
     assert.match(await text('#rest .restText b'), /^\d+:\d\d$/, 'rest countdown shows');
     assert.match(await text('#rest small'), /20 × 5 · RIR 1/, 'receipt of the logged set');
     assert.match(await text('#toast'), /logged/);
+    assert.equal(await p.locator('#restUndo').count(), 0, 'no Undo');
     assert.equal(await p.locator('#toast.act').count(), 0, 'no toast action while the rest bar shows');
     // the rest gates the next set: its numbers show, but nothing logs until rest ends (or Skip); no extra time
     assert.equal(await p.locator('#restAdd').count(), 0, 'no +30s');
@@ -114,7 +115,7 @@ import open, {launch} from './support/app.js';
       [375, 667],
     ]) {
       await p.setViewportSize({width, height});
-      await p.locator('#restUndo').scrollIntoViewIfNeeded();
+      await p.locator('#restSkip').scrollIntoViewIfNeeded();
       await p.waitForTimeout(300);
       const covered = await p.evaluate(() =>
         // the gated set fields are locked on purpose while the rest runs
@@ -132,17 +133,21 @@ import open, {launch} from './support/app.js';
     }
     await p.setViewportSize({width: 390, height: 844});
 
-    // undo removes the set and the rest, returns to it and puts its numbers back
-    await tap('#restUndo');
+    // updating the logged set (back on its screen) keeps the rest running and shows the new numbers in its bar
+    await tap('#prev');
     await p.waitForTimeout(400);
-    assert.equal(await logged(), 0, 'undo removes the set');
-    assert.equal(await p.locator('#rest').count(), 0, 'undo ends the rest');
-    assert.equal(await p.inputValue('#L'), '20', 'undo restores the weight');
-    assert.equal(await p.inputValue('#R'), '5', 'undo restores the reps');
-    assert.equal(await p.locator('[data-rir="1"][aria-pressed=true]').count(), 1, 'undo restores reps in reserve');
+    assert.match(await text('#log'), /Update set/);
+    await p.fill('#R', '6');
+    await tap('#log');
+    await p.waitForTimeout(300);
+    assert.equal(await logged(), 1, 'an update adds no set');
+    assert.match(await text('#toast'), /updated$/);
+    assert.match(await text('#rest .restText b'), /^\d+:\d\d$/, 'the rest keeps running');
+    assert.match(await text('#rest small'), /20 × 6 · RIR 1/, 'the rest bar shows the updated set');
+    await tap('#next');
+    await p.waitForTimeout(400);
 
     // Skip ends the rest and unlocks the next set
-    await logSet();
     await tap('#restSkip');
     await p.waitForTimeout(400);
     assert.equal(await p.locator('#rest').count(), 0, 'Skip ends the rest');
@@ -173,7 +178,7 @@ import open, {launch} from './support/app.js';
     assert.equal(await p.locator('#rest.done').count(), 1, 'the rest is done on return');
     assert.equal(await text('#toast'), 'Rest done');
 
-    // closed by iOS in the background mid-rest: the next launch reopens the workout and the rest, with its Undo
+    // closed by iOS in the background mid-rest: the next launch reopens the workout and the rest
     const relaunch = async () => {
       await p.evaluate(() => dispatchEvent(new Event('pagehide')));
       await open(p);
@@ -188,10 +193,9 @@ import open, {launch} from './support/app.js';
     assert.equal(await p.evaluate(() => T.ui.session.id), openId, 'the same workout reopens');
     assert(Math.abs((await seconds()) - left) <= 2, 'the rest carries on from its deadline');
     assert(await p.locator('#log').isDisabled(), 'Log set still waits for the rest');
-    await tap('#restUndo');
+    assert.equal(await logged(), before, 'the logged sets come back');
+    await tap('#restSkip');
     await p.waitForTimeout(400);
-    assert.equal(await logged(), before - 1, 'undo after relaunch removes the set');
-    assert.equal(await p.inputValue('#R'), '5', 'undo after relaunch puts the logged reps back');
     // typed numbers come back too
     await p.fill('#R', '7');
     await relaunch();
@@ -207,8 +211,8 @@ import open, {launch} from './support/app.js';
             .flat()
             .filter((x) => x?.restSkipped).length,
       ),
-      2,
-      'skip after relaunch marks the set (with the one skipped earlier)',
+      3,
+      'skip after relaunch marks the set (with the two skipped earlier)',
     );
     // left on Today, a relaunch opens on Today
     await tap('#back');
@@ -235,7 +239,7 @@ import open, {launch} from './support/app.js';
     assert.equal(await p.evaluate(() => T.ui.view), 'hist', 'the newer screen change wins');
 
     assert.deepEqual(errors, []);
-    console.log('Passed session loop: rest timer gate, undo log, undo skip, finish');
+    console.log('Passed session loop: rest timer gate, update set, undo skip, finish');
   } finally {
     await browser.close();
   }

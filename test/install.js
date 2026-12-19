@@ -41,30 +41,33 @@ async function finishOnboarding(p) {
           assert.equal(await guide.count(), 0, 'no guide outside iPhone Safari');
           return;
         }
-        // every scene in order; the touch dot rests on the element each tap names
-        for (let scene = 0; scene < 6; scene++) {
-          await p.waitForSelector(`.a2hsScreen[data-step="${scene}"]`, {timeout: 5000});
-          // the dot glides to its target (app.css .a2hsTouch), slower on a busy runner: wait for it to land
-          if (scene < 5)
-            await p
-              .waitForFunction(
-                (k) => {
-                  const target = document.querySelector(`[data-target="${k}"]`);
+        // every scene plays; the touch dot rests on the element each tap names, and is gone on the Home Screen.
+        // Watches the clip as it runs, so a slow runner that skips ahead still sees every scene.
+        const seen = await p.evaluate(
+          () =>
+            new Promise((resolve) => {
+              const landed = new Set(),
+                screen = document.querySelector('.a2hsScreen'),
+                touch = document.querySelector('.a2hsTouch');
+              const look = () => {
+                const k = screen.dataset.step,
+                  target = document.querySelector(`[data-target="${k}"]`);
+                if (!target) {
+                  if (!touch.classList.contains('shown')) landed.add(k);
+                } else {
                   const a = target.getBoundingClientRect(),
-                    b = document.querySelector('.a2hsTouch').getBoundingClientRect();
+                    b = touch.getBoundingClientRect();
                   const x = b.left + b.width / 2,
                     y = b.top + b.height / 2;
-                  return x > a.left && x < a.right && y > a.top && y < a.bottom;
-                },
-                scene,
-                {timeout: 1500},
-              )
-              .catch(() => assert.fail(`the dot presses tap ${scene + 1} (${width}px)`));
-          else {
-            await p.waitForTimeout(1000);
-            assert.equal(await p.locator('.a2hsTouch.shown').count(), 0, 'no dot on the Home Screen');
-          }
-        }
+                  if (x > a.left && x < a.right && y > a.top && y < a.bottom) landed.add(k);
+                }
+                if (landed.size === 6) resolve([...landed]);
+                else requestAnimationFrame(look);
+              };
+              look();
+            }),
+        );
+        assert.equal(seen.length, 6, `the dot presses every tap and hides on the Home Screen (${width}px)`);
         // Pause holds the clip; Play picks up where it was
         await p.locator('#a2hsPlay').tap();
         const held = await p.locator('.a2hsScreen').getAttribute('data-step');
@@ -78,8 +81,7 @@ async function finishOnboarding(p) {
         });
         assert.equal(dialog.scroll, 0, `the guide fits without scrolling (${width}×${height})`);
         await p.locator('#a2hsDone').tap();
-        await p.waitForTimeout(400);
-        assert.equal(await guide.count(), 0, 'Got it closes the guide');
+        await guide.waitFor({state: 'detached', timeout: 3000}).catch(() => assert.fail('Got it closes the guide'));
         assert.deepEqual(errors, []);
       }),
     );

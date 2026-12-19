@@ -45,6 +45,16 @@ import open, {launch} from './support/app.js';
         assert((await p.locator('[data-x]').count()) > 0);
         await tap('[data-view=today]');
         await tap('#start');
+        // the workout fills the screen: Next docks at the bottom, no blank space below it
+        await p.locator('.nextBar').waitFor();
+        const nextBarGap = await p.evaluate(() => {
+          const main = document.querySelector('main');
+          main.scrollTop = main.scrollHeight;
+          return innerHeight - document.querySelector('.nextBar').getBoundingClientRect().bottom;
+        });
+        assert(nextBarGap >= 0 && nextBarGap <= 24, `Next bar sits ${nextBarGap}px above the bottom`);
+        // iOS zooms into a field under 16px and a Home Screen app stays zoomed
+        assert.match(await p.locator('meta[name=viewport]').getAttribute('content'), /maximum-scale=1\b/);
         await p.fill('#L', '20');
         await p.fill('#R', '5');
         await tap('[data-rir]');

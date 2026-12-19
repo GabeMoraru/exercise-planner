@@ -5236,6 +5236,7 @@ dialog .ssPick {
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
+  align-content: center;
   column-gap: 10px;
   padding: 10px 12px;
   border-radius: 16px;
@@ -5251,6 +5252,10 @@ dialog .ssPick {
   height: 30px;
   border-radius: 50%;
   background: var(--raised);
+}
+/* a badge without a hint centres its name on the icon */
+.badges li:not(:has(small)) i {
+  grid-row: auto;
 }
 .badges b {
   font-weight: 700;

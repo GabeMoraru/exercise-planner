@@ -212,40 +212,68 @@ export async function setHandle(handle: string): Promise<string> {
   if (problem) return problem;
   if (!navigator.onLine) return 'You’re offline. Try again with a connection.';
   if (handle === myHandle()) return '';
-  const previous = myHandle();
   try {
-    await social.claimHandle(handle, shareName(), previous || undefined);
+    await social.claimHandle(handle, shareName(), myHandle() || undefined);
   } catch (e) {
     if (e instanceof social.HandleTaken) return 'Taken. Try another.';
-    // a slow write may still have landed: then it's yours, and the old one goes
+    // a slow batch may still have landed (it is all or nothing): then the username is yours
     const holder = await social.lookUpHandle(handle).catch(() => null);
     if (holder?.uid !== account.uid) return 'Couldn’t save. Try again.';
-    if (previous) social.claimHandle(handle, shareName(), previous).catch(() => {});
   }
   store.cfg.share = {...store.cfg.share, name: shareName(), handle};
   saveCfg();
-  // requests still waiting carry the old username, which is free now: they go again under the new one
-  sentRequests().forEach((p) =>
-    social
-      .cancelRequest(p.uid)
-      .then(() => social.sendRequest(p.uid, handle))
-      .catch(() => {}),
-  );
+  // requests still waiting carry the old username, which is free now: they are sent again under the new one
+  sentRequests().forEach((p) => social.sendRequest(p.uid, handle).catch(() => {}));
   return '';
 }
 /** Hands your username to the share sheet (or copies it), for someone to add you. */
 export async function shareHandle() {
   const handle = myHandle();
   if (!handle) return;
-  const text = `Add me on Forma: @${handle}`;
+  const text = `Add me on Forma: @${handle}`,
+    url = profileLink(handle);
   try {
-    if (navigator.share) await navigator.share({title: 'Forma', text, url: location.origin});
+    if (navigator.share) await navigator.share({title: 'Forma', text, url});
     else {
-      await navigator.clipboard.writeText(`${text} ${location.origin}`);
+      await navigator.clipboard.writeText(`${text} ${url}`);
       toast('Copied');
     }
   } catch {
     // closing the share sheet is fine
+  }
+}
+
+/* A username link (#u=<handle>) opens Friends with that username looked up. It opens in Safari (iOS never hands
+   links to a Home Screen app), which is where someone new starts anyway. */
+const profileLink = (handle: string) => `${location.origin}/#u=${handle}`;
+const LINKED_KEY = 'formaFind';
+/** keeps a username from an opened link (#u=) until Friends shows it */
+export function takeLinkedHandle() {
+  const match = /^#u=([A-Za-z0-9_]+)/.exec(location.hash);
+  if (!match) return;
+  try {
+    sessionStorage.setItem(LINKED_KEY, normalizeHandle(match[1]));
+  } catch {
+    // no storage: the link just opens the app
+  }
+  history.replaceState(null, '', location.pathname + location.search);
+}
+/** whether a linked username waits to be shown */
+export const linkedHandleWaiting = () => {
+  try {
+    return !!sessionStorage.getItem(LINKED_KEY);
+  } catch {
+    return false;
+  }
+};
+/** the linked username, once (Friends' search starts with it) */
+export function takeLinkedHandleOnce(): string {
+  try {
+    const handle = sessionStorage.getItem(LINKED_KEY) ?? '';
+    sessionStorage.removeItem(LINKED_KEY);
+    return handle;
+  } catch {
+    return '';
   }
 }
 
@@ -271,6 +299,12 @@ export async function checkRequests() {
   forThisAccount();
   try {
     requests.incoming = await social.listRequests();
+    // the username as the server has it: another device may have changed it
+    const held = await social.heldHandle();
+    if (held && held !== myHandle()) {
+      store.cfg.share = {...store.cfg.share, name: shareName(), handle: held};
+      saveCfg();
+    }
   } catch {
     return;
   }
@@ -330,16 +364,25 @@ export const standingWith = (uid: string) =>
       : sentRequests().some((p) => p.uid === uid)
         ? 'sent'
         : 'new';
-/** Asks them to be friends; when they already asked you, accepts instead. */
-export async function requestFriend(person: Person): Promise<'sent' | 'friends' | false> {
-  const theirs = requests.incoming.find((r) => r.uid === person.uid);
-  if (theirs) return (await acceptRequest(theirs)) && 'friends';
+/** Asks them to be friends; when they already asked you, accepts instead ('friends'); 'already' when you are. */
+export async function requestFriend(person: Person): Promise<'sent' | 'friends' | 'already' | false> {
   if (offline()) return false;
   try {
-    // one waiting already (sent from another device) counts; requests are never rewritten
-    if (!(await social.requestWaiting(person.uid))) await social.sendRequest(person.uid, myHandle());
-  } catch {
-    toast('Couldn’t send. Try again.');
+    // what the server knows now, not what this screen last loaded: friends already, or they asked you meanwhile
+    if (await social.stillFriendOf(person.uid)) {
+      if (!friends.list.some((f) => f.uid === person.uid)) loadFriends();
+      return 'already';
+    }
+    const theirs = requests.incoming.find((r) => r.uid === person.uid) ?? (await social.requestFrom(person.uid));
+    if (theirs) return (await acceptRequest(theirs)) && 'friends';
+    await social.sendRequest(person.uid, myHandle());
+  } catch (e) {
+    // the rules refuse it while they don't share (or have declined you; that isn't told)
+    toast(
+      (e as {code?: string})?.code === 'permission-denied'
+        ? `${person.name} isn’t taking requests right now`
+        : 'Couldn’t send. Try again.',
+    );
     return false;
   }
   keepSent([{...person, at: Date.now()}, ...sentRequests().filter((p) => p.uid !== person.uid)]);

@@ -123,12 +123,22 @@
       </div>
     {:else}
       <div in:rise>
-        <div class="myHandle">
-          <span class="name">Your username<b id="myHandle" use:pulse={myHandle()}>@{myHandle()}</b></span>
-          <button class="round" id="shareHandle" aria-label="Share your username" onclick={shareHandle}>
-            <Icon name="share" size={19} />
-          </button>
-        </div>
+        {#if editingHandle}
+          <div class="handleEdit" transition:grow={{duration: 260}}>
+            <span class="handleLabel">
+              Your username<button class="text" id="keepHandle" onclick={() => (editingHandle = false)}>Cancel</button>
+            </span>
+            <UsernameField id="editHandle" onsaved={() => (editingHandle = false)} />
+          </div>
+        {:else}
+          <div class="myHandle" transition:grow={{duration: 260}}>
+            <span class="name">Your username<b id="myHandle" use:pulse={myHandle()}>@{myHandle()}</b></span>
+            <button class="text" id="changeHandle" onclick={() => (editingHandle = true)}>Change</button>
+            <button class="round" id="shareHandle" aria-label="Share your username" onclick={shareHandle}>
+              <Icon name="share" size={19} />
+            </button>
+          </div>
+        {/if}
         <FindFriend />
       </div>
     {/if}
@@ -157,22 +167,5 @@
         onchange={(e) => setShareName(e.currentTarget.value)}
       />
     </label>
-    {#if myHandle()}
-      <div class="handleEdit">
-        {#if editingHandle}
-          <div transition:grow={{duration: 260}}>
-            <span class="fieldLabel">
-              Username<button class="text" id="keepHandle" onclick={() => (editingHandle = false)}>Cancel</button>
-            </span>
-            <UsernameField id="editHandle" onsaved={() => (editingHandle = false)} />
-          </div>
-        {:else}
-          <button class="row editHandleRow" id="changeHandle" onclick={() => (editingHandle = true)}>
-            <span class="name">Username<small>@{myHandle()}</small></span>
-            <span class="text">Change</span>
-          </button>
-        {/if}
-      </div>
-    {/if}
   </div>
 {/if}

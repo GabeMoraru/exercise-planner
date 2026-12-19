@@ -9,13 +9,15 @@
     requestFriend,
     sentRequests,
     standingWith,
+    takeLinkedHandleOnce,
     type PersonLookup,
   } from '../../app/friends.svelte.ts';
   import {toast} from '../../lib/feedback.svelte.ts';
   import Icon from '../Icon.svelte';
   import {grow, popIn, rise, shake} from '../motion.ts';
 
-  let typed = $state('');
+  // a username link opened Friends: its username is looked up at once
+  let typed = $state(takeLinkedHandleOnce());
   let found = $state<{handle: string; lookup: PersonLookup} | null>(null);
   let busy = $state(false);
   let cancelling = $state('');

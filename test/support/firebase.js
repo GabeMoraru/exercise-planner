@@ -1,6 +1,6 @@
 // A stand-in for the Firebase backend (src/services/firebase.js): same interface, set as window.firebaseStandIn. Use: p.addInitScript(fakeFirebase, seed).
 // Accounts and documents live in sessionStorage so they survive reloads. Reads and writes follow firestore.rules
-// (the account's own data/users/<uid>/, share/, handles/); seed.readOnly refuses every write.
+// (the account's own data/users/<uid>/, share/, handles/, handleOf/); seed.readOnly refuses every write.
 // seed (applied on the first load only): uid = already signed in, docs = {path: {j: JSON}}.
 // seed.authAfter = ms: sign-in state arrives that much later (Firebase still loading).
 // seed.serverAfter = ms: the first snapshot comes from the cache (fromCache) and the server's only that much later.
@@ -76,7 +76,7 @@ export default function fakeFirebase(seed = {}) {
       return () => {};
     },
     setDocument(path, v) {
-      if (seed.readOnly || !mayWrite(path, v)) return fail('permission-denied');
+      if (seed.readOnly || !mayWrite(path, v, {...docs, [path]: v})) return fail('permission-denied');
       if (
         (path.startsWith('data/users/') || /^share\/[^/]+$/.test(path)) &&
         (Object.keys(v).join() !== 'j' || typeof v.j !== 'string')
@@ -104,6 +104,17 @@ export default function fakeFirebase(seed = {}) {
       keep('fbDocs', docs);
       return Promise.resolve();
     },
+    // all or none; each write is judged seeing the batch done (the rules' getAfter), reads see the state before
+    writeBatch(writes) {
+      if (seed.readOnly) return fail('permission-denied');
+      const after = {...docs};
+      writes.forEach((w) => ('set' in w ? (after[w.path] = w.set) : delete after[w.path]));
+      if (!writes.every((w) => ('set' in w ? mayWrite(w.path, w.set, after) : mayDelete(w.path, after))))
+        return fail('permission-denied');
+      writes.forEach((w) => ('set' in w ? (docs[w.path] = w.set) : delete docs[w.path]));
+      keep('fbDocs', docs);
+      return Promise.resolve();
+    },
   };
   // firestore.rules, in short (same checks, same limits)
   const keysOnly = (v, keys) => Object.keys(v).every((k) => keys.includes(k));
@@ -117,12 +128,13 @@ export default function fakeFirebase(seed = {}) {
     const me = current?.uid;
     if (!me) return false;
     if (path.startsWith('data/users/' + me + '/') || path.startsWith('handles/')) return true;
+    if (path === 'handleOf/' + me || path.startsWith(`share/${me}/blocked/`)) return true;
     const shared = /^share\/([^/]+)$/.exec(path);
     if (shared) return shared[1] === me || isFriend(shared[1]);
     const pair = /^share\/([^/]+)\/(friends|requests)\/([^/]+)$/.exec(path);
     return !!pair && (pair[1] === me || pair[3] === me);
   }
-  function mayWrite(path, v) {
+  function mayWrite(path, v, after) {
     const me = current?.uid;
     if (!me) return false;
     if (path.startsWith('data/users/' + me + '/')) return true;
@@ -134,8 +146,17 @@ export default function fakeFirebase(seed = {}) {
         (!docs[path] || docs[path].uid === me) &&
         keysOnly(v, ['uid', 'name']) &&
         v.uid === me &&
-        shortText(v.name, 40)
+        shortText(v.name, 40) &&
+        after['handleOf/' + me]?.handle === handle[1]
       );
+    if (path === 'handleOf/' + me)
+      return (
+        keysOnly(v, ['handle']) &&
+        after['handles/' + v.handle]?.uid === me &&
+        (!docs[path] || docs[path].handle === v.handle || !after['handles/' + docs[path].handle])
+      );
+    const blocked = /^share\/([^/]+)\/blocked\/([^/]+)$/.exec(path);
+    if (blocked) return blocked[1] === me && blocked[2] !== me && keysOnly(v, ['at']) && isInt(v.at);
     const friend = /^share\/([^/]+)\/friends\/([^/]+)$/.exec(path);
     if (friend) {
       const [, owner, who] = friend;
@@ -151,9 +172,10 @@ export default function fakeFirebase(seed = {}) {
     const request = /^share\/([^/]+)\/requests\/([^/]+)$/.exec(path);
     if (request)
       return (
-        !docs[path] &&
         request[2] === me &&
         request[1] !== me &&
+        !!docs['share/' + request[1]] &&
+        !docs[`share/${request[1]}/blocked/${me}`] &&
         keysOnly(v, ['name', 'handle', 'at']) &&
         shortText(v.name, 40) &&
         docs['handles/' + v.handle]?.uid === me &&
@@ -177,11 +199,12 @@ export default function fakeFirebase(seed = {}) {
       );
     return false;
   }
-  function mayDelete(path) {
+  function mayDelete(path, after = docs) {
     const me = current?.uid;
     if (!me) return false;
-    if (path === 'share/' + me || path.startsWith(`share/${me}/cheers/`)) return true;
-    if (path.startsWith('handles/')) return docs[path]?.uid === me;
+    if (path === 'share/' + me || /^share\/[^/]+\/(cheers|blocked)\//.test(path)) return path.split('/')[1] === me;
+    if (path.startsWith('handles/'))
+      return docs[path]?.uid === me && after['handleOf/' + me]?.handle !== path.slice('handles/'.length);
     const pair = /^share\/([^/]+)\/(friends|requests)\/([^/]+)$/.exec(path);
     return !!pair && (pair[1] === me || pair[3] === me);
   }
